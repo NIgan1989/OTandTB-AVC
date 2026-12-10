@@ -275,11 +275,14 @@ async function seed(q: Q) {
   }
 }
 
-/** В уже созданной демо-базе добавляет пример линейного руководителя подрядчика, если его ещё нет. */
+/**
+ * В уже созданной демо-базе добавляет пример линейного руководителя подрядчика, если его ещё нет.
+ * Если примеры учётных записей отключены администратором, новая запись не создаётся.
+ */
 async function addDemoLineManager(q: Q) {
   if (process.env.SEED_DEMO === "0") return;
   const [demo] = await q<{ org_id: number; password_hash: string }>(
-    "SELECT org_id, password_hash FROM users WHERE login = 'sub' AND name LIKE '%(пример)'"
+    "SELECT org_id, password_hash FROM users WHERE login = 'sub' AND name LIKE '%(пример)' AND active = 1"
   );
   if (!demo) return;
   await q(

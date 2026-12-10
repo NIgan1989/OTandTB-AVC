@@ -36,7 +36,7 @@ export default async function ProfilePage() {
         <h2>{t(L, "profWork")}</h2>
         <div className="pills" style={{ marginTop: 0 }}>
           <Link className={`pill ${todo ? "orange" : ""}`} href="/items?f=mine">{t(L, "mine")}: {todo}</Link>
-          <Link className="pill" href="/items">{t(L, "profReported")}: {reported}</Link>
+          <Link className="pill" href="/items?f=reported">{t(L, "profReported")}: {reported}</Link>
         </div>
       </section>
 
