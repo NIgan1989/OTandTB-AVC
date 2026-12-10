@@ -48,6 +48,13 @@ async function pgDriver(url: string): Promise<Driver> {
 async function embeddedDriver(): Promise<Driver> {
   const { PGlite } = await import("@electric-sql/pglite");
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  // Первая пробная версия хранила данные в файле app.db. Они не переносятся автоматически.
+  if (fs.existsSync(path.join(DATA_DIR, "app.db")) && !fs.existsSync(path.join(DATA_DIR, "pg"))) {
+    console.warn(
+      `[db] В папке ${DATA_DIR} найден файл app.db от прежней версии. Его данные в новую базу не переносятся: ` +
+        "приложение начинает с чистой базы, файл app.db остаётся на месте."
+    );
+  }
   const db = new PGlite(path.join(DATA_DIR, "pg"));
   await db.waitReady;
   return {
