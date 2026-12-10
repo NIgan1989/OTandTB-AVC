@@ -137,7 +137,7 @@ export function canCreateUser(a: Actor, org: OrgRef, role: Role, groupWide: bool
 export function rolesForOrgKind(kind: OrgKind): Role[] {
   return kind === "GROUP_COMPANY"
     ? ["ADMIN", "TB", "MANAGER", "LINE", "MECHANIC", "STAFF"]
-    : ["SUB_MANAGER", "SUB_TB", "MECHANIC", "STAFF"];
+    : ["SUB_MANAGER", "SUB_TB", "LINE", "MECHANIC", "STAFF"];
 }
 
 export const canExport = (a: Actor) =>

@@ -255,6 +255,20 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await tb.locator(".paper button.btn.danger").click();
   await tb.waitForSelector("text=На эту дату заявок нет");
 
+  // 13. Линейный руководитель подрядчика: видит предписания своей организации и свой профиль с коллегами
+  const submaster = await session("submaster");
+  assert.equal((await submaster.goto(url)).status(), 200);
+  await submaster.click('nav a[href="/profile"]');
+  await submaster.waitForURL(BASE + "/profile");
+  const prof = await submaster.textContent("main");
+  assert.match(prof, /Линейный руководитель · ТОО «ГидТек»/);
+  assert.match(prof, /Сотрудники моей организации/);
+  assert.match(prof, /ТБ подрядчика \(пример\)/);
+  await submaster.screenshot({ path: path.join(SHOTS, "10-profile.png"), fullPage: true });
+  assert.equal((await submaster.goto(BASE + "/lists")).status(), 404);
+  await pto.goto(BASE + "/profile");
+  assert.doesNotMatch(await pto.textContent("main"), /Сотрудники моей организации/);
+
   await browser.close();
   console.log("e2e ok");
 })().catch((e) => {

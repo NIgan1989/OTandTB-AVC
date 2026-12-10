@@ -4,11 +4,20 @@ import {
 import { ActionForm } from "@/components/ActionForm";
 import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
-import { t, tk } from "@/lib/i18n";
+import Link from "next/link";
+import { listItems, listMyBriefings, listMyPpe, listUsers, needsMyAction } from "@/lib/data";
+import { fmtDate, t, tk } from "@/lib/i18n";
 
 export default async function ProfilePage() {
   const u = await requireUser();
   const L = u.lang;
+  const items = await listItems(u);
+  const reported = items.filter((i) => i.reporterId === u.id).length;
+  const todo = items.filter((i) => needsMyAction(u, i)).length;
+  const briefings = await listMyBriefings(u);
+  const ppe = await listMyPpe(u);
+  // Список коллег видят руководители и специалисты, рядовой сотрудник видит только себя.
+  const team = u.role === "STAFF" ? [] : (await listUsers()).filter((x) => x.orgId === u.orgId && x.active);
   return (
     <>
       <h1>{t(L, "navProfile")}</h1>
@@ -22,6 +31,60 @@ export default async function ProfilePage() {
           <button name="lang" value="kk" className={`pill ${L === "kk" ? "on" : ""}`} style={{ border: 0, cursor: "pointer" }}>Қазақша</button>
         </form>
       </section>
+
+      <section className="card">
+        <h2>{t(L, "profWork")}</h2>
+        <div className="pills" style={{ marginTop: 0 }}>
+          <Link className={`pill ${todo ? "orange" : ""}`} href="/items?f=mine">{t(L, "mine")}: {todo}</Link>
+          <Link className="pill" href="/items">{t(L, "profReported")}: {reported}</Link>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "profMyBriefings")}</h2>
+        {briefings.length === 0 ? (
+          <p className="muted">{t(L, "empty")}</p>
+        ) : (
+          <ul className="list">
+            {briefings.map((b) => (
+              <li key={b.id} style={{ padding: "10px 0" }}>
+                <div className="title"><b>{tk(L, "bt", b.type)}</b> · {fmtDate(b.heldOn)}</div>
+                <div className="small muted">{b.topic}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="hint">{t(L, "profByName")}</p>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "profMyPpe")}</h2>
+        {ppe.length === 0 ? (
+          <p className="muted">{t(L, "empty")}</p>
+        ) : (
+          <ul className="list">
+            {ppe.map((p) => (
+              <li key={p.id} style={{ padding: "10px 0" }}>
+                {p.name}: {p.qty} {p.unit} <span className="small muted">· {fmtDate(p.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {team.length > 0 && (
+        <section className="card">
+          <h2>{t(L, "profTeam")}</h2>
+          <ul className="list">
+            {team.map((x) => (
+              <li key={x.id} style={{ padding: "10px 0" }}>
+                <div><b>{x.name}</b></div>
+                <div className="small muted">{[x.position, tk(L, "role", x.role)].filter(Boolean).join(" · ")}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card">
         <h2>{t(L, "mySignature")}</h2>

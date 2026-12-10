@@ -240,6 +240,13 @@ const ru = {
   hotCancel: "Отменить",
   hotEmpty: "На эту дату заявок нет",
   hotSummaryHint: "Сводка собирается сама из заявок. Её можно распечатать или сохранить в PDF в привычной форме.",
+  profWork: "Мои дела",
+  profReported: "Сообщил о нарушениях",
+  profMyBriefings: "Мои инструктажи",
+  profMyPpe: "Мне выдано СИЗ",
+  profByName: "Подбирается по совпадению Ф.И.О. с журналом вашей организации",
+  profTeam: "Сотрудники моей организации",
+  profSettings: "Настройки",
 };
 
 export type Key = keyof typeof ru;
@@ -484,6 +491,13 @@ const kk: Record<Key, string> = {
   hotCancel: "Болдырмау",
   hotEmpty: "Бұл күнге өтінім жоқ",
   hotSummaryHint: "Жиынтық өтінімдерден өзі құрастырылады. Оны үйреншікті үлгіде басып шығаруға немесе PDF-ке сақтауға болады.",
+  profWork: "Менің істерім",
+  profReported: "Бұзушылық туралы хабарладым",
+  profMyBriefings: "Менің нұсқамаларым",
+  profMyPpe: "Маған берілген ЖҚҚ",
+  profByName: "Ұйымыңыздың журналындағы аты-жөні сәйкестігі бойынша іріктеледі",
+  profTeam: "Менің ұйымымның қызметкерлері",
+  profSettings: "Баптаулар",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { ru, kk };

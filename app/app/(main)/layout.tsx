@@ -28,6 +28,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         {u.role !== "STAFF" && <Link href="/ppe">{t(L, "navPpe")}</Link>}
         {canSubmitHotwork(u) && <Link href="/hotworks">{t(L, "navHot")}</Link>}
         {canManageLists(u) && <Link href="/lists">{t(L, "navLists")}</Link>}
+        <Link href="/profile">{t(L, "navProfile")}</Link>
       </nav>
       <main>{children}</main>
     </div>
