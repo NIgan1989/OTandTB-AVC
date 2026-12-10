@@ -10,10 +10,10 @@ import { canEditBriefing } from "@/lib/rules";
 
 export default async function BriefingPage({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
-  const b = getBriefing(u, Number((await params).id));
+  const b = await getBriefing(u, Number((await params).id));
   if (!b) notFound();
   const L = u.lang;
-  const attendees = listAttendees(b.id);
+  const attendees = await listAttendees(b.id);
   const editable = canEditBriefing(u, b);
   const sig = { hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: t(L, "useSaved") };
   return (

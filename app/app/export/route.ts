@@ -24,7 +24,7 @@ export async function GET() {
     reporter: t(L, "reporter"), created: t(L, "created"), issuedBy: t(L, "issuedBy"), closed: t(L, "closed"),
   };
   const lines = [head.map((h) => cell(title[h])).join(";")];
-  for (const i of listItems(u)) {
+  for (const i of await listItems(u)) {
     lines.push(
       [
         i.number ?? `№ ${i.id}`, tk(L, "st", i.status), i.companyName, i.targetOrgName,

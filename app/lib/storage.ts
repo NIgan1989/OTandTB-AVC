@@ -1,12 +1,14 @@
-// Хранилище файлов. Сейчас это папка на сервере приложения; позже сюда же
-// подключается ночная копия в Nextcloud, остальной код менять не придётся.
+// Хранилище файлов. По умолчанию это папка на сервере приложения; позже сюда же
+// подключается ночная копия в Nextcloud. В облаке без постоянного диска (STORAGE=db)
+// файлы лежат в базе данных. Остальной код от способа хранения не зависит.
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DATA_DIR } from "./db";
+import { DATA_DIR, q } from "./db";
 
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 12 * 1024 * 1024;
+const IN_DB = process.env.STORAGE === "db" || (!!process.env.VERCEL && process.env.STORAGE !== "disk");
 
 const fileFor = (id: string) => path.join(DATA_DIR, "uploads", id);
 
@@ -16,14 +18,23 @@ export function isAcceptableImage(f: File): boolean {
 
 export async function saveUpload(f: File): Promise<{ id: string; mime: string }> {
   const id = crypto.randomUUID();
-  await fs.mkdir(path.dirname(fileFor(id)), { recursive: true });
-  await fs.writeFile(fileFor(id), Buffer.from(await f.arrayBuffer()));
+  const data = Buffer.from(await f.arrayBuffer());
+  if (IN_DB) {
+    await q("INSERT INTO upload (id, data) VALUES (?, ?)", [id, data]);
+  } else {
+    await fs.mkdir(path.dirname(fileFor(id)), { recursive: true });
+    await fs.writeFile(fileFor(id), data);
+  }
   return { id, mime: f.type };
 }
 
 export async function readUpload(id: string): Promise<Buffer | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   try {
+    if (IN_DB) {
+      const r = await q<{ data: Uint8Array }>("SELECT data FROM upload WHERE id = ?", [id]);
+      return r[0] ? Buffer.from(r[0].data) : null;
+    }
     return await fs.readFile(fileFor(id));
   } catch {
     return null;

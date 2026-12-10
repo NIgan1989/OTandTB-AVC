@@ -15,10 +15,10 @@ import { canAcknowledge, canIssue, canReview, canSubmitFix } from "@/lib/rules";
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
   const L = u.lang;
-  const it = getItem(u, Number((await params).id));
+  const it = await getItem(u, Number((await params).id));
   if (!it) notFound();
-  const photos = listPhotos(it.id);
-  const events = listEvents(it.id);
+  const photos = await listPhotos(it.id);
+  const events = await listEvents(it.id);
   const before = photos.filter((p) => p.kind === "BEFORE");
   const after = photos.filter((p) => p.kind === "AFTER");
   const sig = { hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: t(L, "useSaved") };

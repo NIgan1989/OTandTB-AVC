@@ -11,8 +11,8 @@ import { canReportOn, ORG_KINDS } from "@/lib/rules";
 export default async function NewItemPage() {
   const u = await requireUser();
   const L = u.lang;
-  const orgs = listOrgs().filter((o) => canReportOn(u, o));
-  const categories = listCategories();
+  const orgs = (await listOrgs()).filter((o) => canReportOn(u, o));
+  const categories = await listCategories();
   // Инженер ТБ и администратор могут выдать предписание сразу, остальные отправляют сообщение на рассмотрение.
   const mayIssue = u.role === "ADMIN" || (u.role === "TB" && u.orgKind === "GROUP_COMPANY");
   return (

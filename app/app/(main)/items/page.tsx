@@ -11,7 +11,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const u = await requireUser();
   const L = u.lang;
   const f = (await searchParams).f ?? "all";
-  const all = listItems(u);
+  const all = await listItems(u);
   const items = all.filter((i) => {
     if (f === "mine") return needsMyAction(u, i);
     if (f === "overdue") return i.overdue;

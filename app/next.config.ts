@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
   experimental: {
     // Фото нарушений уменьшаются в браузере, но запас нужен.
     serverActions: { bodySizeLimit: "25mb" },

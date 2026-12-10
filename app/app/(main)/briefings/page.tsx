@@ -10,9 +10,9 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
   if (u.role === "STAFF") notFound();
   const L = u.lang;
   const type = (await searchParams).type ?? "";
-  const all = listBriefings(u);
+  const all = await listBriefings(u);
   const list = type ? all.filter((b) => b.type === type) : all;
-  const schedule = repeatSchedule(all);
+  const schedule = await repeatSchedule(all);
   return (
     <>
       <div className="row between" style={{ marginBottom: 12 }}>

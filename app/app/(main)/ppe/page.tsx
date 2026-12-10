@@ -9,12 +9,12 @@ import { canManagePpe } from "@/lib/rules";
 
 export default async function PpePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const u = await requireUser();
-  const orgs = listOrgs().filter((o) => canManagePpe(u, o));
+  const orgs = (await listOrgs()).filter((o) => canManagePpe(u, o));
   if (orgs.length === 0) notFound();
   const L = u.lang;
   const q = ((await searchParams).q ?? "").trim().toLowerCase();
-  const ppe = listPpe(u);
-  const allIssues = listPpeIssues(u, ppe);
+  const ppe = await listPpe(u);
+  const allIssues = await listPpeIssues(ppe);
   const issues = q
     ? allIssues.filter((i) => `${i.recipientName} ${i.ppeName} ${i.orgName}`.toLowerCase().includes(q))
     : allIssues;
