@@ -1,0 +1,175 @@
+import { notFound } from "next/navigation";
+import { addCategoryAction, addOrgAction, addUserAction, setRepeatMonthsAction, toggleActiveAction } from "@/app/actions";
+import { repeatMonths } from "@/lib/db";
+import { ActionForm } from "@/components/ActionForm";
+import { requireUser } from "@/lib/auth";
+import { listCategories, listOrgs, listUsers } from "@/lib/data";
+import { t, tk } from "@/lib/i18n";
+import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
+
+export default async function ListsPage() {
+  const u = await requireUser();
+  if (!canManageLists(u)) notFound();
+  const L = u.lang;
+  const isAdmin = u.role === "ADMIN";
+  const allOrgs = listOrgs(true);
+  // ТБ компании видит в справочниках свою компанию и её субподрядчиков и партнёров.
+  const inScope = (o: { id: number; parentId: number | null }) =>
+    isAdmin || u.groupWide || o.id === u.orgId || o.parentId === u.orgId;
+  const orgs = allOrgs.filter(inScope);
+  const companies = allOrgs.filter((o) => o.kind === "GROUP_COMPANY" && o.active);
+  const parents = companies.filter((c) => canCreateOrg(u, "SUBCONTRACTOR", c.id));
+  const kinds = ORG_KINDS.filter((k) => k !== "GROUP_COMPANY" || isAdmin);
+  const users = listUsers().filter((x) => orgs.some((o) => o.id === x.orgId));
+  const userOrgs = orgs.filter((o) => o.active && canCreateUser(u, o, "STAFF", false));
+  const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
+  const categories = listCategories(true);
+  const nameOf = (id: number | null) => allOrgs.find((o) => o.id === id)?.name ?? "";
+
+  const Toggle = ({ table, id, active }: { table: string; id: number; active: boolean }) =>
+    isAdmin ? (
+      <form action={toggleActiveAction}>
+        <input type="hidden" name="table" value={table} />
+        <input type="hidden" name="id" value={id} />
+        <button className="btn ghost small">{t(L, active ? "disable" : "enable")}</button>
+      </form>
+    ) : null;
+
+  return (
+    <>
+      <h1>{t(L, "navLists")}</h1>
+
+      <section className="card">
+        <h2>{t(L, "orgs")}</h2>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>{t(L, "name")}</th><th>{t(L, "kind")}</th><th>{t(L, "parent")}</th><th>{t(L, "note")}</th><th /></tr>
+            </thead>
+            <tbody>
+              {orgs.map((o) => (
+                <tr key={o.id} className={o.active ? "" : "off"}>
+                  <td>{o.name}</td>
+                  <td>{tk(L, "kind", o.kind)}</td>
+                  <td>{nameOf(o.parentId)}</td>
+                  <td>{o.note}</td>
+                  <td><Toggle table="org" id={o.id} active={o.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>+ {t(L, "add")}</summary>
+          <ActionForm action={addOrgAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="name" required maxLength={200} /></label>
+              <label className="field">
+                <span>{t(L, "kind")}</span>
+                <select name="kind" required>
+                  {kinds.map((k) => <option key={k} value={k}>{tk(L, "kind", k)}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t(L, "parent")}</span>
+                <select name="parentId">
+                  {parents.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={300} /></label>
+            </div>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "users")}</h2>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>{t(L, "fullName")}</th><th>{t(L, "login")}</th><th>{t(L, "role")}</th><th>{t(L, "org")}</th><th /></tr>
+            </thead>
+            <tbody>
+              {users.map((x) => (
+                <tr key={x.id} className={x.active ? "" : "off"}>
+                  <td>{x.name}<div className="small muted">{x.position}</div></td>
+                  <td>{x.login}</td>
+                  <td>{tk(L, "role", x.role)}{x.groupWide ? ` · ${t(L, "groupWide")}` : ""}</td>
+                  <td>{x.orgName}</td>
+                  <td>{x.id !== u.id && <Toggle table="user" id={x.id} active={x.active} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>+ {t(L, "add")}</summary>
+          <ActionForm action={addUserAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "fullName")}</span><input type="text" name="name" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "position")}</span><input type="text" name="position" maxLength={200} /></label>
+              <label className="field">
+                <span>{t(L, "org")}</span>
+                <select name="orgId" required>
+                  {userOrgs.map((o) => <option key={o.id} value={o.id}>{o.name} ({tk(L, "kind", o.kind)})</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t(L, "role")}</span>
+                <select name="role" required>
+                  {roles.map((r) => <option key={r} value={r}>{tk(L, "role", r)}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>{t(L, "login")}</span><input type="text" name="login" required autoCapitalize="none" autoComplete="off" /></label>
+              <label className="field"><span>{t(L, "password")}</span><input type="text" name="password" required minLength={8} autoComplete="off" /></label>
+            </div>
+            {isAdmin && (
+              <label className="check"><input type="checkbox" name="groupWide" value="1" /><span>{t(L, "groupWide")}</span></label>
+            )}
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "categories")}</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
+            <tbody>
+              {categories.map((c) => (
+                <tr key={c.id} className={c.active ? "" : "off"}>
+                  <td>{c.nameRu}</td>
+                  <td>{c.nameKk}</td>
+                  <td><Toggle table="category" id={c.id} active={c.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>+ {t(L, "add")}</summary>
+          <ActionForm action={addCategoryAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "navBriefings")}</h2>
+        <ActionForm action={setRepeatMonthsAction}>
+          <label className="field">
+            <span>{t(L, "brMonths")}</span>
+            <input type="text" inputMode="numeric" name="months" defaultValue={repeatMonths()} required style={{ maxWidth: 120 }} />
+          </label>
+          <button className="btn">{t(L, "save")}</button>
+        </ActionForm>
+      </section>
+    </>
+  );
+}

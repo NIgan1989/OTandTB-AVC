@@ -1,0 +1,81 @@
+import { createItemAction } from "@/app/actions";
+import { ActionForm } from "@/components/ActionForm";
+import { IssueFields } from "@/components/IssueFields";
+import { PhotoInput } from "@/components/PhotoInput";
+import { requireUser } from "@/lib/auth";
+import { listCategories, listOrgs } from "@/lib/data";
+import { todayKz } from "@/lib/db";
+import { t, tk } from "@/lib/i18n";
+import { canReportOn, ORG_KINDS } from "@/lib/rules";
+
+export default async function NewItemPage() {
+  const u = await requireUser();
+  const L = u.lang;
+  const orgs = listOrgs().filter((o) => canReportOn(u, o));
+  const categories = listCategories();
+  // Инженер ТБ и администратор могут выдать предписание сразу, остальные отправляют сообщение на рассмотрение.
+  const mayIssue = u.role === "ADMIN" || (u.role === "TB" && u.orgKind === "GROUP_COMPANY");
+  return (
+    <>
+      <h1>{t(L, "reportViolation")}</h1>
+      <ActionForm action={createItemAction}>
+        <section className="card">
+          <div className="field">
+            <span>{t(L, "photo")}</span>
+            <PhotoInput label={t(L, "addPhoto")} hint={t(L, "photoHint")} />
+          </div>
+          <div className="field">
+            <span>{t(L, "category")}</span>
+            <div className="chips">
+              {categories.map((c) => (
+                <label key={c.id} className="chip">
+                  <input type="radio" name="categoryId" value={c.id} required />
+                  <span>{L === "kk" && c.nameKk ? c.nameKk : c.nameRu}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <label className="field">
+            <span>{t(L, "whoViolated")}</span>
+            <select name="targetOrgId" required defaultValue="">
+              <option value="" disabled></option>
+              {ORG_KINDS.map((k) => {
+                const list = orgs.filter((o) => o.kind === k);
+                return list.length ? (
+                  <optgroup key={k} label={tk(L, "kind", k)}>
+                    {list.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </optgroup>
+                ) : null;
+              })}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t(L, "place")}</span>
+            <input type="text" name="place" placeholder={t(L, "placeHint")} required maxLength={300} />
+          </label>
+          <label className="field">
+            <span>{t(L, "description")}</span>
+            <textarea name="description" rows={3} required />
+          </label>
+        </section>
+        {mayIssue && (
+          <section className="card">
+            <details>
+              <summary>{t(L, "issueNow")}</summary>
+              <label className="check">
+                <input type="checkbox" name="issueNow" value="1" />
+                <span>{t(L, "issueNow")}</span>
+              </label>
+              <IssueFields lang={L} today={todayKz()} />
+            </details>
+          </section>
+        )}
+        <div>
+          <button className="btn wide">{t(L, "send")}</button>
+        </div>
+      </ActionForm>
+    </>
+  );
+}

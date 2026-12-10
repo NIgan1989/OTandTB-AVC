@@ -1,0 +1,196 @@
+// Правила доступа и переходов статусов. Чистые функции без зависимостей, покрыты тестами.
+// Заказчик (ПНХЗ) не является пользователем системы: ролей и организаций для него нет.
+
+export type Role =
+  | "ADMIN"
+  | "TB"
+  | "MANAGER"
+  | "LINE"
+  | "SUB_MANAGER"
+  | "SUB_TB"
+  | "MECHANIC"
+  | "STAFF";
+
+export type OrgKind = "GROUP_COMPANY" | "SUBCONTRACTOR" | "PARTNER";
+
+export type Status =
+  | "REPORTED"
+  | "REJECTED"
+  | "ISSUED"
+  | "IN_WORK"
+  | "ON_REVIEW"
+  | "RETURNED"
+  | "CLOSED";
+
+export const ROLES: Role[] = ["ADMIN", "TB", "MANAGER", "LINE", "SUB_MANAGER", "SUB_TB", "MECHANIC", "STAFF"];
+export const ORG_KINDS: OrgKind[] = ["GROUP_COMPANY", "SUBCONTRACTOR", "PARTNER"];
+export const STATUSES: Status[] = ["REPORTED", "ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED", "CLOSED", "REJECTED"];
+
+export interface Actor {
+  id: number;
+  role: Role;
+  orgId: number;
+  orgKind: OrgKind;
+  orgParentId: number | null;
+  groupWide: boolean;
+}
+
+export interface ItemRef {
+  reporterId: number;
+  companyId: number;
+  targetOrgId: number;
+  status: Status;
+  due: string | null;
+}
+
+export interface OrgRef {
+  id: number;
+  kind: OrgKind;
+  parentId: number | null;
+}
+
+const RESPONDER_ROLES: Role[] = ["SUB_MANAGER", "SUB_TB", "MANAGER", "LINE", "MECHANIC"];
+const SUPERVISOR_ROLES: Role[] = ["TB", "MANAGER", "LINE"];
+
+/** Инженер ТБ компании группы, отвечающей за запись (или администратор). */
+export function isInspector(a: Actor, it: ItemRef): boolean {
+  if (a.role === "ADMIN") return true;
+  if (a.role !== "TB" || a.orgKind !== "GROUP_COMPANY") return false;
+  return a.groupWide || it.companyId === a.orgId;
+}
+
+/** Ответственный со стороны организации, которой выдано предписание. */
+export function isResponder(a: Actor, it: ItemRef): boolean {
+  return a.orgId === it.targetOrgId && RESPONDER_ROLES.includes(a.role);
+}
+
+export function canSeeItem(a: Actor, it: ItemRef): boolean {
+  if (a.role === "ADMIN") return true;
+  if (it.reporterId === a.id) return true;
+  if (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role)) {
+    if (a.groupWide || it.companyId === a.orgId || it.targetOrgId === a.orgId) return true;
+  }
+  // Субподрядчик и партнёр видят только выданные им предписания, не черновые сообщения.
+  if (isResponder(a, it) && it.status !== "REPORTED" && it.status !== "REJECTED") return true;
+  return false;
+}
+
+export const canIssue = (a: Actor, it: ItemRef) => it.status === "REPORTED" && isInspector(a, it);
+export const canReject = canIssue;
+export const canAcknowledge = (a: Actor, it: ItemRef) => it.status === "ISSUED" && isResponder(a, it);
+export const canSubmitFix = (a: Actor, it: ItemRef) =>
+  (it.status === "IN_WORK" || it.status === "RETURNED") && isResponder(a, it);
+export const canReview = (a: Actor, it: ItemRef) => it.status === "ON_REVIEW" && isInspector(a, it);
+
+/** Может ли пользователь сразу выдать предписание при создании записи для этой компании. */
+export function canIssueFor(a: Actor, companyId: number): boolean {
+  return isInspector(a, { reporterId: a.id, companyId, targetOrgId: 0, status: "REPORTED", due: null });
+}
+
+export function isOverdue(it: Pick<ItemRef, "status" | "due">, today: string): boolean {
+  if (!it.due) return false;
+  if (it.status === "CLOSED" || it.status === "REJECTED" || it.status === "REPORTED") return false;
+  return it.due < today;
+}
+
+/** Компания группы, к которой относится организация пользователя. */
+export function homeCompanyId(a: Actor): number | null {
+  return a.orgKind === "GROUP_COMPANY" ? a.orgId : a.orgParentId;
+}
+
+/** На какие организации пользователь может сообщить о нарушении. */
+export function canReportOn(a: Actor, org: OrgRef): boolean {
+  if (a.role === "ADMIN" || a.orgKind === "GROUP_COMPANY") return true;
+  return org.id === a.orgId || org.id === a.orgParentId;
+}
+
+/** Компания группы, чей ТБ рассматривает нарушение на данной организации. */
+export function responsibleCompanyId(a: Actor, target: OrgRef): number | null {
+  if (target.kind === "GROUP_COMPANY") return target.id;
+  return target.parentId ?? homeCompanyId(a);
+}
+
+// ---------- Справочники ----------
+
+export function canManageLists(a: Actor): boolean {
+  return a.role === "ADMIN" || (a.role === "TB" && a.orgKind === "GROUP_COMPANY");
+}
+
+/** Может ли пользователь создать организацию такого вида с таким родителем. */
+export function canCreateOrg(a: Actor, kind: OrgKind, parentId: number | null): boolean {
+  if (a.role === "ADMIN") return true;
+  if (!canManageLists(a)) return false;
+  if (kind === "GROUP_COMPANY") return false;
+  return a.groupWide || parentId === a.orgId;
+}
+
+/** Может ли пользователь завести учётную запись в данной организации с данной ролью. */
+export function canCreateUser(a: Actor, org: OrgRef, role: Role, groupWide: boolean): boolean {
+  if (a.role === "ADMIN") return true;
+  if (!canManageLists(a)) return false;
+  if (role === "ADMIN" || groupWide) return false;
+  if (a.groupWide) return true;
+  return org.id === a.orgId || org.parentId === a.orgId;
+}
+
+/** Роли, допустимые для организации данного вида. */
+export function rolesForOrgKind(kind: OrgKind): Role[] {
+  return kind === "GROUP_COMPANY"
+    ? ["ADMIN", "TB", "MANAGER", "LINE", "MECHANIC", "STAFF"]
+    : ["SUB_MANAGER", "SUB_TB", "MECHANIC", "STAFF"];
+}
+
+export const canExport = (a: Actor) =>
+  a.role === "ADMIN" || (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role));
+
+// ---------- Инструктажи ----------
+
+export type BriefingType = "INTRO" | "PRIMARY" | "REPEAT" | "UNSCHEDULED" | "TARGET";
+export const BRIEFING_TYPES: BriefingType[] = ["INTRO", "PRIMARY", "REPEAT", "UNSCHEDULED", "TARGET"];
+/** Виды, для которых обязательно указать причину или вид работ. */
+export const BRIEFING_NEEDS_REASON: BriefingType[] = ["UNSCHEDULED", "TARGET"];
+
+export interface BriefingRef {
+  conductorId: number;
+  orgId: number;
+  companyId: number;
+  status: "OPEN" | "CLOSED";
+}
+
+/** Может ли пользователь провести инструктаж для работников данной организации. */
+export function canConductBriefing(a: Actor, org: OrgRef): boolean {
+  if (a.role === "STAFF") return false;
+  if (a.role === "ADMIN") return true;
+  if (org.id === a.orgId) return true;
+  if (a.orgKind !== "GROUP_COMPANY" || !SUPERVISOR_ROLES.includes(a.role)) return false;
+  return a.groupWide || org.parentId === a.orgId;
+}
+
+export function canSeeBriefing(a: Actor, b: BriefingRef): boolean {
+  if (a.role === "ADMIN" || b.conductorId === a.id) return true;
+  if (a.role === "STAFF") return false;
+  if (b.orgId === a.orgId) return true;
+  if (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role)) {
+    return a.groupWide || b.companyId === a.orgId;
+  }
+  return false;
+}
+
+/** Добавлять участников и закрывать запись может только проводивший, пока запись открыта. */
+export const canEditBriefing = (a: Actor, b: BriefingRef) =>
+  b.status === "OPEN" && (b.conductorId === a.id || a.role === "ADMIN");
+
+/** Дата, до которой нужен следующий повторный инструктаж. */
+export function nextRepeatDue(lastHeld: string, months: number): string {
+  const [y, m, d] = lastHeld.slice(0, 10).split("-").map(Number);
+  const total = m - 1 + months;
+  const ny = y + Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+// ---------- СИЗ ----------
+
+/** Склад СИЗ организации ведут и видят её ответственные и ТБ компании группы, к которой она относится. */
+export const canManagePpe = (a: Actor, org: OrgRef) => canConductBriefing(a, org);
