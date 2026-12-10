@@ -1,0 +1,162 @@
+// Сквозная проверка полного цикла в браузере.
+// Запуск: собрать приложение, поднять его на BASE (по умолчанию http://localhost:3100)
+// с чистой папкой DATA_DIR и INSECURE_COOKIES=1, затем `node test/e2e.cjs`.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+
+const BASE = process.env.BASE || "http://localhost:3100";
+const PASS = process.env.SEED_PASSWORD || "demo12345";
+const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch();
+  const photo = path.join(SHOTS, "photo.png");
+
+  async function session(login, viewport = { width: 390, height: 844 }) {
+    const ctx = await browser.newContext({ viewport });
+    const page = await ctx.newPage();
+    await page.goto(BASE + "/login");
+    await page.fill('input[name="login"]', login);
+    await page.fill('input[name="password"]', PASS);
+    await page.click("button.btn");
+    await page.waitForURL(BASE + "/");
+    return page;
+  }
+  async function sign(page) {
+    await page.locator(".sigpad canvas").scrollIntoViewIfNeeded();
+    const box = await page.locator(".sigpad canvas").boundingBox();
+    await page.mouse.move(box.x + 30, box.y + 90);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, box.y + 40, { steps: 5 });
+    await page.mouse.move(box.x + 150, box.y + 120, { steps: 5 });
+    await page.mouse.move(box.x + 230, box.y + 60, { steps: 5 });
+    await page.mouse.up();
+  }
+  const addPhoto = (page) => page.locator('input[type="file"][accept="image/*"]').setInputFiles(photo);
+
+  // Вход с неверным паролем не пускает
+  {
+    const p = await (await browser.newContext()).newPage();
+    await p.goto(BASE + "/");
+    assert.match(p.url(), /\/login/);
+    await p.fill('input[name="login"]', "tb");
+    await p.fill('input[name="password"]', "wrong-password");
+    await p.click("button.btn");
+    await p.waitForSelector(".msg.err");
+    await p.screenshot({ path: photo });
+  }
+
+  // 1. Инженер ПТО сообщает о нарушении
+  const pto = await session("pto");
+  await pto.goto(BASE + "/items/new");
+  await pto.screenshot({ path: path.join(SHOTS, "1-new.png"), fullPage: true });
+  await pto.click("button.btn"); // пустая форма не уходит
+  await addPhoto(pto);
+  await pto.waitForSelector(".thumb img");
+  await pto.locator(".chip", { hasText: "Работы на высоте" }).click();
+  await pto.selectOption('select[name="targetOrgId"]', { label: "ТОО «ГидТек»" });
+  await pto.fill('input[name="place"]', "Установка ЛК-6У, отм. +12");
+  await pto.fill('textarea[name="description"]', "Работник без страховочной привязи на лесах");
+  await pto.click("button.btn.wide");
+  await pto.waitForURL(/\/items\/\d+$/);
+  const url = pto.url();
+  assert.match(await pto.textContent("main"), /На рассмотрении ТБ/);
+  assert.equal(await pto.locator(".sigpad").count(), 0);
+  assert.equal((await pto.goto(BASE + "/lists")).status(), 404);
+
+  // 2. Субподрядчик не видит сообщение до выдачи предписания
+  const sub = await session("sub");
+  assert.equal((await sub.goto(url)).status(), 404);
+  await sub.goto(BASE + "/items");
+  assert.match(await sub.textContent("main"), /Записей пока нет/);
+
+  // 3. Инженер ТБ выдаёт предписание
+  const tb = await session("tb");
+  await tb.goto(url);
+  await tb.fill('textarea[name="basis"]', "Правила обеспечения промышленной безопасности, п. 12");
+  await tb.fill('textarea[name="measures"]', "Обеспечить привязями, провести внеплановый инструктаж");
+  await tb.locator("section", { hasText: "Выдать предписание" }).locator("button.btn.wide").first().click();
+  await tb.waitForSelector(".msg.err"); // без срока не выдаётся
+  await tb.locator(".chip", { hasText: "3 дн." }).click();
+  await tb.locator("section", { hasText: "Выдать предписание" }).locator("button.btn.wide").first().click();
+  await tb.waitForSelector("text=Выдано, ждёт ознакомления");
+  assert.match(await tb.textContent("h1"), /П-\d{4}-0001/);
+
+  // 4. Субподрядчик знакомится под подпись и отчитывается
+  await sub.goto(url);
+  await sub.locator("text=Ознакомлен, принять в работу").click();
+  await sub.waitForSelector(".msg.err"); // без подписи нельзя
+  await sign(sub);
+  await sub.screenshot({ path: path.join(SHOTS, "2-sign.png"), fullPage: true });
+  await sub.locator("text=Ознакомлен, принять в работу").click();
+  await sub.waitForSelector("text=Отчёт об устранении");
+  await addPhoto(sub);
+  await sub.waitForSelector(".thumb img");
+  await sub.fill('textarea[name="comment"]', "Привязи выданы, инструктаж проведён");
+  await sub.locator("text=Отправить на проверку").click();
+  await sub.waitForSelector(".pill:has-text('На проверке')");
+
+  // 5. ТБ возвращает, субподрядчик дорабатывает, ТБ принимает
+  await tb.goto(url);
+  await tb.locator("text=Вернуть на доработку").click();
+  await tb.waitForSelector(".msg.err"); // возврат требует комментария
+  await tb.fill('textarea[name="comment"]', "Нет фото журнала инструктажа");
+  await tb.locator("button", { hasText: "Вернуть на доработку" }).click();
+  await tb.waitForSelector(".pill:has-text('Возвращено на доработку')");
+  await sub.goto(url);
+  await addPhoto(sub);
+  await sub.waitForSelector(".thumb img");
+  await sub.fill('textarea[name="comment"]', "Добавлено фото журнала");
+  await sub.locator("text=Отправить на проверку").click();
+  await sub.waitForSelector(".pill:has-text('На проверке')");
+  await tb.goto(url);
+  await sign(tb);
+  await tb.locator("button", { hasText: "Принять и закрыть" }).click();
+  await tb.waitForSelector(".pill:has-text('Закрыто')");
+  assert.equal(await tb.locator(".timeline li").count(), 7);
+  assert.equal(await tb.locator(".timeline .sigimg").count(), 2);
+  await tb.screenshot({ path: path.join(SHOTS, "3-closed.png"), fullPage: true });
+
+  // 6. Чужие не получают ни запись, ни фото, ни выгрузку
+  const src = await tb.locator(".gallery img").first().getAttribute("src");
+  const anon = await browser.newContext();
+  assert.equal((await anon.request.get(BASE + src)).status(), 401);
+  assert.equal((await anon.request.get(BASE + "/export", { maxRedirects: 0 })).status(), 401);
+  const mech = await session("mech");
+  assert.equal((await mech.request.get(BASE + src)).status(), 404);
+  assert.equal((await mech.goto(url)).status(), 404);
+  assert.equal((await sub.request.get(BASE + "/export")).status(), 403);
+  assert.equal((await sub.request.get(BASE + src)).status(), 200);
+  const csv = await (await tb.request.get(BASE + "/export")).text();
+  assert.match(csv, /П-\d{4}-0001/);
+
+  // 7. Справочники: ТБ добавляет субподрядчика, он появляется в форме
+  await tb.goto(BASE + "/lists");
+  const orgCard = tb.locator("section", { hasText: "Организации" }).first();
+  await orgCard.locator("summary").click();
+  await orgCard.locator('input[name="name"]').fill("ТОО «Проверка»");
+  await orgCard.locator("button.btn", { hasText: "Добавить" }).click();
+  await tb.waitForSelector("td:has-text('ТОО «Проверка»')");
+  await pto.goto(BASE + "/items/new");
+  assert.ok(await pto.locator("option", { hasText: "ТОО «Проверка»" }).count());
+
+  // 8. Казахский язык и сводка на компьютере
+  const ruk = await session("ruk", { width: 1280, height: 800 });
+  await ruk.goto(BASE + "/profile");
+  await ruk.locator("button", { hasText: "Қазақша" }).click();
+  await ruk.waitForSelector("text=Менің қолым");
+  await ruk.goto(BASE + "/");
+  assert.match(await ruk.textContent("main"), /Санаттар бойынша/);
+  await ruk.screenshot({ path: path.join(SHOTS, "4-dashboard-kk.png"), fullPage: true });
+  await tb.goto(BASE + "/");
+  await tb.screenshot({ path: path.join(SHOTS, "5-home-mobile.png"), fullPage: true });
+
+  await browser.close();
+  console.log("e2e ok");
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

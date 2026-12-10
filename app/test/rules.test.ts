@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  canSeeItem, canIssue, canAcknowledge, canSubmitFix, canReview, isOverdue,
+  canReportOn, responsibleCompanyId, canCreateOrg, canCreateUser, canExport,
+  type Actor, type ItemRef,
+} from "../lib/rules.ts";
+
+// Организации: 1 AVC Production, 2 ЭОН Энерго, 10 ГидТек (суб AVC), 11 другой суб AVC, 20 суб ЭОН
+const actor = (p: Partial<Actor>): Actor => ({
+  id: 1, role: "STAFF", orgId: 1, orgKind: "GROUP_COMPANY", orgParentId: null, groupWide: false, ...p,
+});
+const item = (p: Partial<ItemRef>): ItemRef => ({
+  reporterId: 99, companyId: 1, targetOrgId: 10, status: "ISSUED", due: "2026-12-15", ...p,
+});
+
+const admin = actor({ id: 2, role: "ADMIN" });
+const tbAvc = actor({ id: 3, role: "TB" });
+const tbEon = actor({ id: 4, role: "TB", orgId: 2 });
+const tbGroup = actor({ id: 5, role: "TB", orgId: 2, groupWide: true });
+const subMgr = actor({ id: 6, role: "SUB_MANAGER", orgId: 10, orgKind: "SUBCONTRACTOR", orgParentId: 1 });
+const otherSub = actor({ id: 7, role: "SUB_TB", orgId: 11, orgKind: "SUBCONTRACTOR", orgParentId: 1 });
+const subWorker = actor({ id: 8, role: "STAFF", orgId: 10, orgKind: "SUBCONTRACTOR", orgParentId: 1 });
+const staffAvc = actor({ id: 9, role: "STAFF" });
+
+test("субподрядчик видит только свои выданные предписания", () => {
+  assert.equal(canSeeItem(subMgr, item({})), true);
+  assert.equal(canSeeItem(otherSub, item({})), false);
+  assert.equal(canSeeItem(subMgr, item({ status: "REPORTED" })), false);
+  assert.equal(canSeeItem(subMgr, item({ status: "REJECTED" })), false);
+  assert.equal(canSeeItem(subWorker, item({})), false);
+});
+
+test("автор сообщения всегда видит свою запись", () => {
+  assert.equal(canSeeItem(subWorker, item({ reporterId: 8, status: "REPORTED" })), true);
+  assert.equal(canSeeItem(staffAvc, item({ reporterId: 9 })), true);
+  assert.equal(canSeeItem(staffAvc, item({})), false);
+});
+
+test("ТБ видит свою компанию, чужую только с доступом на всю группу", () => {
+  assert.equal(canSeeItem(tbAvc, item({})), true);
+  assert.equal(canSeeItem(tbEon, item({})), false);
+  assert.equal(canSeeItem(tbGroup, item({})), true);
+  assert.equal(canSeeItem(admin, item({ companyId: 2, targetOrgId: 20 })), true);
+});
+
+test("предписание выдаёт только ТБ ответственной компании", () => {
+  const reported = item({ status: "REPORTED" });
+  assert.equal(canIssue(tbAvc, reported), true);
+  assert.equal(canIssue(tbEon, reported), false);
+  assert.equal(canIssue(tbGroup, reported), true);
+  assert.equal(canIssue(admin, reported), true);
+  assert.equal(canIssue(subMgr, reported), false);
+  assert.equal(canIssue(actor({ role: "MANAGER" }), reported), false);
+  assert.equal(canIssue(tbAvc, item({ status: "ISSUED" })), false);
+});
+
+test("цикл: ознакомление, отчёт, проверка", () => {
+  assert.equal(canAcknowledge(subMgr, item({})), true);
+  assert.equal(canAcknowledge(tbAvc, item({})), false);
+  assert.equal(canAcknowledge(otherSub, item({})), false);
+  assert.equal(canSubmitFix(subMgr, item({})), false);
+  assert.equal(canSubmitFix(subMgr, item({ status: "IN_WORK" })), true);
+  assert.equal(canSubmitFix(subMgr, item({ status: "RETURNED" })), true);
+  assert.equal(canSubmitFix(subWorker, item({ status: "IN_WORK" })), false);
+  assert.equal(canReview(tbAvc, item({ status: "ON_REVIEW" })), true);
+  assert.equal(canReview(subMgr, item({ status: "ON_REVIEW" })), false);
+  assert.equal(canReview(tbAvc, item({ status: "IN_WORK" })), false);
+});
+
+test("просрочка", () => {
+  assert.equal(isOverdue({ status: "IN_WORK", due: "2026-12-09" }, "2026-12-10"), true);
+  assert.equal(isOverdue({ status: "IN_WORK", due: "2026-12-10" }, "2026-12-10"), false);
+  assert.equal(isOverdue({ status: "CLOSED", due: "2026-12-01" }, "2026-12-10"), false);
+  assert.equal(isOverdue({ status: "ISSUED", due: null }, "2026-12-10"), false);
+});
+
+test("о чём можно сообщить и кто рассматривает", () => {
+  const gidtek = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const sub11 = { id: 11, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const avc = { id: 1, kind: "GROUP_COMPANY" as const, parentId: null };
+  const partner = { id: 30, kind: "PARTNER" as const, parentId: null };
+  assert.equal(canReportOn(staffAvc, sub11), true);
+  assert.equal(canReportOn(subWorker, gidtek), true);
+  assert.equal(canReportOn(subWorker, avc), true);
+  assert.equal(canReportOn(subWorker, sub11), false);
+  assert.equal(responsibleCompanyId(staffAvc, gidtek), 1);
+  assert.equal(responsibleCompanyId(tbEon, avc), 1);
+  assert.equal(responsibleCompanyId(tbEon, partner), 2);
+  assert.equal(responsibleCompanyId(subWorker, partner), 1);
+});
+
+test("справочники", () => {
+  assert.equal(canCreateOrg(admin, "GROUP_COMPANY", null), true);
+  assert.equal(canCreateOrg(tbAvc, "GROUP_COMPANY", null), false);
+  assert.equal(canCreateOrg(tbAvc, "SUBCONTRACTOR", 1), true);
+  assert.equal(canCreateOrg(tbAvc, "SUBCONTRACTOR", 2), false);
+  assert.equal(canCreateOrg(subMgr, "SUBCONTRACTOR", 1), false);
+  const gidtek = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const sub20 = { id: 20, kind: "SUBCONTRACTOR" as const, parentId: 2 };
+  assert.equal(canCreateUser(tbAvc, gidtek, "SUB_TB", false), true);
+  assert.equal(canCreateUser(tbAvc, sub20, "SUB_TB", false), false);
+  assert.equal(canCreateUser(tbAvc, gidtek, "ADMIN", false), false);
+  assert.equal(canCreateUser(tbAvc, gidtek, "SUB_TB", true), false);
+  assert.equal(canCreateUser(subMgr, gidtek, "STAFF", false), false);
+  assert.equal(canExport(tbAvc), true);
+  assert.equal(canExport(subMgr), false);
+});
