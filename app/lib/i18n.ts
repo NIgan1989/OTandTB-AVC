@@ -247,6 +247,16 @@ const ru = {
   profByName: "Подбирается по совпадению Ф.И.О. с журналом вашей организации",
   profTeam: "Сотрудники моей организации",
   profSettings: "Настройки",
+  brVideo: "Видео инструктажа",
+  brVideoHint: "Покажите ролик работникам перед тем, как они распишутся. Подойдёт файл MP4, WebM или MOV до 20 МБ либо ссылка на ролик",
+  brVideoFile: "Файл с видео",
+  brVideoUrl: "Или ссылка на видео",
+  brVideoSave: "Прикрепить видео",
+  brVideoReplace: "Заменить видео",
+  brVideoOpen: "Открыть видео",
+  brVideoBad: "Нужен файл MP4, WebM или MOV до 20 МБ либо ссылка, которая начинается с https://",
+  navMore: "Ещё",
+  close: "Закрыть",
 };
 
 export type Key = keyof typeof ru;
@@ -498,6 +508,16 @@ const kk: Record<Key, string> = {
   profByName: "Ұйымыңыздың журналындағы аты-жөні сәйкестігі бойынша іріктеледі",
   profTeam: "Менің ұйымымның қызметкерлері",
   profSettings: "Баптаулар",
+  brVideo: "Нұсқама бейнесі",
+  brVideoHint: "Жұмыскерлер қол қоймас бұрын бейнені көрсетіңіз. 20 МБ дейінгі MP4, WebM немесе MOV файлы не бейнеге сілтеме жарайды",
+  brVideoFile: "Бейне файлы",
+  brVideoUrl: "Немесе бейнеге сілтеме",
+  brVideoSave: "Бейнені тіркеу",
+  brVideoReplace: "Бейнені ауыстыру",
+  brVideoOpen: "Бейнені ашу",
+  brVideoBad: "20 МБ дейінгі MP4, WebM немесе MOV файлы не https:// деп басталатын сілтеме қажет",
+  navMore: "Тағы",
+  close: "Жабу",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { ru, kk };

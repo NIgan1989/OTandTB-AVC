@@ -218,6 +218,8 @@ export interface Briefing {
   closedAt: string | null;
   conductorSignature: string | null;
   attendees: number;
+  videoId: string | null;
+  videoUrl: string | null;
 }
 
 const BRIEFING_SQL = `
@@ -243,6 +245,8 @@ function toBriefing(r: Row): Briefing {
     closedAt: (r.closed_at as string | null) ?? null,
     conductorSignature: (r.conductor_signature as string | null) ?? null,
     attendees: r.attendees as number,
+    videoId: (r.video_id as string | null) ?? null,
+    videoUrl: (r.video_url as string | null) ?? null,
   };
 }
 

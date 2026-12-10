@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addAttendeeAction, closeBriefingAction } from "@/app/actions";
+import { addAttendeeAction, closeBriefingAction, setBriefingVideoAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
@@ -41,6 +41,34 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
           </div>
         </dl>
       </section>
+
+      {(b.videoId || b.videoUrl || editable) && (
+        <section className="card">
+          <h2>{t(L, "brVideo")}</h2>
+          {b.videoId && <video className="video" controls playsInline preload="metadata" src={`/files/${b.videoId}`} />}
+          {b.videoUrl && (
+            <p><a className="btn ghost" href={b.videoUrl} target="_blank" rel="noopener noreferrer">{t(L, "brVideoOpen")}</a></p>
+          )}
+          {editable && (
+            <details className="mt" open={!b.videoId && !b.videoUrl}>
+              <summary>{t(L, b.videoId || b.videoUrl ? "brVideoReplace" : "brVideoSave")}</summary>
+              <p className="hint">{t(L, "brVideoHint")}</p>
+              <ActionForm action={setBriefingVideoAction}>
+                <input type="hidden" name="id" value={b.id} />
+                <label className="field">
+                  <span>{t(L, "brVideoFile")}</span>
+                  <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime" />
+                </label>
+                <label className="field">
+                  <span>{t(L, "brVideoUrl")}</span>
+                  <input type="text" name="videoUrl" inputMode="url" placeholder="https://" maxLength={500} />
+                </label>
+                <button className="btn">{t(L, "brVideoSave")}</button>
+              </ActionForm>
+            </details>
+          )}
+        </section>
+      )}
 
       <section className="card">
         <h2>{t(L, "brAttendees")}: {attendees.length}</h2>

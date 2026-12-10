@@ -16,6 +16,13 @@ export function isAcceptableImage(f: File): boolean {
   return f.size > 0 && f.size <= MAX_BYTES && ALLOWED.has(f.type);
 }
 
+const VIDEO = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+
+export function isAcceptableVideo(f: File): boolean {
+  return f.size > 0 && f.size <= MAX_VIDEO_BYTES && VIDEO.has(f.type);
+}
+
 export async function saveUpload(f: File): Promise<{ id: string; mime: string }> {
   const id = crypto.randomUUID();
   const data = Buffer.from(await f.arrayBuffer());
