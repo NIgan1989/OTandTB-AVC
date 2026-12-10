@@ -24,7 +24,7 @@ export function SignaturePad({
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "#16202B";
+    ctx.strokeStyle = "#2D2E2B";
   }, []);
 
   const pos = (e: React.PointerEvent) => {

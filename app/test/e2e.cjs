@@ -210,6 +210,51 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.doesNotMatch(await mech.textContent("main"), /Каска защитная/);
   assert.equal((await pto.goto(BASE + "/ppe")).status(), 404);
 
+  // 11. Акт о нарушении: составляет ТБ, работник и представитель расписываются, чужие не видят
+  await tb.goto(url + "/act");
+  await tb.fill('input[name="violatorName"]', "Сидоров Пётр");
+  await tb.fill('input[name="violatorPosition"]', "монтажник");
+  await sign(tb);
+  await tb.click("button.btn.wide");
+  await tb.waitForSelector(".paper");
+  const paper = await tb.textContent(".paper");
+  assert.match(paper, /Товарищество с ограниченной ответственностью «AVC Production»/);
+  assert.match(paper, /Сидоров Пётр, монтажник, ТОО «ГидТек»/);
+  const vForm = tb.locator("form", { has: tb.locator('textarea[name="explanation"]') });
+  await vForm.locator("textarea").fill("Снял привязь на время перехода");
+  await vForm.locator("canvas").scrollIntoViewIfNeeded();
+  await sign(tb);
+  await vForm.locator("button.btn.wide").click();
+  await tb.waitForSelector(".paper:has-text('Снял привязь')");
+  await sub.goto(url + "/act");
+  const rForm = sub.locator("form", { has: sub.locator('input[name="repName"]') });
+  assert.ok(await rForm.locator('input[name="repName"]').inputValue());
+  await sign(sub);
+  await rForm.locator("button.btn.wide").click();
+  await sub.waitForSelector(".paper .signrow >> nth=2 >> img");
+  assert.equal(await sub.locator("canvas").count(), 0);
+  await tb.goto(url + "/act");
+  assert.equal(await tb.locator(".paper img").count(), 3);
+  await tb.screenshot({ path: path.join(SHOTS, "8-act.png"), fullPage: true });
+  assert.equal((await mech.goto(url + "/act")).status(), 404);
+
+  // 12. Заявки на огневые: субподрядчик подаёт, ТБ видит сводку, другие организации не видят
+  await sub.goto(BASE + "/hotworks");
+  await sub.fill('input[name="place"]', "Р-н УПВ, а/д № 15");
+  await sub.fill('input[name="responsible"]', "Исайкин");
+  await sub.locator("form", { has: sub.locator('input[name="place"]') }).locator("button.btn.wide").click();
+  await sub.waitForSelector(".paper td:has-text('Исайкин')");
+  await tb.goto(BASE + "/hotworks");
+  const hot = await tb.textContent(".paper");
+  assert.match(hot, /Сведения о месте проведения огневых и газоопасных работ/);
+  assert.match(hot, /О\.Р\..*ТОО «ГидТек».*08\.00.*Исайкин/s);
+  await tb.screenshot({ path: path.join(SHOTS, "9-hotworks.png"), fullPage: true });
+  await mech.goto(BASE + "/hotworks");
+  assert.doesNotMatch(await mech.textContent(".paper"), /Исайкин/);
+  assert.equal((await pto.goto(BASE + "/hotworks")).status(), 404);
+  await tb.locator(".paper button.btn.danger").click();
+  await tb.waitForSelector("text=На эту дату заявок нет");
+
   await browser.close();
   console.log("e2e ok");
 })().catch((e) => {

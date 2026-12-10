@@ -6,12 +6,13 @@ import { redirect } from "next/navigation";
 import {
   endSession, loginAllowed, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getBriefing, getItem, getOrg, listPpe } from "@/lib/data";
+import { getAct, getBriefing, getHotwork, getItem, getOrg, listPpe } from "@/lib/data";
 import { nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, type Key } from "@/lib/i18n";
 import {
   canAcknowledge, canCreateOrg, canCreateUser, canIssue, canIssueFor, canManageLists, canReject,
   canReportOn, canReview, canSubmitFix, responsibleCompanyId, rolesForOrgKind,
+  canCancelHotwork, canCollectActSign, canMakeAct, canSubmitHotworkFor, HOTWORK_KINDS, type HotworkKind,
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
   ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
 } from "@/lib/rules";
@@ -450,4 +451,97 @@ export async function changePasswordAction(_: FormState, fd: FormData): Promise<
   if (next.length < 8) return err(u, "passwordShort");
   await q("UPDATE users SET password_hash = ? WHERE id = ?", [await bcrypt.hash(next, 10), u.id]);
   return { ok: t(u.lang, "saved") };
+}
+
+// ---------- Акт о нарушении ----------
+
+export async function createActAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const it = await getItem(u, Number(fd.get("id")));
+  if (!it || !canMakeAct(u, it)) return err(u, "noAccess");
+  const actDate = str(fd, "actDate");
+  const actTime = str(fd, "actTime");
+  const name = str(fd, "violatorName", 200);
+  const position = str(fd, "violatorPosition", 200);
+  const body = str(fd, "body");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(actDate) || actDate > todayKz() || !/^\d{2}:\d{2}$/.test(actTime) || !name || !body) {
+    return err(u, "required");
+  }
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  const violator = [name, position, it.targetOrgName].filter(Boolean).join(", ");
+  const created = await tx(async (query) => {
+    const rows = await query(
+      `INSERT INTO act (item_id, author_id, act_date, act_time, violator, body, author_signature, created_at)
+       VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (item_id) DO NOTHING RETURNING id`,
+      [it.id, u.id, actDate, actTime, violator, body, signature, nowKz()]
+    );
+    if (rows.length) await logEvent(query, it.id, u.id, "ACT_CREATED");
+    return rows.length > 0;
+  });
+  if (!created) return err(u, "actExists");
+  revalidatePath("/", "layout");
+  return null;
+}
+
+/** Подпись в акте: нарушитель (с объяснением) или представитель организации. Подписывают пальцем на экране. */
+export async function signActAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const it = await getItem(u, Number(fd.get("id")));
+  if (!it || !canCollectActSign(u, it)) return err(u, "noAccess");
+  const act = await getAct(it.id);
+  if (!act) return err(u, "noAccess");
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  const now = nowKz();
+  let changed: unknown[];
+  if (fd.get("who") === "violator") {
+    changed = await q(
+      "UPDATE act SET explanation = ?, violator_signature = ?, violator_signed_at = ? WHERE id = ? AND violator_signature IS NULL RETURNING id",
+      [str(fd, "explanation", 2000), signature, now, act.id]
+    );
+  } else {
+    const repName = [str(fd, "repName", 200), str(fd, "repPosition", 200)].filter(Boolean).join(", ");
+    if (!repName) return err(u, "required");
+    changed = await q(
+      "UPDATE act SET rep_name = ?, rep_signature = ?, rep_signed_at = ? WHERE id = ? AND rep_signature IS NULL RETURNING id",
+      [repName, signature, now, act.id]
+    );
+  }
+  if (!changed.length) return err(u, "actSignedAlready");
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "actSignOk") };
+}
+
+// ---------- Заявки на огневые и газоопасные работы ----------
+
+export async function addHotworkAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const org = await getOrg(Number(fd.get("orgId")));
+  const kind = str(fd, "kind") as HotworkKind;
+  const workDate = str(fd, "workDate");
+  const timeFrom = str(fd, "timeFrom");
+  const place = str(fd, "place", 300);
+  const responsible = str(fd, "responsible", 200);
+  if (!org || !org.active || !HOTWORK_KINDS.includes(kind) || !place || !responsible) return err(u, "required");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || !/^\d{2}:\d{2}$/.test(timeFrom)) return err(u, "required");
+  if (workDate < todayKz()) return err(u, "hotPast");
+  if (!canSubmitHotworkFor(u, org)) return err(u, "noAccess");
+  const companyId = org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
+  if (!companyId) return err(u, "required");
+  await q(
+    "INSERT INTO hotwork (work_date, kind, org_id, company_id, place, time_from, responsible, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    [workDate, kind, org.id, companyId, place, timeFrom, responsible, u.id, nowKz()]
+  );
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "hotAdded") };
+}
+
+export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const h = await getHotwork(u, Number(fd.get("id")));
+  if (!h || !canCancelHotwork(u, h)) return err(u, "noAccess");
+  await q("UPDATE hotwork SET cancelled = 1 WHERE id = ?", [h.id]);
+  revalidatePath("/", "layout");
+  return null;
 }

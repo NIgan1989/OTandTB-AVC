@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { canManageLists } from "@/lib/rules";
+import { canManageLists, canSubmitHotwork } from "@/lib/rules";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
@@ -9,7 +9,11 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   return (
     <div className="shell" lang={L}>
       <header className="top">
-        <Link href="/" className="brand">{t(L, "appName")}</Link>
+        <Link href="/" className="brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="AVC Group" />
+          <span>{t(L, "appName")}</span>
+        </Link>
         <Link href="/profile" className="who">
           {u.name}
           <br />
@@ -22,6 +26,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         <Link href="/items/new" className="primary">+ {t(L, "navNew")}</Link>
         {u.role !== "STAFF" && <Link href="/briefings">{t(L, "navBriefings")}</Link>}
         {u.role !== "STAFF" && <Link href="/ppe">{t(L, "navPpe")}</Link>}
+        {canSubmitHotwork(u) && <Link href="/hotworks">{t(L, "navHot")}</Link>}
         {canManageLists(u) && <Link href="/lists">{t(L, "navLists")}</Link>}
       </nav>
       <main>{children}</main>

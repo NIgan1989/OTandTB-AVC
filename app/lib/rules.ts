@@ -194,3 +194,46 @@ export function nextRepeatDue(lastHeld: string, months: number): string {
 
 /** Склад СИЗ организации ведут и видят её ответственные и ТБ компании группы, к которой она относится. */
 export const canManagePpe = (a: Actor, org: OrgRef) => canConductBriefing(a, org);
+
+// ---------- Акт о нарушении ----------
+
+/** Акт составляет инженер ТБ компании, отвечающей за запись. По отклонённому сообщению акт не составляется. */
+export const canMakeAct = (a: Actor, it: ItemRef) => it.status !== "REJECTED" && isInspector(a, it);
+
+/** Подписи нарушителя и представителя организации собирает ТБ или представитель самой организации, на своём устройстве. */
+export const canCollectActSign = (a: Actor, it: ItemRef) => isInspector(a, it) || isResponder(a, it);
+
+// ---------- Заявки на огневые и газоопасные работы ----------
+
+export const HOTWORK_KINDS = ["FIRE", "GAS"] as const;
+export type HotworkKind = (typeof HOTWORK_KINDS)[number];
+
+export interface HotworkRef {
+  orgId: number;
+  companyId: number;
+  createdBy: number;
+}
+
+/** Заявку подают руководители и специалисты; рядовой работник заявок не подаёт. */
+export const canSubmitHotwork = (a: Actor) => a.role !== "STAFF";
+
+/** На какую организацию пользователь может подать заявку: на свою, а компания группы ещё и на своих субподрядчиков. */
+export function canSubmitHotworkFor(a: Actor, org: OrgRef): boolean {
+  if (!canSubmitHotwork(a)) return false;
+  if (a.role === "ADMIN" || org.id === a.orgId) return true;
+  if (a.orgKind !== "GROUP_COMPANY") return false;
+  return a.groupWide || org.parentId === a.orgId;
+}
+
+export function canSeeHotwork(a: Actor, h: HotworkRef): boolean {
+  if (a.role === "ADMIN" || h.createdBy === a.id) return true;
+  if (a.role === "STAFF") return false;
+  if (h.orgId === a.orgId) return true;
+  return a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
+}
+
+/** Отменить заявку может подавший её, а также инженер ТБ компании группы. */
+export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
+  if (a.role === "ADMIN" || h.createdBy === a.id) return true;
+  return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
+}

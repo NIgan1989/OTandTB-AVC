@@ -1,7 +1,7 @@
 import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
-  canAcknowledge, canIssue, canManagePpe, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
-  type Actor, type BriefingType, type OrgKind, type Role, type Status,
+  canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
+  type Actor, type BriefingType, type HotworkKind, type OrgKind, type Role, type Status,
 } from "./rules";
 
 export interface Org {
@@ -391,4 +391,104 @@ export async function listPpeIssues(ppe: PpeRow[]): Promise<PpeIssue[]> {
         createdAt: r.created_at as string,
       };
     });
+}
+
+// ---------- Акт о нарушении ----------
+
+export interface Act {
+  id: number;
+  itemId: number;
+  actDate: string;
+  actTime: string;
+  authorName: string;
+  authorPosition: string;
+  violator: string;
+  body: string;
+  explanation: string;
+  authorSignature: string;
+  violatorSignature: string | null;
+  violatorSignedAt: string | null;
+  repName: string;
+  repSignature: string | null;
+  repSignedAt: string | null;
+  createdAt: string;
+}
+
+/** Акт по записи о нарушении. Права на саму запись проверяет вызывающий через getItem. */
+export async function getAct(itemId: number): Promise<Act | null> {
+  const [r] = await q(
+    `SELECT a.*, u.name AS author_name, u.position AS author_position
+     FROM act a JOIN users u ON u.id = a.author_id WHERE a.item_id = ?`,
+    [itemId]
+  );
+  if (!r) return null;
+  return {
+    id: r.id as number,
+    itemId: r.item_id as number,
+    actDate: r.act_date as string,
+    actTime: r.act_time as string,
+    authorName: r.author_name as string,
+    authorPosition: r.author_position as string,
+    violator: r.violator as string,
+    body: r.body as string,
+    explanation: r.explanation as string,
+    authorSignature: r.author_signature as string,
+    violatorSignature: (r.violator_signature as string | null) ?? null,
+    violatorSignedAt: (r.violator_signed_at as string | null) ?? null,
+    repName: r.rep_name as string,
+    repSignature: (r.rep_signature as string | null) ?? null,
+    repSignedAt: (r.rep_signed_at as string | null) ?? null,
+    createdAt: r.created_at as string,
+  };
+}
+
+// ---------- Заявки на огневые и газоопасные работы ----------
+
+export interface Hotwork {
+  id: number;
+  workDate: string;
+  kind: HotworkKind;
+  orgId: number;
+  orgName: string;
+  companyId: number;
+  place: string;
+  timeFrom: string;
+  responsible: string;
+  createdBy: number;
+  createdByName: string;
+}
+
+function toHotwork(r: Row): Hotwork {
+  return {
+    id: r.id as number,
+    workDate: r.work_date as string,
+    kind: r.kind as HotworkKind,
+    orgId: r.org_id as number,
+    orgName: r.org_name as string,
+    companyId: r.company_id as number,
+    place: r.place as string,
+    timeFrom: r.time_from as string,
+    responsible: r.responsible as string,
+    createdBy: r.created_by as number,
+    createdByName: r.created_by_name as string,
+  };
+}
+
+const HOTWORK_SQL = `
+  SELECT h.*, o.name AS org_name, u.name AS created_by_name
+  FROM hotwork h JOIN org o ON o.id = h.org_id JOIN users u ON u.id = h.created_by
+  WHERE h.cancelled = 0`;
+
+/** Действующие заявки на дату, которые пользователь вправе видеть. */
+export async function listHotworks(a: Actor, date: string): Promise<Hotwork[]> {
+  const rows = await q(`${HOTWORK_SQL} AND h.work_date = ? ORDER BY h.time_from, h.id`, [date]);
+  return rows.map(toHotwork).filter((h) => canSeeHotwork(a, h));
+}
+
+export async function getHotwork(a: Actor, id: number): Promise<Hotwork | null> {
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q(`${HOTWORK_SQL} AND h.id = ?`, [id]);
+  if (!r) return null;
+  const h = toHotwork(r);
+  return canSeeHotwork(a, h) ? h : null;
 }

@@ -8,7 +8,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await getUser()) redirect("/");
   const lang: Lang = (await searchParams).lang === "kk" ? "kk" : "ru";
   return (
+    <div className="loginwrap">
     <div className="login">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="logo" src="/logo.svg" alt="AVC Group" />
       <h1>{t(lang, "appName")}</h1>
       <p className="muted">{t(lang, "appSub")}</p>
       <div className="card mt">
@@ -29,6 +32,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <a className={`pill ${lang === "ru" ? "on" : ""}`} href="/login">Русский</a>
         <a className={`pill ${lang === "kk" ? "on" : ""}`} href="/login?lang=kk">Қазақша</a>
       </div>
+      <p className="slogan">Amat victoria curam</p>
+    </div>
     </div>
   );
 }

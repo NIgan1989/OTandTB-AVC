@@ -1,11 +1,14 @@
 :root {
-  /* Фирменные цвета: меняются только эти две строки. */
-  --brand: #16202b;
+  /* Фирменный стиль AVC Group (руководство 2022 года):
+     бордовый красный Pantone 1955 C, антрацитовый серый Pantone 419 C, светло-серый. */
+  --brand: #8e1638;
+  --brand-dark: #741230;
   --brand-text: #ffffff;
-  --ink: #16202b;
-  --muted: #4a5562;
-  --line: #d5dae0;
-  --bg: #f3f4f6;
+  --ink: #2d2e2b;
+  --muted: #5c5d59;
+  --line: #dadada;
+  --bg: #f4f4f3;
+  --head: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --card: #ffffff;
   --red: #b42318;
   --red-bg: #fdecea;
@@ -19,7 +22,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "PT Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
   background: var(--bg);
   font-size: 16px;
@@ -27,17 +30,19 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 a { color: inherit; }
-h1 { font-size: 22px; margin: 0 0 12px; }
-h2 { font-size: 17px; margin: 0 0 10px; }
+h1, h2, .headline, .nav a, .top .brand { font-family: var(--head); }
+h1 { font-size: 22px; font-weight: 700; margin: 0 0 12px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
 p { margin: 0 0 8px; }
 
 .shell { min-height: 100dvh; padding-bottom: 76px; }
 .top {
-  background: var(--brand); color: var(--brand-text); padding: 12px 16px;
+  background: #fff; color: var(--ink); padding: 8px 16px; border-bottom: 3px solid var(--brand);
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
 }
-.top .brand { font-weight: 700; text-decoration: none; }
-.top .who { font-size: 13px; text-align: right; opacity: .85; text-decoration: none; }
+.top .brand { font-weight: 700; font-size: 15px; text-decoration: none; display: flex; align-items: center; gap: 12px; }
+.top .brand img { height: 40px; width: auto; display: block; }
+.top .who { font-size: 13px; text-align: right; color: var(--muted); text-decoration: none; }
 main { max-width: 960px; margin: 0 auto; padding: 16px; }
 
 .nav {
@@ -49,12 +54,13 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
   flex: 1 0 auto; text-align: center; text-decoration: none; font-size: 12px; color: var(--muted);
   padding: 12px 8px; border-radius: 10px; min-height: 44px; white-space: nowrap;
 }
+.nav a { font-weight: 500; }
 .nav a.primary { background: var(--brand); color: var(--brand-text); font-weight: 600; }
 @media (min-width: 900px) {
   .shell { padding-bottom: 0; padding-left: 220px; }
   .nav {
     top: 0; right: auto; width: 220px; flex-direction: column; justify-content: flex-start; gap: 4px;
-    border-top: 0; border-right: 1px solid var(--line); padding: 64px 12px 12px;
+    border-top: 0; border-right: 1px solid var(--line); padding: 76px 12px 12px;
   }
   .nav a { flex: none; text-align: left; font-size: 15px; padding: 10px 12px; }
   .top { position: relative; z-index: 6; margin-left: -220px; }
@@ -99,14 +105,14 @@ th, td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); 
 th { color: var(--muted); font-weight: 600; border-top: 0; font-size: 13px; }
 td.num, th.num { text-align: right; }
 .scroll { overflow-x: auto; }
-tr.off td { color: #9aa3ad; }
+tr.off td { color: #9d9e9b; }
 
 form { margin: 0; }
 .field { display: block; margin-bottom: 14px; }
 .field > span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-input[type="text"], input[type="password"], input[type="date"], input[type="number"], input[type="search"], select, textarea {
+input[type="text"], input[type="password"], input[type="date"], input[type="number"], input[type="search"], input[type="time"], select, textarea {
   width: 100%; font: inherit; color: inherit; background: #fff;
-  border: 1px solid #b8c0ca; border-radius: 10px; padding: 12px; min-height: 48px;
+  border: 1px solid #bdbdbb; border-radius: 10px; padding: 12px; min-height: 48px;
 }
 textarea { resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
@@ -119,7 +125,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; inset: 0; }
 .chip span {
-  display: inline-block; padding: 10px 14px; border: 1px solid #b8c0ca; border-radius: 999px;
+  display: inline-block; padding: 10px 14px; border: 1px solid #bdbdbb; border-radius: 999px;
   background: #fff; font-size: 14px; cursor: pointer; min-height: 42px;
 }
 .chip input:checked + span { background: var(--brand); color: var(--brand-text); border-color: var(--brand); }
@@ -129,9 +135,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   display: inline-block; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center;
   border: 1px solid var(--brand); background: var(--brand); color: var(--brand-text); border-radius: 12px; padding: 13px 18px; min-height: 48px;
 }
+.btn:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
 .btn.wide { width: 100%; }
-.btn.ghost { background: #fff; color: var(--ink); border-color: #b8c0ca; }
-.btn.danger { background: #fff; color: var(--red); border-color: var(--red); }
+.btn.ghost, .btn.ghost:hover { background: #fff; color: var(--ink); border-color: #bdbdbb; }
+.btn.danger, .btn.danger:hover { background: #fff; color: var(--red); border-color: var(--red); }
 .btn.small { padding: 8px 12px; min-height: 40px; font-size: 14px; }
 form[aria-busy="true"] .btn { opacity: .5; pointer-events: none; }
 .sticky { position: sticky; bottom: 84px; }
@@ -147,13 +154,13 @@ form[aria-busy="true"] .btn { opacity: .5; pointer-events: none; }
   border: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit;
 }
 .thumb img, .gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb span { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; background: rgba(22,32,43,.8); color: #fff; line-height: 24px; }
-.thumb.add { border-style: dashed; border-color: #b8c0ca; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.thumb span { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; background: rgba(45,46,43,.8); color: #fff; line-height: 24px; }
+.thumb.add { border-style: dashed; border-color: #bdbdbb; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .thumb.add b { font-size: 26px; line-height: 1; }
 .gallery a { width: 120px; height: 120px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 
 .sigpad canvas {
-  width: 100%; height: 180px; background: #fff; border: 2px dashed #b8c0ca; border-radius: 12px;
+  width: 100%; height: 180px; background: #fff; border: 2px dashed #bdbdbb; border-radius: 12px;
   touch-action: none; display: block; margin-bottom: 8px;
 }
 .sigpad canvas.signed { border-style: solid; border-color: var(--ink); }
@@ -166,10 +173,50 @@ form[aria-busy="true"] .btn { opacity: .5; pointer-events: none; }
 
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li { padding: 10px 0 10px 16px; border-left: 2px solid var(--line); position: relative; }
-.timeline li::before { content: ""; position: absolute; left: -6px; top: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.timeline li::before { content: ""; position: absolute; left: -6px; top: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
 
-.login { max-width: 400px; margin: 0 auto; padding: 48px 16px; }
+/* Вход: логотип на белом и паттерн из тонких окружностей, как в фирменном стиле. */
+.loginwrap {
+  min-height: 100dvh; background-color: #fff;
+  background-image:
+    radial-gradient(circle at 100% 100%, transparent 219px, rgba(45,46,43,.25) 220px, transparent 221.5px),
+    radial-gradient(circle at 100% 100%, transparent 339px, rgba(45,46,43,.25) 340px, transparent 341.5px),
+    radial-gradient(circle at 0 100%, transparent 139px, rgba(45,46,43,.25) 140px, transparent 141.5px),
+    radial-gradient(circle at 0 100%, transparent 279px, rgba(45,46,43,.25) 280px, transparent 281.5px);
+  border-top: 6px solid var(--brand);
+}
+.login { max-width: 400px; margin: 0 auto; padding: 40px 16px; }
+.login .logo { width: 200px; height: auto; display: block; margin: 0 0 24px; }
 .login h1 { font-size: 26px; margin-bottom: 4px; }
+.login .slogan { font-family: var(--head); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-top: 28px; }
 .grid2 { display: grid; gap: 0 12px; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .grid2 { grid-template-columns: 1fr 1fr; } }
 details > summary { cursor: pointer; font-weight: 600; padding: 8px 0; min-height: 44px; }
+
+/* Печатные формы по шаблонам компании. */
+.paper {
+  background: #fff; color: #000; border: 1px solid var(--line); padding: 28px 24px; margin-bottom: 14px;
+  font-family: "Times New Roman", Times, serif; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere;
+}
+.paper h3 { text-align: center; font-size: 16px; margin: 14px 0 0; }
+.paper .c { text-align: center; }
+.paper .org { font-weight: 700; font-style: italic; }
+.paper .fill { border-bottom: 1px solid #000; min-height: 22px; white-space: pre-wrap; }
+.paper .cap { font-size: 12px; text-align: center; margin-bottom: 8px; }
+.paper .signrow { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; }
+.paper .signrow b { flex: 0 0 38%; }
+.paper .signrow .fill { flex: 1; display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.paper .signrow img { height: 44px; max-width: 160px; }
+.paper table { font-size: 14px; min-width: 600px; overflow-wrap: normal; }
+.paper .btn { font-family: "PT Sans", system-ui, sans-serif; }
+.paper th, .paper td { border: 1px solid #000; color: #000; padding: 6px; font-weight: 400; }
+.paper th { font-weight: 700; font-size: 14px; }
+@media print {
+  @page { size: A4; margin: 18mm 15mm; }
+  body { background: #fff; }
+  .top, .nav, .noprint { display: none !important; }
+  .shell { padding: 0; }
+  main { max-width: none; padding: 0; }
+  .paper { border: 0; padding: 0; margin: 0; font-size: 12pt; }
+  .paper table { min-width: 0; font-size: 11pt; }
+}
