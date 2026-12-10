@@ -7,10 +7,10 @@ import { dueText, StatusPill } from "@/components/ItemList";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
-import { getItem, listEvents, listPhotos } from "@/lib/data";
+import { getAct, getItem, listEvents, listPhotos } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t, tk } from "@/lib/i18n";
-import { canAcknowledge, canIssue, canReview, canSubmitFix } from "@/lib/rules";
+import { canAcknowledge, canIssue, canMakeAct, canReview, canSubmitFix } from "@/lib/rules";
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
@@ -19,6 +19,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   if (!it) notFound();
   const photos = await listPhotos(it.id);
   const events = await listEvents(it.id);
+  const act = await getAct(it.id);
   const before = photos.filter((p) => p.kind === "BEFORE");
   const after = photos.filter((p) => p.kind === "AFTER");
   const sig = { hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: t(L, "useSaved") };
@@ -56,6 +57,11 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {it.issuedByName && <div><dt>{t(L, "issuedBy")}</dt><dd>{it.issuedByName}, {fmtDate(it.issuedAt)}</dd></div>}
           <div><dt>{t(L, "company")}</dt><dd>{it.companyName}</dd></div>
         </dl>
+        {(act || canMakeAct(u, it)) && (
+          <p className="mt">
+            <Link className="btn ghost small" href={`/items/${it.id}/act`}>{t(L, act ? "actOpen" : "actMake")}</Link>
+          </p>
+        )}
       </section>
 
       {before.length > 0 && (

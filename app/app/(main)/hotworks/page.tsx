@@ -1,0 +1,140 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { addHotworkAction, cancelHotworkAction } from "@/app/actions";
+import { ActionForm } from "@/components/ActionForm";
+import { PrintButton } from "@/components/PrintButton";
+import { requireUser } from "@/lib/auth";
+import { listHotworks, listOrgs } from "@/lib/data";
+import { todayKz } from "@/lib/db";
+import { fmtDate, t, tk } from "@/lib/i18n";
+import { canCancelHotwork, canSubmitHotwork, canSubmitHotworkFor, HOTWORK_KINDS } from "@/lib/rules";
+
+function nextDay(date: string): string {
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+// Заявки на огневые и газоопасные работы и сводка на день в форме, принятой в компании.
+export default async function HotworksPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const u = await requireUser();
+  if (!canSubmitHotwork(u)) notFound();
+  const L = u.lang;
+  const today = todayKz();
+  const tomorrow = nextDay(today);
+  const asked = (await searchParams).date ?? "";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today;
+  const list = await listHotworks(u, date);
+  const orgs = (await listOrgs()).filter((o) => canSubmitHotworkFor(u, o));
+  const formDate = date < today ? today : date;
+
+  return (
+    <>
+      <h1 className="noprint">{t(L, "hotTitle")}</h1>
+
+      <section className="card noprint">
+        <form method="get" className="row">
+          <input type="date" name="date" defaultValue={date} style={{ flex: 1, minWidth: 160 }} />
+          <button className="btn ghost">{t(L, "hotShow")}</button>
+        </form>
+        <div className="pills">
+          <Link className={`pill ${date === today ? "on" : ""}`} href="/hotworks">{t(L, "hotToday")}</Link>
+          <Link className={`pill ${date === tomorrow ? "on" : ""}`} href={`/hotworks?date=${tomorrow}`}>{t(L, "hotTomorrow")}</Link>
+        </div>
+      </section>
+
+      <div className="row between noprint" style={{ marginBottom: 8 }}>
+        <p className="hint" style={{ flex: 1 }}>{t(L, "hotSummaryHint")}</p>
+        {list.length > 0 && <PrintButton label={t(L, "print")} />}
+      </div>
+
+      <article className="paper" lang="ru">
+        <div className="c"><b>Сведения о месте проведения огневых и газоопасных работ</b></div>
+        <div className="c" style={{ marginBottom: 10 }}><b>на {fmtDate(date)} г.</b></div>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Вид работ</th>
+                <th>Цех, установка, участок</th>
+                <th>Место работы</th>
+                <th>Время работы</th>
+                <th>Ответствен. за проведение</th>
+                <th className="noprint"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((h) => (
+                <tr key={h.id}>
+                  <td>{h.kind === "FIRE" ? "О.Р." : "Г.Р."}</td>
+                  <td>{h.orgName}</td>
+                  <td>{h.place}</td>
+                  <td>{h.timeFrom.replace(":", ".")}</td>
+                  <td>{h.responsible}</td>
+                  <td className="noprint">
+                    {canCancelHotwork(u, h) && (
+                      <ActionForm action={cancelHotworkAction}>
+                        <input type="hidden" name="id" value={h.id} />
+                        <button className="btn danger small">{t(L, "hotCancel")}</button>
+                      </ActionForm>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {list.length === 0 && (
+                <tr><td colSpan={6} className="c">{t(L, "hotEmpty")}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      {orgs.length > 0 && (
+        <section className="card noprint">
+          <h2>{t(L, "hotNew")}</h2>
+          <ActionForm action={addHotworkAction}>
+            <div className="field">
+              <span>{t(L, "hotKind")}</span>
+              <div className="chips">
+                {HOTWORK_KINDS.map((k, i) => (
+                  <label key={k} className="chip">
+                    <input type="radio" name="kind" value={k} required defaultChecked={i === 0} />
+                    <span>{tk(L, "hot", k)}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <label className="field">
+              <span>{t(L, "hotOrg")}</span>
+              <select name="orgId" required defaultValue={orgs.some((o) => o.id === u.orgId) ? u.orgId : ""}>
+                <option value="" disabled></option>
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t(L, "hotPlace")}</span>
+              <input type="text" name="place" placeholder={t(L, "hotPlaceHint")} required maxLength={300} />
+            </label>
+            <div className="grid2">
+              <label className="field">
+                <span>{t(L, "date")}</span>
+                <input type="date" name="workDate" defaultValue={formDate} min={today} required />
+              </label>
+              <label className="field">
+                <span>{t(L, "hotTime")}</span>
+                <input type="time" name="timeFrom" defaultValue="08:00" required />
+              </label>
+            </div>
+            <label className="field">
+              <span>{t(L, "hotResponsible")}</span>
+              <input type="text" name="responsible" required maxLength={200} defaultValue={u.name} />
+            </label>
+            <button className="btn wide">{t(L, "hotNew")}</button>
+          </ActionForm>
+        </section>
+      )}
+    </>
+  );
+}

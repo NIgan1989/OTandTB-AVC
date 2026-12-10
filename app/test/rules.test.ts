@@ -133,3 +133,35 @@ test("срок повторного инструктажа", () => {
   assert.equal(nextRepeatDue("2026-08-31", 6), "2027-02-28");
   assert.equal(nextRepeatDue("2026-01-15", 3), "2026-04-15");
 });
+
+test("акт составляет только ТБ ответственной компании, подписи собирает ТБ или сам субподрядчик", async () => {
+  const { canMakeAct, canCollectActSign } = await import("../lib/rules.ts");
+  assert.equal(canMakeAct(tbAvc, item({})), true);
+  assert.equal(canMakeAct(tbEon, item({})), false);
+  assert.equal(canMakeAct(subMgr, item({})), false);
+  assert.equal(canMakeAct(tbAvc, item({ status: "REJECTED" })), false);
+  assert.equal(canCollectActSign(subMgr, item({})), true);
+  assert.equal(canCollectActSign(otherSub, item({})), false);
+  assert.equal(canCollectActSign(staffAvc, item({})), false);
+});
+
+test("заявки на огневые: подаёт на свою организацию, чужой субподрядчик не видит", async () => {
+  const { canSubmitHotwork, canSubmitHotworkFor, canSeeHotwork, canCancelHotwork } = await import("../lib/rules.ts");
+  const gidtek = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const avc = { id: 1, kind: "GROUP_COMPANY" as const, parentId: null };
+  const h = { orgId: 10, companyId: 1, createdBy: 6 };
+  assert.equal(canSubmitHotwork(subWorker), false);
+  assert.equal(canSubmitHotworkFor(subMgr, gidtek), true);
+  assert.equal(canSubmitHotworkFor(subMgr, avc), false);
+  assert.equal(canSubmitHotworkFor(otherSub, gidtek), false);
+  assert.equal(canSubmitHotworkFor(tbAvc, gidtek), true);
+  assert.equal(canSubmitHotworkFor(tbEon, gidtek), false);
+  assert.equal(canSeeHotwork(otherSub, h), false);
+  assert.equal(canSeeHotwork(tbAvc, h), true);
+  assert.equal(canSeeHotwork(tbEon, h), false);
+  assert.equal(canSeeHotwork(tbGroup, h), true);
+  assert.equal(canSeeHotwork(subWorker, h), false);
+  assert.equal(canCancelHotwork(subMgr, h), true);
+  assert.equal(canCancelHotwork(otherSub, h), false);
+  assert.equal(canCancelHotwork(tbAvc, h), true);
+});

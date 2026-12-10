@@ -185,6 +185,37 @@ CREATE TABLE IF NOT EXISTS setting (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS act (
+  id SERIAL PRIMARY KEY,
+  item_id INTEGER NOT NULL UNIQUE REFERENCES item(id),
+  author_id INTEGER NOT NULL REFERENCES users(id),
+  act_date TEXT NOT NULL,
+  act_time TEXT NOT NULL,
+  violator TEXT NOT NULL,
+  body TEXT NOT NULL,
+  explanation TEXT NOT NULL DEFAULT '',
+  author_signature TEXT NOT NULL,
+  violator_signature TEXT,
+  violator_signed_at TEXT,
+  rep_name TEXT NOT NULL DEFAULT '',
+  rep_signature TEXT,
+  rep_signed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hotwork (
+  id SERIAL PRIMARY KEY,
+  work_date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('FIRE','GAS')),
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  company_id INTEGER NOT NULL REFERENCES org(id),
+  place TEXT NOT NULL,
+  time_from TEXT NOT NULL,
+  responsible TEXT NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  cancelled INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS hotwork_date ON hotwork(work_date);
 CREATE INDEX IF NOT EXISTS briefing_org ON briefing(org_id);
 CREATE INDEX IF NOT EXISTS attendee_briefing ON briefing_attendee(briefing_id);
 CREATE INDEX IF NOT EXISTS item_company ON item(company_id);

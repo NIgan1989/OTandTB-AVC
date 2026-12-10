@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "ТБ и ОТ",
     start_url: "/",
     display: "standalone",
-    background_color: "#F3F4F6",
-    theme_color: "#16202B",
+    background_color: "#FFFFFF",
+    theme_color: "#8E1638",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }
