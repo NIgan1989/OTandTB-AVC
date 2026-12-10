@@ -1,34 +1,42 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { Nav, type NavItem } from "@/components/Nav";
+import { NavProgress } from "@/components/NavProgress";
 import { requireUser } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 import { canManageLists, canSubmitHotwork } from "@/lib/rules";
 
+function initials(name: string): string {
+  const parts = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
   const L = u.lang;
+  const items: NavItem[] = [
+    { href: "/", label: t(L, "navHome"), icon: "home" },
+    { href: "/items", label: t(L, "navItems"), icon: "items" },
+  ];
+  if (u.role !== "STAFF") {
+    items.push({ href: "/briefings", label: t(L, "navBriefings"), icon: "briefings" });
+    items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
+  }
+  if (canSubmitHotwork(u)) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
+  if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });
+  items.push({ href: "/profile", label: t(L, "navProfile"), icon: "profile" });
   return (
     <div className="shell" lang={L}>
-      <header className="top">
-        <Link href="/" className="brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="AVC Group" />
-          <span>{t(L, "appName")}</span>
-        </Link>
-        <Link href="/profile" className="who">
-          {u.name}
-          <br />
-          {u.orgName}
-        </Link>
-      </header>
-      <nav className="nav">
-        <Link href="/">{t(L, "navHome")}</Link>
-        <Link href="/items">{t(L, "navItems")}</Link>
-        <Link href="/items/new" className="primary">+ {t(L, "navNew")}</Link>
-        {u.role !== "STAFF" && <Link href="/briefings">{t(L, "navBriefings")}</Link>}
-        {u.role !== "STAFF" && <Link href="/ppe">{t(L, "navPpe")}</Link>}
-        {canSubmitHotwork(u) && <Link href="/hotworks">{t(L, "navHot")}</Link>}
-        {canManageLists(u) && <Link href="/lists">{t(L, "navLists")}</Link>}
-      </nav>
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
+      <Nav
+        items={items}
+        appName={t(L, "appName")}
+        newLabel={t(L, "navNew")}
+        moreLabel={t(L, "navMore")}
+        closeLabel={t(L, "close")}
+        user={{ name: u.name, org: u.orgName, initials: initials(u.name) }}
+      />
       <main>{children}</main>
     </div>
   );

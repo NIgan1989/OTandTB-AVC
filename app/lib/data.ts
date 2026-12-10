@@ -218,6 +218,8 @@ export interface Briefing {
   closedAt: string | null;
   conductorSignature: string | null;
   attendees: number;
+  videoId: string | null;
+  videoUrl: string | null;
 }
 
 const BRIEFING_SQL = `
@@ -243,6 +245,8 @@ function toBriefing(r: Row): Briefing {
     closedAt: (r.closed_at as string | null) ?? null,
     conductorSignature: (r.conductor_signature as string | null) ?? null,
     attendees: r.attendees as number,
+    videoId: (r.video_id as string | null) ?? null,
+    videoUrl: (r.video_url as string | null) ?? null,
   };
 }
 
@@ -491,4 +495,50 @@ export async function getHotwork(a: Actor, id: number): Promise<Hotwork | null> 
   if (!r) return null;
   const h = toHotwork(r);
   return canSeeHotwork(a, h) ? h : null;
+}
+
+// ---------- Личная карточка ----------
+
+export interface MyBriefing {
+  id: number;
+  type: BriefingType;
+  topic: string;
+  heldOn: string;
+}
+export interface MyPpe {
+  id: number;
+  name: string;
+  qty: number;
+  unit: string;
+  createdAt: string;
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Инструктажи, в журнале которых расписался человек с таким же Ф.И.О. из той же организации. */
+export async function listMyBriefings(u: { name: string; orgId: number }): Promise<MyBriefing[]> {
+  const rows = await q(
+    `SELECT b.id, b.type, b.topic, b.held_on, a.full_name
+     FROM briefing_attendee a JOIN briefing b ON b.id = a.briefing_id
+     WHERE b.org_id = ? ORDER BY b.held_on DESC, b.id DESC`,
+    [u.orgId]
+  );
+  return rows
+    .filter((r) => sameName(r.full_name as string, u.name))
+    .map((r) => ({ id: r.id as number, type: r.type as BriefingType, topic: r.topic as string, heldOn: r.held_on as string }));
+}
+
+/** СИЗ, выданные человеку с таким же Ф.И.О. в его организации. */
+export async function listMyPpe(u: { name: string; orgId: number }): Promise<MyPpe[]> {
+  const rows = await q(
+    `SELECT m.id, m.qty, m.created_at, m.recipient_name, p.name, p.unit
+     FROM ppe_move m JOIN ppe p ON p.id = m.ppe_id
+     WHERE m.kind = 'OUT' AND p.org_id = ? ORDER BY m.id DESC`,
+    [u.orgId]
+  );
+  return rows
+    .filter((r) => sameName(r.recipient_name as string, u.name))
+    .map((r) => ({
+      id: r.id as number, name: r.name as string, qty: r.qty as number, unit: r.unit as string, createdAt: r.created_at as string,
+    }));
 }

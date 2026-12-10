@@ -14,6 +14,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const all = await listItems(u);
   const items = all.filter((i) => {
     if (f === "mine") return needsMyAction(u, i);
+    if (f === "reported") return i.reporterId === u.id;
     if (f === "overdue") return i.overdue;
     if (f === "open") return OPEN.includes(i.status);
     if ((STATUSES as string[]).includes(f)) return i.status === f;
@@ -22,6 +23,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const filters: [string, string][] = [
     ["all", t(L, "all")],
     ["mine", t(L, "mine")],
+    ["reported", t(L, "profReported")],
     ["overdue", t(L, "overdue")],
     ["open", t(L, "open")],
     ...STATUSES.map((s): [string, string] => [s, tk(L, "st", s)]),

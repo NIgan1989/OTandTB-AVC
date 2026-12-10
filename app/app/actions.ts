@@ -16,7 +16,7 @@ import {
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
   ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
 } from "@/lib/rules";
-import { isAcceptableImage, saveUpload } from "@/lib/storage";
+import { isAcceptableImage, isAcceptableVideo, saveUpload } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -250,6 +250,26 @@ export async function createBriefingAction(_: FormState, fd: FormData): Promise<
   );
   revalidatePath("/", "layout");
   redirect(`/briefings/${id}`);
+}
+
+/** Видео к инструктажу: файл или ссылка. Прикрепляет проводящий, пока запись открыта. */
+export async function setBriefingVideoAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const b = await getBriefing(u, Number(fd.get("id")));
+  if (!b || !canEditBriefing(u, b)) return err(u, "noAccess");
+  const file = fd.get("video");
+  const url = str(fd, "videoUrl", 500);
+  if (file instanceof File && file.size > 0) {
+    if (!isAcceptableVideo(file)) return err(u, "brVideoBad");
+    const saved = await saveUpload(file);
+    await q("UPDATE briefing SET video_id = ?, video_mime = ?, video_url = NULL WHERE id = ?", [saved.id, saved.mime, b.id]);
+  } else if (/^https:\/\/[^\s<>"']+$/i.test(url)) {
+    await q("UPDATE briefing SET video_id = NULL, video_mime = NULL, video_url = ? WHERE id = ?", [url, b.id]);
+  } else {
+    return err(u, "brVideoBad");
+  }
+  revalidatePath("/", "layout");
+  return null;
 }
 
 /** Работник расписывается пальцем на устройстве проводящего инструктаж. */

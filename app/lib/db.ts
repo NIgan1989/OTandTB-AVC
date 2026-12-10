@@ -216,6 +216,9 @@ CREATE TABLE IF NOT EXISTS hotwork (
   cancelled INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS hotwork_date ON hotwork(work_date);
+ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
+ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
+ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
 CREATE INDEX IF NOT EXISTS briefing_org ON briefing(org_id);
 CREATE INDEX IF NOT EXISTS attendee_briefing ON briefing_attendee(briefing_id);
 CREATE INDEX IF NOT EXISTS item_company ON item(company_id);
@@ -266,9 +269,28 @@ async function seed(q: Q) {
     await user("master", "Линейный руководитель (пример)", "Мастер участка", "LINE", avc);
     await user("pto", "Инженер ПТО (пример)", "Инженер ПТО", "STAFF", avc);
     await user("sub", "Руководитель подрядчика (пример)", "Начальник участка", "SUB_MANAGER", gidtek);
+    await user("submaster", "Линейный руководитель подрядчика (пример)", "Мастер", "LINE", gidtek);
     await user("subtb", "ТБ подрядчика (пример)", "Ответственный по ТБ", "SUB_TB", gidtek);
     await user("mech", "Механик (пример)", "Механик", "MECHANIC", fd);
   }
+}
+
+/**
+ * В уже созданной демо-базе добавляет пример линейного руководителя подрядчика, если его ещё нет.
+ * Если примеры учётных записей отключены администратором, новая запись не создаётся.
+ */
+async function addDemoLineManager(q: Q) {
+  if (process.env.SEED_DEMO === "0") return;
+  const [demo] = await q<{ org_id: number; password_hash: string }>(
+    "SELECT org_id, password_hash FROM users WHERE login = 'sub' AND name LIKE '%(пример)' AND active = 1"
+  );
+  if (!demo) return;
+  await q(
+    `INSERT INTO users (login, password_hash, name, position, role, org_id, group_wide)
+     VALUES ('submaster', ?, 'Линейный руководитель подрядчика (пример)', 'Мастер', 'LINE', ?, 0)
+     ON CONFLICT (login) DO NOTHING`,
+    [demo.password_hash, demo.org_id]
+  );
 }
 
 const g = globalThis as unknown as { __otDb?: Promise<Driver> };
@@ -283,6 +305,7 @@ async function open(): Promise<Driver> {
     for (const stmt of SCHEMA.split(";").map((x) => x.trim()).filter(Boolean)) await q(stmt);
     const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM org");
     if (n === 0) await seed(q);
+    else await addDemoLineManager(q);
   });
   return d;
 }

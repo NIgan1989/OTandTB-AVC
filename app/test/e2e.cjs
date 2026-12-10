@@ -166,6 +166,23 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await subtb.click("button.btn.wide");
   await subtb.waitForURL(/\/briefings\/\d+$/);
   const brUrl = subtb.url();
+  // Видео к инструктажу: сначала ссылка, затем файл; чужая организация файл не получает
+  const vForm0 = subtb.locator("form", { has: subtb.locator('input[name="videoUrl"]') });
+  await vForm0.locator('input[name="videoUrl"]').fill("javascript:alert(1)");
+  await vForm0.locator("button.btn").click();
+  await subtb.waitForSelector(".msg.err");
+  await vForm0.locator('input[name="videoUrl"]').fill("https://example.com/video");
+  await vForm0.locator("button.btn").click();
+  await subtb.waitForSelector('a[href="https://example.com/video"]');
+  await subtb.locator("summary", { hasText: "Заменить видео" }).click();
+  await subtb.locator('input[name="video"]').setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(5000, 7) });
+  await subtb.locator("form", { has: subtb.locator('input[name="videoUrl"]') }).locator("button.btn").click();
+  await subtb.waitForSelector("video.video");
+  const vSrc = await subtb.locator("video.video").getAttribute("src");
+  const part = await subtb.request.get(BASE + vSrc, { headers: { Range: "bytes=0-99" } });
+  assert.equal(part.status(), 206);
+  assert.equal((await part.body()).length, 100);
+  assert.equal((await mech.request.get(BASE + vSrc)).status(), 404);
   for (const name of ["Работник Первый", "Работник Второй"]) {
     await subtb.fill('input[name="fullName"]', name);
     await sign(subtb);
@@ -254,6 +271,26 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal((await pto.goto(BASE + "/hotworks")).status(), 404);
   await tb.locator(".paper button.btn.danger").click();
   await tb.waitForSelector("text=На эту дату заявок нет");
+
+  // 13. Линейный руководитель подрядчика: видит предписания своей организации и свой профиль с коллегами
+  const submaster = await session("submaster");
+  assert.equal((await submaster.goto(url)).status(), 200);
+  // На телефоне лишние разделы спрятаны в «Ещё», профиль открывается и по аватару
+  await submaster.goto(BASE + "/");
+  await submaster.click(".tabbar button.tab");
+  await submaster.click('.sheet a[href="/hotworks"]');
+  await submaster.waitForURL(BASE + "/hotworks");
+  assert.equal(await submaster.locator(".sheet").count(), 0);
+  await submaster.click('.mtop a[href="/profile"]');
+  await submaster.waitForURL(BASE + "/profile");
+  const prof = await submaster.textContent("main");
+  assert.match(prof, /Линейный руководитель · ТОО «ГидТек»/);
+  assert.match(prof, /Сотрудники моей организации/);
+  assert.match(prof, /ТБ подрядчика \(пример\)/);
+  await submaster.screenshot({ path: path.join(SHOTS, "10-profile.png"), fullPage: true });
+  assert.equal((await submaster.goto(BASE + "/lists")).status(), 404);
+  await pto.goto(BASE + "/profile");
+  assert.doesNotMatch(await pto.textContent("main"), /Сотрудники моей организации/);
 
   await browser.close();
   console.log("e2e ok");
