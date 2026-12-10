@@ -70,6 +70,57 @@ CREATE TABLE IF NOT EXISTS event (
   signature TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS briefing (
+  id INTEGER PRIMARY KEY,
+  type TEXT NOT NULL CHECK (type IN ('INTRO','PRIMARY','REPEAT','UNSCHEDULED','TARGET')),
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  company_id INTEGER NOT NULL REFERENCES org(id),
+  conductor_id INTEGER NOT NULL REFERENCES user(id),
+  topic TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  place TEXT NOT NULL DEFAULT '',
+  held_on TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  closed_at TEXT,
+  conductor_signature TEXT
+);
+CREATE TABLE IF NOT EXISTS briefing_attendee (
+  id INTEGER PRIMARY KEY,
+  briefing_id INTEGER NOT NULL REFERENCES briefing(id),
+  full_name TEXT NOT NULL,
+  position TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL,
+  signed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ppe (
+  id INTEGER PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  name TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT 'шт',
+  min_qty INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS ppe_move (
+  id INTEGER PRIMARY KEY,
+  ppe_id INTEGER NOT NULL REFERENCES ppe(id),
+  kind TEXT NOT NULL CHECK (kind IN ('IN','OUT')),
+  qty INTEGER NOT NULL CHECK (qty > 0),
+  recipient_name TEXT NOT NULL DEFAULT '',
+  recipient_position TEXT NOT NULL DEFAULT '',
+  signature TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  user_id INTEGER NOT NULL REFERENCES user(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ppe_org ON ppe(org_id);
+CREATE INDEX IF NOT EXISTS ppe_move_ppe ON ppe_move(ppe_id);
+CREATE TABLE IF NOT EXISTS setting (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS briefing_org ON briefing(org_id);
+CREATE INDEX IF NOT EXISTS attendee_briefing ON briefing_attendee(briefing_id);
 CREATE INDEX IF NOT EXISTS item_company ON item(company_id);
 CREATE INDEX IF NOT EXISTS item_target ON item(target_org_id);
 CREATE INDEX IF NOT EXISTS event_item ON event(item_id);
@@ -143,4 +194,19 @@ export function nowKz(): string {
 }
 export function todayKz(): string {
   return nowKz().slice(0, 10);
+}
+
+export function getSetting(key: string, fallback: string): string {
+  const r = getDb().prepare("SELECT value FROM setting WHERE key = ?").get(key) as { value: string } | undefined;
+  return r?.value ?? fallback;
+}
+export function setSetting(key: string, value: string) {
+  getDb()
+    .prepare("INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(key, value);
+}
+/** Через сколько месяцев нужен следующий повторный инструктаж. Настраивается в справочниках. */
+export function repeatMonths(): number {
+  const n = Number(getSetting("briefing_repeat_months", "6"));
+  return n >= 1 && n <= 36 ? n : 6;
 }

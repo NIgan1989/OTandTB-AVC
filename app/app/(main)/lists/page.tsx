@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { addCategoryAction, addOrgAction, addUserAction, toggleActiveAction } from "@/app/actions";
+import { addCategoryAction, addOrgAction, addUserAction, setRepeatMonthsAction, toggleActiveAction } from "@/app/actions";
+import { repeatMonths } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
 import { listCategories, listOrgs, listUsers } from "@/lib/data";
@@ -157,6 +158,17 @@ export default async function ListsPage() {
             <button className="btn">{t(L, "add")}</button>
           </ActionForm>
         </details>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "navBriefings")}</h2>
+        <ActionForm action={setRepeatMonthsAction}>
+          <label className="field">
+            <span>{t(L, "brMonths")}</span>
+            <input type="text" inputMode="numeric" name="months" defaultValue={repeatMonths()} required style={{ maxWidth: 120 }} />
+          </label>
+          <button className="btn">{t(L, "save")}</button>
+        </ActionForm>
       </section>
     </>
   );

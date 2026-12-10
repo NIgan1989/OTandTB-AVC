@@ -142,3 +142,55 @@ export function rolesForOrgKind(kind: OrgKind): Role[] {
 
 export const canExport = (a: Actor) =>
   a.role === "ADMIN" || (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role));
+
+// ---------- Инструктажи ----------
+
+export type BriefingType = "INTRO" | "PRIMARY" | "REPEAT" | "UNSCHEDULED" | "TARGET";
+export const BRIEFING_TYPES: BriefingType[] = ["INTRO", "PRIMARY", "REPEAT", "UNSCHEDULED", "TARGET"];
+/** Виды, для которых обязательно указать причину или вид работ. */
+export const BRIEFING_NEEDS_REASON: BriefingType[] = ["UNSCHEDULED", "TARGET"];
+
+export interface BriefingRef {
+  conductorId: number;
+  orgId: number;
+  companyId: number;
+  status: "OPEN" | "CLOSED";
+}
+
+/** Может ли пользователь провести инструктаж для работников данной организации. */
+export function canConductBriefing(a: Actor, org: OrgRef): boolean {
+  if (a.role === "STAFF") return false;
+  if (a.role === "ADMIN") return true;
+  if (org.id === a.orgId) return true;
+  if (a.orgKind !== "GROUP_COMPANY" || !SUPERVISOR_ROLES.includes(a.role)) return false;
+  return a.groupWide || org.parentId === a.orgId;
+}
+
+export function canSeeBriefing(a: Actor, b: BriefingRef): boolean {
+  if (a.role === "ADMIN" || b.conductorId === a.id) return true;
+  if (a.role === "STAFF") return false;
+  if (b.orgId === a.orgId) return true;
+  if (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role)) {
+    return a.groupWide || b.companyId === a.orgId;
+  }
+  return false;
+}
+
+/** Добавлять участников и закрывать запись может только проводивший, пока запись открыта. */
+export const canEditBriefing = (a: Actor, b: BriefingRef) =>
+  b.status === "OPEN" && (b.conductorId === a.id || a.role === "ADMIN");
+
+/** Дата, до которой нужен следующий повторный инструктаж. */
+export function nextRepeatDue(lastHeld: string, months: number): string {
+  const [y, m, d] = lastHeld.slice(0, 10).split("-").map(Number);
+  const total = m - 1 + months;
+  const ny = y + Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+// ---------- СИЗ ----------
+
+/** Склад СИЗ организации ведут и видят её ответственные и ТБ компании группы, к которой она относится. */
+export const canManagePpe = (a: Actor, org: OrgRef) => canConductBriefing(a, org);

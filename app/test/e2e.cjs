@@ -25,9 +25,10 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
     await page.waitForURL(BASE + "/");
     return page;
   }
-  async function sign(page) {
-    await page.locator(".sigpad canvas").scrollIntoViewIfNeeded();
-    const box = await page.locator(".sigpad canvas").boundingBox();
+  async function sign(page, last = false) {
+    const canvas = last ? page.locator(".sigpad canvas").last() : page.locator(".sigpad canvas").first();
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
     await page.mouse.move(box.x + 30, box.y + 90);
     await page.mouse.down();
     await page.mouse.move(box.x + 90, box.y + 40, { steps: 5 });
@@ -153,6 +154,61 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await ruk.screenshot({ path: path.join(SHOTS, "4-dashboard-kk.png"), fullPage: true });
   await tb.goto(BASE + "/");
   await tb.screenshot({ path: path.join(SHOTS, "5-home-mobile.png"), fullPage: true });
+
+  // 9. Инструктаж: ТБ подрядчика проводит, работники расписываются, запись попадает в журнал
+  const subtb = await session("subtb");
+  await subtb.goto(BASE + "/briefings/new");
+  await subtb.locator("label.check", { hasText: "Целевой" }).click();
+  await subtb.fill('textarea[name="topic"]', "ИОТ при работах на высоте");
+  await subtb.click("button.btn.wide");
+  await subtb.waitForSelector(".msg.err"); // целевой требует вид работ
+  await subtb.fill('textarea[name="reason"]', "Монтаж лесов по наряду-допуску");
+  await subtb.click("button.btn.wide");
+  await subtb.waitForURL(/\/briefings\/\d+$/);
+  const brUrl = subtb.url();
+  for (const name of ["Работник Первый", "Работник Второй"]) {
+    await subtb.fill('input[name="fullName"]', name);
+    await sign(subtb);
+    await subtb.locator("button", { hasText: "Подписать" }).click();
+    await subtb.waitForSelector(`td:has-text("${name}")`);
+  }
+  await sign(subtb, true);
+  await subtb.locator("button", { hasText: "Завершить и внести в журнал" }).click();
+  await subtb.waitForSelector(".pill:has-text('Проведён')");
+  assert.equal(await subtb.locator('input[name="fullName"]').count(), 0);
+  await subtb.screenshot({ path: path.join(SHOTS, "6-briefing.png"), fullPage: true });
+  assert.equal((await tb.goto(brUrl)).status(), 200);
+  assert.equal((await mech.goto(brUrl)).status(), 404);
+  assert.equal((await pto.goto(BASE + "/briefings")).status(), 404);
+
+  // 10. СИЗ: позиция с остатком, выдача под подпись, больше остатка выдать нельзя
+  await subtb.goto(BASE + "/ppe");
+  await subtb.locator("summary", { hasText: "Новая позиция" }).click();
+  const addForm = subtb.locator("form", { has: subtb.locator('input[name="minQty"]') });
+  await addForm.locator('input[name="name"]').fill("Каска защитная");
+  await addForm.locator('input[name="qty"]').fill("10");
+  await addForm.locator('input[name="minQty"]').fill("8");
+  await addForm.locator("button.btn").click();
+  await subtb.waitForSelector("td:has-text('Каска защитная')");
+  const issueForm = subtb.locator("form", { has: subtb.locator('input[name="recipientName"]') });
+  await issueForm.locator("select").selectOption({ index: 1 });
+  await issueForm.locator('input[name="qty"]').fill("50");
+  await issueForm.locator('input[name="recipientName"]').fill("Работник Первый");
+  await sign(subtb);
+  await issueForm.locator("button.btn.wide").click();
+  await subtb.waitForSelector("text=На складе меньше, чем вы выдаёте");
+  await issueForm.locator('input[name="qty"]').fill("3");
+  await issueForm.locator("button.btn.wide").click();
+  await subtb.waitForSelector("section:has-text('Кому выдано') td:has-text('Работник Первый')");
+  const row = await subtb.locator("tr", { hasText: "Каска защитная" }).first().textContent();
+  assert.match(row, /10\s*3\s*7/);
+  assert.match(row, /Мало/);
+  await subtb.screenshot({ path: path.join(SHOTS, "7-ppe.png"), fullPage: true });
+  await tb.goto(BASE + "/ppe");
+  assert.match(await tb.textContent("main"), /Каска защитная/);
+  await mech.goto(BASE + "/ppe");
+  assert.doesNotMatch(await mech.textContent("main"), /Каска защитная/);
+  assert.equal((await pto.goto(BASE + "/ppe")).status(), 404);
 
   await browser.close();
   console.log("e2e ok");

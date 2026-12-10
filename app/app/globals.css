@@ -43,11 +43,11 @@ main { max-width: 960px; margin: 0 auto; padding: 16px; }
 .nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   background: #fff; border-top: 1px solid var(--line);
-  display: flex; justify-content: space-around; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  display: flex; gap: 2px; overflow-x: auto; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
 .nav a {
-  flex: 1; text-align: center; text-decoration: none; font-size: 12px; color: var(--muted);
-  padding: 8px 2px; border-radius: 10px; min-height: 44px;
+  flex: 1 0 auto; text-align: center; text-decoration: none; font-size: 12px; color: var(--muted);
+  padding: 12px 8px; border-radius: 10px; min-height: 44px; white-space: nowrap;
 }
 .nav a.primary { background: var(--brand); color: var(--brand-text); font-weight: 600; }
 @media (min-width: 900px) {
@@ -104,7 +104,7 @@ tr.off td { color: #9aa3ad; }
 form { margin: 0; }
 .field { display: block; margin-bottom: 14px; }
 .field > span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-input[type="text"], input[type="password"], input[type="date"], select, textarea {
+input[type="text"], input[type="password"], input[type="date"], input[type="number"], input[type="search"], select, textarea {
   width: 100%; font: inherit; color: inherit; background: #fff;
   border: 1px solid #b8c0ca; border-radius: 10px; padding: 12px; min-height: 48px;
 }

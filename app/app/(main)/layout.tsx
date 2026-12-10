@@ -20,8 +20,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         <Link href="/">{t(L, "navHome")}</Link>
         <Link href="/items">{t(L, "navItems")}</Link>
         <Link href="/items/new" className="primary">+ {t(L, "navNew")}</Link>
+        {u.role !== "STAFF" && <Link href="/briefings">{t(L, "navBriefings")}</Link>}
+        {u.role !== "STAFF" && <Link href="/ppe">{t(L, "navPpe")}</Link>}
         {canManageLists(u) && <Link href="/lists">{t(L, "navLists")}</Link>}
-        <Link href="/profile">{t(L, "navProfile")}</Link>
       </nav>
       <main>{children}</main>
     </div>

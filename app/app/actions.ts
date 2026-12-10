@@ -6,13 +6,14 @@ import { redirect } from "next/navigation";
 import {
   endSession, loginAllowed, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getItem, getOrg } from "@/lib/data";
-import { getDb, nowKz, todayKz } from "@/lib/db";
+import { getBriefing, getItem, getOrg, listPpe } from "@/lib/data";
+import { getDb, nowKz, setSetting, todayKz } from "@/lib/db";
 import { t, type Key } from "@/lib/i18n";
 import {
   canAcknowledge, canCreateOrg, canCreateUser, canIssue, canIssueFor, canManageLists, canReject,
   canReportOn, canReview, canSubmitFix, responsibleCompanyId, rolesForOrgKind,
-  ORG_KINDS, ROLES, type OrgKind, type Role,
+  canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
+  ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
 } from "@/lib/rules";
 import { isAcceptableImage, saveUpload } from "@/lib/storage";
 
@@ -230,6 +231,139 @@ export async function reviewAction(_: FormState, fd: FormData): Promise<FormStat
   })();
   revalidatePath("/", "layout");
   return null;
+}
+
+// ---------- Инструктажи ----------
+
+export async function createBriefingAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const type = str(fd, "type") as BriefingType;
+  const org = getOrg(Number(fd.get("orgId")));
+  const topic = str(fd, "topic");
+  const reason = str(fd, "reason", 1000);
+  const heldOn = str(fd, "heldOn");
+  if (!BRIEFING_TYPES.includes(type) || !org || !org.active || !topic) return err(u, "required");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(heldOn) || heldOn > todayKz()) return err(u, "required");
+  if (BRIEFING_NEEDS_REASON.includes(type) && !reason) return err(u, "brNeedReason");
+  if (!canConductBriefing(u, org)) return err(u, "noAccess");
+  const companyId = responsibleCompanyId(u, org);
+  if (!companyId) return err(u, "required");
+  const res = getDb()
+    .prepare(
+      `INSERT INTO briefing (type, org_id, company_id, conductor_id, topic, reason, place, held_on, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`
+    )
+    .run(type, org.id, companyId, u.id, topic, reason, str(fd, "place", 300), heldOn, nowKz());
+  revalidatePath("/", "layout");
+  redirect(`/briefings/${res.lastInsertRowid}`);
+}
+
+/** Работник расписывается пальцем на устройстве проводящего инструктаж. */
+export async function addAttendeeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const b = getBriefing(u, Number(fd.get("id")));
+  if (!b || !canEditBriefing(u, b)) return err(u, "noAccess");
+  const fullName = str(fd, "fullName", 200);
+  if (!fullName) return err(u, "required");
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  getDb()
+    .prepare("INSERT INTO briefing_attendee (briefing_id, full_name, position, signature, signed_at) VALUES (?,?,?,?,?)")
+    .run(b.id, fullName, str(fd, "position", 200), signature, nowKz());
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "brSigned") };
+}
+
+export async function closeBriefingAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const b = getBriefing(u, Number(fd.get("id")));
+  if (!b || !canEditBriefing(u, b)) return err(u, "noAccess");
+  if (b.attendees === 0) return err(u, "brNeedAttendee");
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  getDb()
+    .prepare("UPDATE briefing SET status='CLOSED', closed_at=?, conductor_signature=? WHERE id=? AND status='OPEN'")
+    .run(nowKz(), signature, b.id);
+  revalidatePath("/", "layout");
+  return null;
+}
+
+export async function setRepeatMonthsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const n = Number(fd.get("months"));
+  if (!Number.isInteger(n) || n < 1 || n > 36) return err(u, "required");
+  setSetting("briefing_repeat_months", String(n));
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+// ---------- СИЗ ----------
+
+const qtyFrom = (fd: FormData) => {
+  const n = Number(fd.get("qty"));
+  return Number.isInteger(n) && n > 0 && n <= 100000 ? n : null;
+};
+
+/** Новая позиция склада СИЗ, сразу с начальным остатком. */
+export async function addPpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const org = getOrg(Number(fd.get("orgId")));
+  const name = str(fd, "name", 200);
+  const unit = str(fd, "unit", 20) || "шт";
+  const min = Number(fd.get("minQty") || 0);
+  const start = Number(fd.get("qty") || 0);
+  if (!org || !org.active || !name) return err(u, "required");
+  if (!Number.isInteger(min) || min < 0 || !Number.isInteger(start) || start < 0 || start > 100000) return err(u, "ppeBadQty");
+  if (!canManagePpe(u, org)) return err(u, "noAccess");
+  const db = getDb();
+  db.transaction(() => {
+    const res = db.prepare("INSERT INTO ppe (org_id, name, unit, min_qty) VALUES (?,?,?,?)").run(org.id, name, unit, min);
+    if (start > 0)
+      db.prepare("INSERT INTO ppe_move (ppe_id, kind, qty, note, user_id, created_at) VALUES (?,?,?,?,?,?)")
+        .run(res.lastInsertRowid, "IN", start, "", u.id, nowKz());
+  })();
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+export async function receivePpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const p = listPpe(u).find((x) => x.id === Number(fd.get("ppeId")));
+  if (!p) return err(u, "noAccess");
+  const qty = qtyFrom(fd);
+  if (!qty) return err(u, "ppeBadQty");
+  getDb()
+    .prepare("INSERT INTO ppe_move (ppe_id, kind, qty, note, user_id, created_at) VALUES (?,?,?,?,?,?)")
+    .run(p.id, "IN", qty, str(fd, "note", 300), u.id, nowKz());
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/** Выдача СИЗ работнику под его подпись пальцем. Больше остатка выдать нельзя. */
+export async function issuePpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const ppeId = Number(fd.get("ppeId"));
+  if (!listPpe(u).some((x) => x.id === ppeId)) return err(u, "noAccess");
+  const qty = qtyFrom(fd);
+  const name = str(fd, "recipientName", 200);
+  if (!qty) return err(u, "ppeBadQty");
+  if (!name) return err(u, "required");
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  const db = getDb();
+  const ok = db.transaction(() => {
+    // Остаток пересчитывается внутри транзакции, чтобы две выдачи подряд не увели склад в минус.
+    const stock = listPpe(u).find((x) => x.id === ppeId)?.stock ?? 0;
+    if (qty > stock) return false;
+    db.prepare(
+      "INSERT INTO ppe_move (ppe_id, kind, qty, recipient_name, recipient_position, signature, note, user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+    ).run(ppeId, "OUT", qty, name, str(fd, "recipientPosition", 200), signature, str(fd, "note", 300), u.id, nowKz());
+    return true;
+  })();
+  if (!ok) return err(u, "ppeNotEnough");
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "ppeIssued") };
 }
 
 // ---------- Справочники ----------

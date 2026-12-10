@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canSeeItem, canIssue, canAcknowledge, canSubmitFix, canReview, isOverdue,
   canReportOn, responsibleCompanyId, canCreateOrg, canCreateUser, canExport,
+  canConductBriefing, canSeeBriefing, canEditBriefing, nextRepeatDue,
   type Actor, type ItemRef,
 } from "../lib/rules.ts";
 
@@ -105,4 +106,30 @@ test("справочники", () => {
   assert.equal(canCreateUser(subMgr, gidtek, "STAFF", false), false);
   assert.equal(canExport(tbAvc), true);
   assert.equal(canExport(subMgr), false);
+});
+
+test("инструктажи: кто проводит, кто видит журнал", () => {
+  const gidtek = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const sub20 = { id: 20, kind: "SUBCONTRACTOR" as const, parentId: 2 };
+  assert.equal(canConductBriefing(otherSub, { id: 11, kind: "SUBCONTRACTOR", parentId: 1 }), true);
+  assert.equal(canConductBriefing(otherSub, gidtek), false);
+  assert.equal(canConductBriefing(tbAvc, gidtek), true);
+  assert.equal(canConductBriefing(tbAvc, sub20), false);
+  assert.equal(canConductBriefing(tbGroup, gidtek), true);
+  assert.equal(canConductBriefing(subWorker, gidtek), false);
+  const b = { conductorId: 6, orgId: 10, companyId: 1, status: "OPEN" as const };
+  assert.equal(canSeeBriefing(subMgr, b), true);
+  assert.equal(canSeeBriefing(otherSub, b), false);
+  assert.equal(canSeeBriefing(subWorker, b), false);
+  assert.equal(canSeeBriefing(tbAvc, b), true);
+  assert.equal(canSeeBriefing(tbEon, b), false);
+  assert.equal(canEditBriefing(subMgr, b), true);
+  assert.equal(canEditBriefing(tbAvc, b), false);
+  assert.equal(canEditBriefing(subMgr, { ...b, status: "CLOSED" }), false);
+});
+
+test("срок повторного инструктажа", () => {
+  assert.equal(nextRepeatDue("2026-12-10", 6), "2027-06-10");
+  assert.equal(nextRepeatDue("2026-08-31", 6), "2027-02-28");
+  assert.equal(nextRepeatDue("2026-01-15", 3), "2026-04-15");
 });
