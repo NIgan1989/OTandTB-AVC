@@ -25,7 +25,10 @@ const numbered = (sql: string) => {
 async function pgDriver(url: string): Promise<Driver> {
   const { Pool } = await import("pg");
   const local = /localhost|127\.0\.0\.1/.test(url);
-  const pool = new Pool({ connectionString: url, max: 3, ssl: local ? undefined : { rejectUnauthorized: false } });
+  // Режим шифрования задаётся ниже, поэтому параметр sslmode из адреса убирается, чтобы они не спорили.
+  const u = new URL(url);
+  u.searchParams.delete("sslmode");
+  const pool = new Pool({ connectionString: u.toString(), max: 3, ssl: local ? undefined : { rejectUnauthorized: false } });
   return {
     query: async (sql, params = []) => (await pool.query(numbered(sql), params)).rows,
     tx: async (fn) => {
@@ -240,7 +243,9 @@ async function seed(q: Q) {
 const g = globalThis as unknown as { __otDb?: Promise<Driver> };
 
 async function open(): Promise<Driver> {
-  const d = process.env.DATABASE_URL ? await pgDriver(process.env.DATABASE_URL) : await embeddedDriver();
+  // POSTGRES_URL задают готовые подключения баз в облаке, DATABASE_URL имеет приоритет.
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const d = url ? await pgDriver(url) : await embeddedDriver();
   await d.tx(async (q) => {
     // Блокировка, чтобы два одновременных запуска не создали таблицы и первые записи дважды.
     await q("SELECT pg_advisory_xact_lock(7302)");
