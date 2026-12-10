@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Телефон: от нарушения до закрытия</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16202B}a:hover{color:#16202B}
+button{font-family:inherit;cursor:pointer}
+select,input,textarea{font-family:inherit;font-size:15px;color:#16202B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F3F4F6; color: #16202B; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="background: #16202B; color: #FFFFFF; padding: 14px 20px; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 12px; color: #C9D1DA">Вы вошли как</div>
+<div style="font-size: 15px; font-weight: 600">{{roleText}}</div>
+</div>
+<div style="flex-grow: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Мои задачи</h1>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: #FFFFFF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 24px; font-weight: 700">4</div><div style="font-size: 12px; color: #4A5562">На проверке</div></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 24px; font-weight: 700; color: #B42318">2</div><div style="font-size: 12px; color: #4A5562">Просрочено</div></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 24px; font-weight: 700">11</div><div style="font-size: 12px; color: #4A5562">В работе</div></div>
+</div>
+<button onClick="{{ goNew }}" style="min-height: 56px; border: 0; border-radius: 14px; background: #C2410C; color: #FFFFFF; font-size: 17px; font-weight: 600">Зафиксировать нарушение</button>
+<div style="font-size: 13px; font-weight: 600; color: #4A5562">Требуют внимания</div>
+<button onClick="{{ goReview }}" style="text-align: left; border: 1px solid #D5DAE0; background: #FFFFFF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 48px">
+<span style="font-size: 12px; font-weight: 600; color: #1D4ED8">На проверке</span>
+<span style="font-size: 15px; font-weight: 600; color: #16202B">Сварочный аппарат с неисправной изоляцией кабеля</span>
+<span style="font-size: 13px; color: #4A5562">ТОО ГидТек · ПГПН, блок абсорбции</span>
+</button>
+<div style="border: 1px solid #D5DAE0; background: #FFFFFF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 600; color: #B42318">Просрочено на 2 дня</span>
+<span style="font-size: 15px; font-weight: 600">Леса не заземлены</span>
+<span style="font-size: 13px; color: #4A5562">ТОО ГидТек · ПГПН, С-100, узел 4</span>
+</div>
+<div style="border: 1px solid #D5DAE0; background: #FFFFFF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 600; color: #4A5562">Сообщение от инженера ПТО · ждёт проверки</span>
+<span style="font-size: 15px; font-weight: 600">Баллон без окраски и надписи</span>
+<span style="font-size: 13px; color: #4A5562">ТОО ГидТек · ПКОН ТС, а/дорога №4/18</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ isNew }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ goHome }}" style="align-self: flex-start; min-height: 44px; border: 0; background: none; color: #16202B; font-size: 15px; padding: 0">← Назад</button>
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Новое нарушение</h1>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600">Фото</div>
+<div style="display: flex; gap: 8px; align-items: stretch">
+<sc-if value="{{ hasPhoto }}" hint-placeholder-val="{{ false }}">
+<div style="width: 104px; height: 104px; border-radius: 10px; background: #D5DAE0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: #16202B; text-align: center">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#16202B" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"></rect><circle cx="12" cy="13" r="3.5"></circle><path d="M8 6l1.5-2h5L16 6"></path></svg>
+Фото 1<br>с геометкой</div>
+</sc-if>
+<button onClick="{{ addPhoto }}" style="width: 104px; height: 104px; border-radius: 10px; border: 1.5px dashed #4A5562; background: #FFFFFF; color: #16202B; font-size: 14px">Сделать фото</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600">Категория</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="6">
+<button onClick="{{ c.pick }}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #16202B; background: {{c.bg}}; color: {{c.fg}}; font-size: 14px">{{c.n}}</button>
+</sc-for>
+</div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Компания группы
+<select style="min-height: 48px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 0 12px; background: #FFFFFF"><option>AVC Production</option><option>ЭОН Энерго</option><option>VC Services</option><option>AVC Group</option><option>First Delivery</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Субподрядчик или партнёр
+<select style="min-height: 48px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 0 12px; background: #FFFFFF"><option>ТОО ГидТек</option><option>ИП «Гара»</option><option>Нет, нарушение внутри компании</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Место
+<input defaultValue="ПГПН, блок абсорбции, трубный коридор" style="min-height: 48px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 0 12px; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Описание
+<textarea defaultValue="Используется сварочный аппарат с неисправной изоляцией кабеля в месте входа." style="min-height: 84px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 12px; box-sizing: border-box; resize: none"></textarea></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Основание из библиотеки
+<select style="min-height: 48px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 0 12px; background: #FFFFFF"><option>ИОТ-III-15-008, электрогазосварщик</option><option>ИОТ-III-ЗУ-01.09-003, работы на высоте</option><option>Правила пожарной безопасности РК</option></select></label>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600">Срок устранения</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ terms }}" as="t" hint-placeholder-count="4">
+<button onClick="{{ t.pick }}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #16202B; background: {{t.bg}}; color: {{t.fg}}; font-size: 14px">{{t.n}}</button>
+</sc-for>
+</div>
+</div>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 15px"><input type="checkbox" style="width: 22px; height: 22px">Работа остановлена</label>
+<button onClick="{{ goIssued }}" style="position: sticky; bottom: 0; flex-shrink: 0; box-shadow: 0 0 0 8px #F3F4F6; min-height: 56px; border: 0; border-radius: 14px; background: #C2410C; color: #FFFFFF; font-size: 17px; font-weight: 600">Подписать и выдать предписание</button>
+</sc-if>
+
+<sc-if value="{{ isIssued }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Предписание выдано</h1>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #4A5562">Кому</span><span style="font-weight: 600; text-align: right">ТОО ГидТек</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #4A5562">Категория</span><span style="font-weight: 600; text-align: right">{{cat}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #4A5562">Срок</span><span style="font-weight: 600; text-align: right">{{term}}</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #4A5562">Подпись</span><span style="font-weight: 600; text-align: right">сохранённая, из личного кабинета</span></div>
+</div>
+<div style="font-size: 14px; line-height: 1.45; color: #16202B">Руководитель и ТБ субподрядчика получили уведомление в приложении и в Telegram. PDF по шаблону сохранён в карточке предписания.</div>
+<button onClick="{{ goSub }}" style="min-height: 52px; border: 0; border-radius: 14px; background: #16202B; color: #FFFFFF; font-size: 16px; font-weight: 600">Показать глазами субподрядчика</button>
+<button onClick="{{ goHome }}" style="min-height: 52px; border: 1px solid #16202B; border-radius: 14px; background: #FFFFFF; color: #16202B; font-size: 16px; font-weight: 600">На главную</button>
+</sc-if>
+
+<sc-if value="{{ isSub }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Новое предписание</h1>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: #B42318">Срок: {{term}}</span>
+<span style="font-size: 16px; font-weight: 600">Сварочный аппарат с неисправной изоляцией кабеля</span>
+<span style="font-size: 13px; color: #4A5562">ПГПН, блок абсорбции, трубный коридор</span>
+<span style="font-size: 14px; line-height: 1.45">Основание: ИОТ-III-15-008. Мероприятие: восстановить целостность изоляции сварочного кабеля.</span>
+</div>
+<sc-if value="{{ notSigned }}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 13px; font-weight: 600">Распишитесь пальцем в получении</div>
+<svg onPointerDown="{{ sigStart }}" onPointerMove="{{ sigMove }}" onPointerUp="{{ sigEnd }}" onPointerLeave="{{ sigEnd }}" width="350" height="150" viewBox="0 0 350 150" role="img" aria-label="Поле для подписи пальцем" style="background: #FFFFFF; border: 1.5px dashed #4A5562; border-radius: 12px; touch-action: none; cursor: crosshair; flex-shrink: 0">
+<line x1="24" y1="116" x2="326" y2="116" stroke="#B8C0CA" stroke-width="1"></line>
+<path d="{{ sigPath }}" fill="none" stroke="#16202B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ sigClear }}" style="flex-grow: 1; min-height: 52px; border: 1px solid #16202B; border-radius: 14px; background: #FFFFFF; color: #16202B; font-size: 16px">Очистить</button>
+<button onClick="{{ sigDone }}" style="flex-grow: 2; min-height: 52px; border: 0; border-radius: 14px; background: #C2410C; color: #FFFFFF; font-size: 16px; font-weight: 600">Подтвердить получение</button>
+</div>
+<button onClick="{{ sigDone }}" style="min-height: 48px; border: 0; background: none; color: #16202B; font-size: 15px; text-decoration: underline">Поставить сохранённую подпись (ПИН-код)</button>
+</sc-if>
+<sc-if value="{{ signed }}" hint-placeholder-val="{{ false }}">
+<div style="background: #E6F4EA; border-radius: 12px; padding: 12px 14px; font-size: 14px; color: #14532D">Получение подтверждено: Ответственный по ТБ, 10.12.2026, 14:32</div>
+<div style="font-size: 13px; font-weight: 600">Отчёт об устранении</div>
+<div style="display: flex; gap: 8px">
+<sc-if value="{{ hasFix }}" hint-placeholder-val="{{ false }}">
+<div style="width: 104px; height: 104px; border-radius: 10px; background: #D5DAE0; display: flex; align-items: center; justify-content: center; font-size: 12px; text-align: center">Фото «стало»</div>
+</sc-if>
+<button onClick="{{ addFix }}" style="width: 104px; height: 104px; border-radius: 10px; border: 1.5px dashed #4A5562; background: #FFFFFF; color: #16202B; font-size: 14px">Сделать фото</button>
+</div>
+<textarea defaultValue="Кабель заменён, изоляция восстановлена." aria-label="Комментарий к отчёту" style="min-height: 72px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 12px; box-sizing: border-box; resize: none"></textarea>
+<button onClick="{{ goReview }}" style="min-height: 56px; border: 0; border-radius: 14px; background: #C2410C; color: #FFFFFF; font-size: 17px; font-weight: 600">Отправить на проверку</button>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isReview }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ goHome }}" style="align-self: flex-start; min-height: 44px; border: 0; background: none; color: #16202B; font-size: 15px; padding: 0">← Назад</button>
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Приёмка устранения</h1>
+<div style="font-size: 14px; color: #4A5562">ТОО ГидТек · Сварочный аппарат с неисправной изоляцией кабеля</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="height: 150px; border-radius: 12px; background: #D5DAE0; display: flex; align-items: flex-end; padding: 10px; box-sizing: border-box; font-size: 13px; font-weight: 600">Было</div>
+<div style="height: 150px; border-radius: 12px; background: #C7E3D0; display: flex; align-items: flex-end; padding: 10px; box-sizing: border-box; font-size: 13px; font-weight: 600">Стало</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 14px; font-size: 14px; line-height: 1.45">Комментарий субподрядчика: кабель заменён, изоляция восстановлена.</div>
+<button onClick="{{ goClosed }}" style="min-height: 56px; border: 0; border-radius: 14px; background: #166534; color: #FFFFFF; font-size: 17px; font-weight: 600">Принять и закрыть пункт</button>
+<button onClick="{{ goSub }}" style="min-height: 52px; border: 1px solid #B42318; border-radius: 14px; background: #FFFFFF; color: #B42318; font-size: 16px; font-weight: 600">Вернуть на доработку</button>
+</sc-if>
+
+<sc-if value="{{ isClosed }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">Пункт закрыт</h1>
+<div style="background: #E6F4EA; border-radius: 14px; padding: 16px; font-size: 15px; line-height: 1.5; color: #14532D">Устранение принято. Пункт ушёл в историю субподрядчика и учтён в сводке по категории «{{cat}}».</div>
+<button onClick="{{ goHome }}" style="min-height: 56px; border: 0; border-radius: 14px; background: #16202B; color: #FFFFFF; font-size: 17px; font-weight: 600">На главную</button>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { screen: 'home', cat: 'Электробезопасность', term: 'Немедленно', photo: false, fix: false, signed: false, sigPath: '' };
+this.segs = [];
+this.drawing = false;
+this.pt = (e) => { const r = e.currentTarget.getBoundingClientRect(); const k = 350 / r.width; return Math.round((e.clientX - r.left) * k) + ' ' + Math.round((e.clientY - r.top) * k); };
+this.sigStart = (e) => { this.drawing = true; this.segs.push('M' + this.pt(e)); this.setState({ sigPath: this.segs.join(' ') }); };
+this.sigMove = (e) => { if (!this.drawing) return; this.segs.push('L' + this.pt(e)); this.setState({ sigPath: this.segs.join(' ') }); };
+this.sigEnd = () => { this.drawing = false; };
+}
+renderVals() {
+const s = this.state;
+const go = (x) => () => this.setState({ screen: x });
+const chip = (list, key) => list.map((n) => ({ n: n, pick: () => this.setState({ [key]: n }), bg: s[key] === n ? '#16202B' : '#FFFFFF', fg: s[key] === n ? '#FFFFFF' : '#16202B' }));
+const sub = s.screen === 'sub';
+return {
+roleText: sub ? 'ТБ субподрядчика · ТОО ГидТек' : 'Инженер ТБ · AVC Production',
+isHome: s.screen === 'home', isNew: s.screen === 'new', isIssued: s.screen === 'issued', isSub: sub, isReview: s.screen === 'review', isClosed: s.screen === 'closed',
+goHome: () => { this.segs = []; this.setState({ screen: 'home', photo: false, fix: false, signed: false, sigPath: '' }); },
+goNew: go('new'), goIssued: go('issued'), goSub: go('sub'), goReview: go('review'), goClosed: go('closed'),
+cats: chip(['Работа на высоте', 'Пожарная безопасность', 'Промышленная безопасность', 'Транспорт', 'Электробезопасность', 'СИЗ'], 'cat'),
+terms: chip(['Немедленно', 'До конца смены', '3 дня', '7 дней'], 'term'),
+cat: s.cat, term: s.term,
+hasPhoto: s.photo, addPhoto: () => this.setState({ photo: true }),
+hasFix: s.fix, addFix: () => this.setState({ fix: true }),
+notSigned: !s.signed, signed: s.signed,
+sigPath: s.sigPath, sigStart: this.sigStart, sigMove: this.sigMove, sigEnd: this.sigEnd,
+sigClear: () => { this.segs = []; this.setState({ sigPath: '' }); },
+sigDone: () => this.setState({ signed: true })
+};
+}
+}
+</script>
+</body>
+</html>

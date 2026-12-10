@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Компьютер: сводка, предписания, техника, компании</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#16202B}a:hover{color:#16202B}
+button,input,select{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;background:#FFFFFF;border:1px solid #D5DAE0;border-radius:12px;font-size:14px}
+.t th,.t td{text-align:left;padding:12px 14px;border-bottom:1px solid #E4E8ED;vertical-align:top}
+.t thead th{font-size:12px;color:#4A5562;font-weight:600;background:#F8F9FB}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody th{font-weight:600}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F3F4F6; color: #16202B; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav style="flex: 1 1 220px; max-width: 100%; background: #16202B; color: #FFFFFF; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 17px; font-weight: 700; padding: 0 12px 4px">Безопасность группы</div>
+<div style="font-size: 12px; color: #C9D1DA; padding: 0 12px 16px">Служба ТБ группы · видит все компании</div>
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+<button onClick="{{ t.pick }}" style="min-height: 44px; text-align: left; padding: 0 12px; border: 0; border-radius: 10px; background: {{t.bg}}; color: #FFFFFF; font-size: 15px; font-weight: {{t.fw}}; cursor: pointer">{{t.n}}</button>
+</sc-for>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+
+<sc-if value="{{ isDash }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 10px"><h1 style="margin: 0; font-size: 28px; font-weight: 700">Открыто 37 пунктов, 6 из них просрочены</h1><div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600"><span style="padding: 4px 12px; border-radius: 999px; background: #FDE7E7; color: #8F1D14">6 просрочено</span><span style="padding: 4px 12px; border-radius: 999px; background: #E0EAFF; color: #1E3A8A">9 ждут приёмки</span><span style="padding: 4px 12px; border-radius: 999px; background: #EEF0F3; color: #16202B">22 в работе</span></div></div>
+<div style="font-size: 13px; color: #4A5562">Цифры в плитках и таблице компаний условные, для показа экрана</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #4A5562">Открытых пунктов</div><div style="font-size: 32px; font-weight: 700">37</div></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #4A5562">Просрочено</div><div style="font-size: 32px; font-weight: 700; color: #B42318">6</div></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #4A5562">Ждут приёмки</div><div style="font-size: 32px; font-weight: 700">9</div></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 13px; color: #4A5562">Техника с истекающими документами</div><div style="font-size: 32px; font-weight: 700; color: #92400E">3</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border-radius: 12px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Нарушения по категориям</h2>
+<div style="font-size: 13px; color: #4A5562; margin-bottom: 4px">Данные заказчика за 3 квартал 2026, всего 349</div>
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="11">
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px">
+<div style="flex: 0 0 190px">{{b.n}}</div>
+<div style="flex: 1 1 auto; min-width: 0; height: 14px; background: #EEF0F3; border-radius: 4px"><div style="width: {{b.w}}; height: 14px; background: #C2410C; border-radius: 4px"></div></div>
+<div style="flex: 0 0 28px; text-align: right; font-weight: 600">{{b.v}}</div>
+</div>
+</sc-for>
+</section>
+<section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Компании группы</h2>
+<div style="overflow-x: auto">
+<table class="t">
+<thead><tr><th scope="col" style="width: 40%">Компания</th><th scope="col" style="width: 20%">Субподрядчиков</th><th scope="col" style="width: 20%">Открыто</th><th scope="col" style="width: 20%">Просрочено</th></tr></thead>
+<tbody>
+<tr><th scope="row">AVC Production</th><td>7</td><td>18</td><td style="color: #B42318; font-weight: 600">4</td></tr>
+<tr><th scope="row">ЭОН Энерго</th><td>4</td><td>9</td><td style="color: #B42318; font-weight: 600">2</td></tr>
+<tr><th scope="row">VC Services</th><td>1</td><td>4</td><td>0</td></tr>
+<tr><th scope="row">AVC Group</th><td>2</td><td>3</td><td>0</td></tr>
+<tr><th scope="row">First Delivery</th><td>0</td><td>3</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isOrders }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">Предписания</h1>
+<div style="font-size: 14px; color: #4A5562">Пункты из «Указаний о принятии мер» за декабрь 2026. Статус ведётся по каждому пункту отдельно.</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 860px">
+<thead><tr><th scope="col" style="width: 14%">Субподрядчик</th><th scope="col" style="width: 34%">Нарушение</th><th scope="col" style="width: 20%">Категория</th><th scope="col" style="width: 14%">Срок</th><th scope="col" style="width: 18%">Статус</th></tr></thead>
+<tbody>
+<tr><th scope="row">ТОО ГидТек</th><td>Самодельное устройство обогрева с газовой горелкой</td><td>Пожарная безопасность</td><td>Немедленно</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E6F4EA; color: #14532D; font-weight: 600; font-size: 13px">Закрыто</span></td></tr>
+<tr><th scope="row">ТОО ГидТек</th><td>Баллон без окраски и надписи, манометр без поверки</td><td>Промышленная безопасность</td><td>Немедленно и постоянно</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E0EAFF; color: #1E3A8A; font-weight: 600; font-size: 13px">На проверке</span></td></tr>
+<tr><th scope="row">ТОО ГидТек</th><td>Сварочный аппарат с неисправной изоляцией кабеля</td><td>Электробезопасность</td><td>Немедленно</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E0EAFF; color: #1E3A8A; font-weight: 600; font-size: 13px">На проверке</span></td></tr>
+<tr><th scope="row">ТОО ГидТек</th><td>Работа на лесах без страховочной привязи, леса не заземлены</td><td>Работа на высоте</td><td>Немедленно</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #FDE7E7; color: #8F1D14; font-weight: 600; font-size: 13px">Просрочено</span></td></tr>
+<tr><th scope="row">ТОО ГидТек</th><td>Нет подписей в журналах инструктажа</td><td>Разрешительные документы</td><td>До 20.12.2026</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: #16202B; font-weight: 600; font-size: 13px">В работе</span></td></tr>
+<tr><th scope="row">ТОО ГидТек</th><td>Не предоставлена программа первичного инструктажа</td><td>Разрешительные документы</td><td>До 20.12.2026</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #EEF0F3; color: #16202B; font-weight: 600; font-size: 13px">В работе</span></td></tr>
+</tbody>
+</table>
+</div>
+</sc-if>
+
+<sc-if value="{{ isFleet }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">Техника First Delivery</h1>
+<div style="font-size: 14px; color: #4A5562">Владелец отвечает за исправность и документы, пользователь за безопасную работу на объекте. Даты условные.</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 860px">
+<thead><tr><th scope="col" style="width: 20%">Техника</th><th scope="col" style="width: 18%">У кого сейчас</th><th scope="col" style="width: 22%">Осмотр перед сменой</th><th scope="col" style="width: 20%">Освидетельствование до</th><th scope="col" style="width: 20%">Допуск</th></tr></thead>
+<tbody>
+<tr><th scope="row">Автокран 70 т</th><td>ТОО ГидТек</td><td>Пройден сегодня</td><td>15.03.2027</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E6F4EA; color: #14532D; font-weight: 600; font-size: 13px">Допущена</span></td></tr>
+<tr><th scope="row">Автокран 50 т</th><td>ЭОН Энерго</td><td>Пройден сегодня</td><td>28.12.2026</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #FEF0C7; color: #7A4A00; font-weight: 600; font-size: 13px">Срок истекает через 18 дней</span></td></tr>
+<tr><th scope="row">Автокран 30 т</th><td>На базе</td><td>Не требуется</td><td>02.12.2026</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #FDE7E7; color: #8F1D14; font-weight: 600; font-size: 13px">Выдача запрещена</span></td></tr>
+<tr><th scope="row">Автовышка</th><td>ТОО ГидТек</td><td>Не пройден</td><td>10.06.2027</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #FDE7E7; color: #8F1D14; font-weight: 600; font-size: 13px">Смена не открыта</span></td></tr>
+<tr><th scope="row">Манипулятор</th><td>AVC Production</td><td>Пройден сегодня</td><td>21.08.2027</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E6F4EA; color: #14532D; font-weight: 600; font-size: 13px">Допущена</span></td></tr>
+<tr><th scope="row">Илососная машина</th><td>VC Services</td><td>Пройден сегодня</td><td>05.05.2027</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E6F4EA; color: #14532D; font-weight: 600; font-size: 13px">Допущена</span></td></tr>
+<tr><th scope="row">Кар (погрузчик)</th><td>AVC Production</td><td>Пройден сегодня</td><td>30.01.2027</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E6F4EA; color: #14532D; font-weight: 600; font-size: 13px">Допущена</span></td></tr>
+<tr><th scope="row">Пикап, «Газель»</th><td>AVC Group</td><td>Пройден сегодня</td><td>Техосмотр до 14.04.2027</td><td><span style="display: inline-block; padding: 3px 10px; border-radius: 999px; background: #E6F4EA; color: #14532D; font-weight: 600; font-size: 13px">Допущена</span></td></tr>
+</tbody>
+</table>
+</div>
+</sc-if>
+
+<sc-if value="{{ isOrgs }}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">Компании, субподрядчики и партнёры</h1>
+<div style="font-size: 14px; color: #4A5562">Список пополняется прямо здесь. Заказчик в платформу не входит.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #FFFFFF; border-radius: 12px; padding: 16px">
+<label style="flex: 2 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Наименование
+<input value="{{ newName }}" onChange="{{ setName }}" placeholder="Например, ТОО «Новая компания»" style="min-height: 44px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 0 12px; font-size: 15px; box-sizing: border-box"></label>
+<label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Уровень
+<select value="{{ newKind }}" onChange="{{ setKind }}" style="min-height: 44px; border: 1px solid #B8C0CA; border-radius: 10px; padding: 0 12px; font-size: 15px; background: #FFFFFF"><option>Компания группы</option><option>Субподрядчик</option><option>Партнёр</option></select></label>
+<button onClick="{{ addOrg }}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #C2410C; color: #FFFFFF; font-size: 15px; font-weight: 600; cursor: pointer">Добавить</button>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 640px">
+<thead><tr><th scope="col" style="width: 40%">Наименование</th><th scope="col" style="width: 25%">Уровень</th><th scope="col" style="width: 35%">Что видит в платформе</th></tr></thead>
+<tbody>
+<sc-for list="{{ orgs }}" as="o" hint-placeholder-count="7">
+<tr><th scope="row">{{o.n}}</th><td>{{o.k}}</td><td>{{o.sees}}</td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { tab: 'dash', newName: '', newKind: 'Компания группы', orgs: [
+['AVC Production', 'Компания группы'], ['ЭОН Энерго', 'Компания группы'], ['VC Services', 'Компания группы'], ['AVC Group', 'Компания группы'], ['First Delivery', 'Компания группы'], ['ТОО ГидТек', 'Субподрядчик'], ['ИП «Гара»', 'Партнёр']
+] };
+}
+renderVals() {
+const s = this.state;
+const sees = { 'Компания группы': 'Свою компанию и её субподрядчиков', 'Субподрядчик': 'Только свою организацию', 'Партнёр': 'Только свой транспорт, водителей и предписания' };
+const tabs = [['dash', 'Сводка'], ['orders', 'Предписания'], ['fleet', 'Техника'], ['orgs', 'Компании']];
+const data = [['Работа на высоте', 94], ['СанПиН', 59], ['Пожарная безопасность', 46], ['Транспортная безопасность', 43], ['Промышленная безопасность', 31], ['Разрешительные документы', 27], ['Состояние рабочего места', 25], ['Электробезопасность', 11], ['СИЗ, СИЗОД', 7], ['Инструменты', 5], ['Газоопасные работы', 1]];
+return {
+tabs: tabs.map((t) => ({ n: t[1], pick: () => this.setState({ tab: t[0] }), bg: s.tab === t[0] ? '#33414F' : 'transparent', fw: s.tab === t[0] ? 600 : 400 })),
+isDash: s.tab === 'dash', isOrders: s.tab === 'orders', isFleet: s.tab === 'fleet', isOrgs: s.tab === 'orgs',
+bars: data.map((d) => ({ n: d[0], v: d[1], w: Math.max(1, Math.round(d[1] / 94 * 100)) + '%' })),
+orgs: s.orgs.map((o) => ({ n: o[0], k: o[1], sees: sees[o[1]] })),
+newName: s.newName, newKind: s.newKind,
+setName: (e) => this.setState({ newName: e.target.value }),
+setKind: (e) => this.setState({ newKind: e.target.value }),
+addOrg: () => { const n = s.newName.trim(); if (!n) return; this.setState({ orgs: s.orgs.concat([[n, s.newKind]]), newName: '' }); }
+};
+}
+}
+</script>
+</body>
+</html>
