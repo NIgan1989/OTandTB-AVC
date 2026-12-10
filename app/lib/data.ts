@@ -1,4 +1,4 @@
-import { getDb, repeatMonths, todayKz } from "./db";
+import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
   canAcknowledge, canIssue, canManagePpe, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
   type Actor, type BriefingType, type OrgKind, type Role, type Status,
@@ -59,12 +59,8 @@ export interface UserRow {
   active: boolean;
 }
 
-type Row = Record<string, unknown>;
-
-export function listOrgs(includeInactive = false): Org[] {
-  const rows = getDb()
-    .prepare(`SELECT * FROM org ${includeInactive ? "" : "WHERE active = 1"} ORDER BY kind, name`)
-    .all() as Row[];
+export async function listOrgs(includeInactive = false): Promise<Org[]> {
+  const rows = await q(`SELECT * FROM org ${includeInactive ? "" : "WHERE active = 1"} ORDER BY kind, name`);
   return rows.map((r) => ({
     id: r.id as number,
     name: r.name as string,
@@ -75,14 +71,13 @@ export function listOrgs(includeInactive = false): Org[] {
   }));
 }
 
-export function getOrg(id: number): Org | undefined {
-  return listOrgs(true).find((o) => o.id === id);
+export async function getOrg(id: number): Promise<Org | undefined> {
+  if (!Number.isInteger(id)) return undefined;
+  return (await listOrgs(true)).find((o) => o.id === id);
 }
 
-export function listCategories(includeInactive = false): Category[] {
-  const rows = getDb()
-    .prepare(`SELECT * FROM category ${includeInactive ? "" : "WHERE active = 1"} ORDER BY id`)
-    .all() as Row[];
+export async function listCategories(includeInactive = false): Promise<Category[]> {
+  const rows = await q(`SELECT * FROM category ${includeInactive ? "" : "WHERE active = 1"} ORDER BY id`);
   return rows.map((r) => ({
     id: r.id as number,
     nameRu: r.name_ru as string,
@@ -91,12 +86,8 @@ export function listCategories(includeInactive = false): Category[] {
   }));
 }
 
-export function listUsers(): UserRow[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT u.*, o.name AS org_name FROM user u JOIN org o ON o.id = u.org_id ORDER BY o.name, u.name`
-    )
-    .all() as Row[];
+export async function listUsers(): Promise<UserRow[]> {
+  const rows = await q(`SELECT u.*, o.name AS org_name FROM users u JOIN org o ON o.id = u.org_id ORDER BY o.name, u.name`);
   return rows.map((r) => ({
     id: r.id as number,
     login: r.login as string,
@@ -114,11 +105,11 @@ const ITEM_SQL = `
   SELECT i.*, r.name AS reporter_name, c.name AS company_name, t.name AS target_name,
          cat.name_ru AS cat_ru, cat.name_kk AS cat_kk, ib.name AS issued_by_name
   FROM item i
-  JOIN user r ON r.id = i.reporter_id
+  JOIN users r ON r.id = i.reporter_id
   JOIN org c ON c.id = i.company_id
   JOIN org t ON t.id = i.target_org_id
   JOIN category cat ON cat.id = i.category_id
-  LEFT JOIN user ib ON ib.id = i.issued_by`;
+  LEFT JOIN users ib ON ib.id = i.issued_by`;
 
 function toItem(r: Row, today: string): Item {
   const status = r.status as Status;
@@ -152,15 +143,16 @@ function toItem(r: Row, today: string): Item {
 }
 
 /** Все записи, которые пользователь вправе видеть. Единственная точка выдачи списков. */
-export function listItems(a: Actor): Item[] {
+export async function listItems(a: Actor): Promise<Item[]> {
   const today = todayKz();
-  const rows = getDb().prepare(`${ITEM_SQL} ORDER BY i.id DESC`).all() as Row[];
+  const rows = await q(`${ITEM_SQL} ORDER BY i.id DESC`);
   return rows.map((r) => toItem(r, today)).filter((it) => canSeeItem(a, it));
 }
 
 /** Запись по номеру, только если пользователь вправе её видеть. */
-export function getItem(a: Actor, id: number): Item | null {
-  const r = getDb().prepare(`${ITEM_SQL} WHERE i.id = ?`).get(id) as Row | undefined;
+export async function getItem(a: Actor, id: number): Promise<Item | null> {
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q(`${ITEM_SQL} WHERE i.id = ?`, [id]);
   if (!r) return null;
   const it = toItem(r, todayKz());
   return canSeeItem(a, it) ? it : null;
@@ -174,8 +166,8 @@ export interface Photo {
   id: string;
   kind: "BEFORE" | "AFTER";
 }
-export function listPhotos(itemId: number): Photo[] {
-  return getDb().prepare("SELECT id, kind FROM photo WHERE item_id = ? ORDER BY created_at, id").all(itemId) as Photo[];
+export function listPhotos(itemId: number): Promise<Photo[]> {
+  return q<Photo>("SELECT id, kind FROM photo WHERE item_id = ? ORDER BY created_at, id", [itemId]);
 }
 
 export interface EventRow {
@@ -188,14 +180,13 @@ export interface EventRow {
   userPosition: string;
   orgName: string;
 }
-export function listEvents(itemId: number): EventRow[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT e.*, u.name AS user_name, u.position AS user_position, o.name AS org_name
-       FROM event e JOIN user u ON u.id = e.user_id JOIN org o ON o.id = u.org_id
-       WHERE e.item_id = ? ORDER BY e.id`
-    )
-    .all(itemId) as Row[];
+export async function listEvents(itemId: number): Promise<EventRow[]> {
+  const rows = await q(
+    `SELECT e.*, u.name AS user_name, u.position AS user_position, o.name AS org_name
+     FROM event e JOIN users u ON u.id = e.user_id JOIN org o ON o.id = u.org_id
+     WHERE e.item_id = ? ORDER BY e.id`,
+    [itemId]
+  );
   return rows.map((r) => ({
     id: r.id as number,
     type: r.type as string,
@@ -231,8 +222,8 @@ export interface Briefing {
 
 const BRIEFING_SQL = `
   SELECT b.*, o.name AS org_name, u.name AS conductor_name, u.position AS conductor_position,
-         (SELECT COUNT(*) FROM briefing_attendee a WHERE a.briefing_id = b.id) AS attendees
-  FROM briefing b JOIN org o ON o.id = b.org_id JOIN user u ON u.id = b.conductor_id`;
+         (SELECT COUNT(*)::int FROM briefing_attendee a WHERE a.briefing_id = b.id) AS attendees
+  FROM briefing b JOIN org o ON o.id = b.org_id JOIN users u ON u.id = b.conductor_id`;
 
 function toBriefing(r: Row): Briefing {
   return {
@@ -256,13 +247,14 @@ function toBriefing(r: Row): Briefing {
 }
 
 /** Журнал инструктажей, только записи, которые пользователь вправе видеть. */
-export function listBriefings(a: Actor): Briefing[] {
-  const rows = getDb().prepare(`${BRIEFING_SQL} ORDER BY b.held_on DESC, b.id DESC`).all() as Row[];
+export async function listBriefings(a: Actor): Promise<Briefing[]> {
+  const rows = await q(`${BRIEFING_SQL} ORDER BY b.held_on DESC, b.id DESC`);
   return rows.map(toBriefing).filter((b) => canSeeBriefing(a, b));
 }
 
-export function getBriefing(a: Actor, id: number): Briefing | null {
-  const r = getDb().prepare(`${BRIEFING_SQL} WHERE b.id = ?`).get(id) as Row | undefined;
+export async function getBriefing(a: Actor, id: number): Promise<Briefing | null> {
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q(`${BRIEFING_SQL} WHERE b.id = ?`, [id]);
   if (!r) return null;
   const b = toBriefing(r);
   return canSeeBriefing(a, b) ? b : null;
@@ -275,8 +267,8 @@ export interface Attendee {
   signature: string;
   signedAt: string;
 }
-export function listAttendees(briefingId: number): Attendee[] {
-  const rows = getDb().prepare("SELECT * FROM briefing_attendee WHERE briefing_id = ? ORDER BY id").all(briefingId) as Row[];
+export async function listAttendees(briefingId: number): Promise<Attendee[]> {
+  const rows = await q("SELECT * FROM briefing_attendee WHERE briefing_id = ? ORDER BY id", [briefingId]);
   return rows.map((r) => ({
     id: r.id as number,
     fullName: r.full_name as string,
@@ -294,8 +286,8 @@ export interface RepeatDue {
   soon: boolean;
 }
 /** По каждой организации: когда был последний первичный или повторный инструктаж и когда нужен следующий. */
-export function repeatSchedule(briefings: Briefing[]): RepeatDue[] {
-  const months = repeatMonths();
+export async function repeatSchedule(briefings: Briefing[]): Promise<RepeatDue[]> {
+  const months = await repeatMonths();
   const today = todayKz();
   const soonLimit = nextRepeatDue(today, 1);
   const last = new Map<string, string>();
@@ -326,17 +318,16 @@ export interface PpeRow {
   low: boolean;
 }
 
-/** Остатки СИЗ по организациям, доступным пользователю. */
-export function listPpe(a: Actor): PpeRow[] {
-  const orgs = new Map(listOrgs(true).map((o) => [o.id, o]));
-  const rows = getDb()
-    .prepare(
-      `SELECT p.*, o.name AS org_name,
-              COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = 'IN'), 0) AS received,
-              COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = 'OUT'), 0) AS issued
-       FROM ppe p JOIN org o ON o.id = p.org_id WHERE p.active = 1 ORDER BY o.name, p.name`
-    )
-    .all() as Row[];
+/** Остатки СИЗ по организациям, доступным пользователю. Внутри транзакции передаётся её запрос. */
+export async function listPpe(a: Actor, query: Q = q): Promise<PpeRow[]> {
+  const orgRows = await query<{ id: number; kind: OrgKind; parent_id: number | null }>("SELECT id, kind, parent_id FROM org");
+  const orgs = new Map(orgRows.map((o) => [o.id, { id: o.id, kind: o.kind, parentId: o.parent_id ?? null }]));
+  const rows = await query(
+    `SELECT p.*, o.name AS org_name,
+            COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = 'IN'), 0)::int AS received,
+            COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = 'OUT'), 0)::int AS issued
+     FROM ppe p JOIN org o ON o.id = p.org_id WHERE p.active = 1 ORDER BY o.name, p.name`
+  );
   return rows
     .filter((r) => {
       const o = orgs.get(r.org_id as number);
@@ -375,14 +366,12 @@ export interface PpeIssue {
 }
 
 /** Кому и что выдано, только по складам, доступным пользователю. */
-export function listPpeIssues(a: Actor, ppe: PpeRow[]): PpeIssue[] {
+export async function listPpeIssues(ppe: PpeRow[]): Promise<PpeIssue[]> {
   const allowed = new Map(ppe.map((p) => [p.id, p]));
-  const rows = getDb()
-    .prepare(
-      `SELECT m.*, u.name AS user_name FROM ppe_move m JOIN user u ON u.id = m.user_id
-       WHERE m.kind = 'OUT' ORDER BY m.id DESC`
-    )
-    .all() as Row[];
+  const rows = await q(
+    `SELECT m.*, u.name AS user_name FROM ppe_move m JOIN users u ON u.id = m.user_id
+     WHERE m.kind = 'OUT' ORDER BY m.id DESC`
+  );
   return rows
     .filter((r) => allowed.has(r.ppe_id as number))
     .map((r) => {

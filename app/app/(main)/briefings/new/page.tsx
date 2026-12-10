@@ -9,7 +9,7 @@ import { BRIEFING_TYPES, canConductBriefing } from "@/lib/rules";
 
 export default async function NewBriefingPage() {
   const u = await requireUser();
-  const orgs = listOrgs().filter((o) => canConductBriefing(u, o));
+  const orgs = (await listOrgs()).filter((o) => canConductBriefing(u, o));
   if (orgs.length === 0) notFound();
   const L = u.lang;
   const today = todayKz();

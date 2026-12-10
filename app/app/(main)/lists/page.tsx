@@ -12,7 +12,7 @@ export default async function ListsPage() {
   if (!canManageLists(u)) notFound();
   const L = u.lang;
   const isAdmin = u.role === "ADMIN";
-  const allOrgs = listOrgs(true);
+  const allOrgs = await listOrgs(true);
   // ТБ компании видит в справочниках свою компанию и её субподрядчиков и партнёров.
   const inScope = (o: { id: number; parentId: number | null }) =>
     isAdmin || u.groupWide || o.id === u.orgId || o.parentId === u.orgId;
@@ -20,10 +20,11 @@ export default async function ListsPage() {
   const companies = allOrgs.filter((o) => o.kind === "GROUP_COMPANY" && o.active);
   const parents = companies.filter((c) => canCreateOrg(u, "SUBCONTRACTOR", c.id));
   const kinds = ORG_KINDS.filter((k) => k !== "GROUP_COMPANY" || isAdmin);
-  const users = listUsers().filter((x) => orgs.some((o) => o.id === x.orgId));
+  const users = (await listUsers()).filter((x) => orgs.some((o) => o.id === x.orgId));
   const userOrgs = orgs.filter((o) => o.active && canCreateUser(u, o, "STAFF", false));
   const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
-  const categories = listCategories(true);
+  const categories = await listCategories(true);
+  const months = await repeatMonths();
   const nameOf = (id: number | null) => allOrgs.find((o) => o.id === id)?.name ?? "";
 
   const Toggle = ({ table, id, active }: { table: string; id: number; active: boolean }) =>
@@ -165,7 +166,7 @@ export default async function ListsPage() {
         <ActionForm action={setRepeatMonthsAction}>
           <label className="field">
             <span>{t(L, "brMonths")}</span>
-            <input type="text" inputMode="numeric" name="months" defaultValue={repeatMonths()} required style={{ maxWidth: 120 }} />
+            <input type="text" inputMode="numeric" name="months" defaultValue={months} required style={{ maxWidth: 120 }} />
           </label>
           <button className="btn">{t(L, "save")}</button>
         </ActionForm>

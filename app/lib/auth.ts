@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { DATA_DIR, getDb } from "./db";
+import { DATA_DIR, q } from "./db";
 import type { Actor, OrgKind, Role } from "./rules";
 import type { Lang } from "./i18n";
 
@@ -22,6 +22,8 @@ export interface SessionUser extends Actor {
 let cachedSecret: string | undefined;
 function secret(): string {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  // В облаке без постоянного диска ключ обязан прийти из настроек, иначе сессии будут сбрасываться.
+  if (process.env.VERCEL) throw new Error("SESSION_SECRET is not set");
   if (cachedSecret) return cachedSecret;
   const file = path.join(DATA_DIR, "session.secret");
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -57,14 +59,13 @@ export async function getUser(): Promise<SessionUser | null> {
   const expected = sign(`${id}.${exp}`);
   if (mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
   if (Number(exp) < Date.now() / 1000) return null;
-  const row = getDb()
-    .prepare(
-      `SELECT u.id, u.login, u.name, u.position, u.role, u.org_id, u.lang, u.group_wide, u.signature,
-              o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
-       FROM user u JOIN org o ON o.id = u.org_id
-       WHERE u.id = ? AND u.active = 1 AND o.active = 1`
-    )
-    .get(Number(id)) as Record<string, unknown> | undefined;
+  const [row] = await q(
+    `SELECT u.id, u.login, u.name, u.position, u.role, u.org_id, u.lang, u.group_wide, u.signature,
+            o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
+     FROM users u JOIN org o ON o.id = u.org_id
+     WHERE u.id = ? AND u.active = 1 AND o.active = 1`,
+    [Number(id)]
+  );
   if (!row) return null;
   return {
     id: row.id as number,

@@ -10,7 +10,7 @@ const OPEN = ["ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED"];
 export default async function HomePage() {
   const u = await requireUser();
   const L = u.lang;
-  const items = listItems(u);
+  const items = await listItems(u);
   const open = items.filter((i) => OPEN.includes(i.status));
   const overdue = open.filter((i) => i.overdue);
   const mine = items.filter((i) => needsMyAction(u, i));
