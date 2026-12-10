@@ -534,7 +534,8 @@ export async function addHotworkAction(_: FormState, fd: FormData): Promise<Form
     [workDate, kind, org.id, companyId, place, timeFrom, responsible, u.id, nowKz()]
   );
   revalidatePath("/", "layout");
-  return { ok: t(u.lang, "hotAdded") };
+  // Показываем сводку на дату заявки, чтобы подавший сразу увидел свою строку.
+  redirect(`/hotworks?date=${workDate}`);
 }
 
 export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<FormState> {
