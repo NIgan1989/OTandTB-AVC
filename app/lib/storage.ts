@@ -16,6 +16,11 @@ export function isAcceptableImage(f: File): boolean {
   return f.size > 0 && f.size <= MAX_BYTES && ALLOWED.has(f.type);
 }
 
+/** Скан удостоверения: фото или PDF. */
+export function isAcceptableDoc(f: File): boolean {
+  return f.size > 0 && f.size <= MAX_BYTES && (ALLOWED.has(f.type) || f.type === "application/pdf");
+}
+
 const VIDEO = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 

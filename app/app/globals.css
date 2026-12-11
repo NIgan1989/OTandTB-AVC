@@ -514,3 +514,63 @@ details[open] > summary ~ * { animation: page-in .22s var(--ease) both; }
 .stock-list .sl-name b { display: block; font-weight: 600; font-size: 14.5px; }
 .stock-list .sl-qty { text-align: right; white-space: nowrap; font-size: 14px; }
 .row-actions { display: inline-flex; gap: 14px; align-items: center; justify-content: flex-end; white-space: nowrap; }
+/* Реестр сотрудников */
+.wk-row { display: flex !important; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.wk-main { min-width: 0; flex: 1; }
+.wk-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.wk-side .pill { white-space: nowrap; }
+.pill svg { flex: none; }
+.doc-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .doc-grid { grid-template-columns: 1fr 1fr; } }
+.doc { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.doc.bad { border-color: rgba(180, 35, 24, .35); background: var(--red-bg); }
+.doc.soon { border-color: rgba(181, 71, 8, .3); background: var(--orange-bg); }
+.doc-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.doc-head b { font-size: 14.5px; }
+.wk-main .pill { white-space: normal; }
+.stats.five > :last-child { grid-column: 1 / -1; }
+@media (min-width: 900px) { .stats.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } .stats.five > :last-child { grid-column: auto; } }
+.banner { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
+.banner > svg:first-child { color: var(--red); flex: none; }
+.banner > span { flex: 1; }
+
+/* Карта «Қорғау» */
+.paper.kg { font-size: 12.5px; color: #000; }
+.kg-cols { display: grid; grid-template-columns: 1fr; border: 1px solid #000; }
+@media (min-width: 900px) { .kg-cols { grid-template-columns: 1fr 1fr; } .kg-col + .kg-col { border-left: 1px solid #000; } }
+.kg-h { background: #d9e2ef; font-weight: 700; padding: 4px 6px; border-bottom: 1px solid #000; font-size: 11.5px; }
+.kg-h small { font-weight: 400; }
+.kg-v { min-height: 24px; padding: 4px 6px; border-bottom: 1px solid #000; white-space: pre-wrap; font-family: "PT Sans", system-ui, sans-serif; color: #1b3a8a; }
+.kg-v.mid { min-height: 70px; }
+.kg-v.tall { min-height: 110px; }
+.kg-types { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid #000; }
+.kg-types > div { display: flex; gap: 6px; align-items: center; padding: 5px 6px; font-size: 11.5px; }
+.kg-types > div.wide { grid-column: span 2; }
+.kg-box { display: inline-flex; width: 14px; height: 14px; border: 1px solid #000; align-items: center; justify-content: center; font-size: 11px; flex: none; color: #1b3a8a; }
+.paper.kg table { min-width: 0; font-size: 11.5px; }
+.paper.kg .kg-cat td, .paper.kg .kg-q td { border: 0; border-bottom: 1px solid #000; padding: 3px 5px; }
+.paper.kg .kg-cat td + td, .paper.kg .kg-q td + td { border-left: 1px solid #000; }
+.kg-mark { width: 22px; text-align: center; color: #1b3a8a; font-weight: 700; }
+.paper.kg .kg-q td:first-child { background: #d9e2ef; font-weight: 700; font-size: 11px; }
+.paper.kg .kg-yn { width: 56px; white-space: nowrap; }
+.kg-note { margin: 0; padding: 6px; border-bottom: 1px solid #000; font-size: 11px; font-style: italic; }
+.kg-line { display: flex; gap: 6px; padding: 4px 6px; border-bottom: 1px solid #000; }
+.kg-line span { color: #1b3a8a; }
+@page kg { size: A4; margin: 8mm 8mm; }
+@media print {
+  .paper.kg { font-size: 8pt; page: kg; }
+  .paper.kg table { font-size: 7.5pt; }
+  .kg-h { font-size: 7.5pt; padding: 2px 4px; }
+  .kg-v { min-height: 16px; padding: 2px 4px; }
+  .kg-types > div { font-size: 7.5pt; padding: 3px 4px; }
+  .paper.kg .kg-cat td, .paper.kg .kg-q td { padding: 1px 4px; }
+  .paper.kg .kg-q td:first-child { font-size: 7.5pt; }
+  .kg-note, .kg-line { padding: 2px 4px; font-size: 7.5pt; }
+  .kg-cols { grid-template-columns: 1fr 1fr; }
+  .kg-col + .kg-col { border-left: 1px solid #000; }
+  .kg-h, .paper.kg .kg-q td:first-child { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .kg-v.tall { min-height: 70px; }
+  .kg-v.mid { min-height: 44px; }
+}
+.wk-prob { font-size: 13px; color: var(--red); margin-top: 4px; line-height: 1.35; }
+.wk-prob.soon { color: var(--orange); }

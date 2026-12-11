@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ItemList } from "@/components/ItemList";
 import { requireUser } from "@/lib/auth";
-import { listItems, needsMyAction } from "@/lib/data";
+import { listItems, listOrgs, listWorkers, needsMyAction, paramedicCoverage } from "@/lib/data";
 import { t } from "@/lib/i18n";
-import { canExport, canSubmitHotwork } from "@/lib/rules";
+import { canExport, canManageWorkers, canSubmitHotwork } from "@/lib/rules";
 import {
-  AlarmClock, ArrowRight, CheckCircle2, ClipboardCheck, Download, Flame, GraduationCap, HardHat, Inbox, ShieldAlert, TriangleAlert,
+  AlarmClock, ArrowRight, HeartPulse, IdCard, CheckCircle2, ClipboardCheck, Download, Flame, GraduationCap, HardHat, Inbox, ShieldAlert, TriangleAlert,
 } from "lucide-react";
 import { CardHead, Empty, PageHeader, Stat } from "@/components/ui";
 
@@ -36,6 +36,13 @@ export default async function HomePage() {
   const max = cats[0]?.[1] ?? 1;
   const orgs = [...byOrg].sort((a, b) => b[1].overdue - a[1].overdue || b[1].open - a[1].open);
 
+  // Удостоверения сотрудников: показываются тем, кто ведёт реестр хотя бы одной организации.
+  const seesWorkers = (await listOrgs()).some((o) => canManageWorkers(u, o));
+  const workers = seesWorkers ? await listWorkers(u) : [];
+  const badWorkers = workers.filter((w) => w.state === "EXPIRED" || w.state === "MISSING").length;
+  const soonWorkers = workers.filter((w) => w.state === "SOON").length;
+  const noPara = seesWorkers ? (await paramedicCoverage(u, workers)).filter((c) => c.paramedics === 0) : [];
+
   const first = u.name.replace(/\(.*?\)/g, "").trim().split(/\s+/)[1] ?? u.name.replace(/\(.*?\)/g, "").trim();
   const quick: [string, string, typeof Flame][] = [[ "/items/new", t(L, "reportViolation"), TriangleAlert ]];
   if (u.role !== "STAFF") {
@@ -59,12 +66,30 @@ export default async function HomePage() {
         )}
       </PageHeader>
 
-      <div className="stats">
+      <div className={`stats ${seesWorkers ? "five" : ""}`}>
         <Stat icon={ShieldAlert} tone="orange" label={t(L, "statOpen")} value={open.length} href="/items?f=open" />
         <Stat icon={AlarmClock} tone="red" label={t(L, "overdue")} value={overdue.length} href="/items?f=overdue" />
         <Stat icon={Inbox} tone="blue" label={t(L, "st_REPORTED")} value={count("REPORTED")} href="/items?f=REPORTED" />
         <Stat icon={CheckCircle2} tone="green" label={t(L, "closed")} value={count("CLOSED")} href="/items?f=CLOSED" />
+        {seesWorkers && (
+          <Stat
+            icon={IdCard}
+            tone={badWorkers ? "red" : soonWorkers ? "orange" : "green"}
+            label={t(L, "wkExpiring")}
+            value={badWorkers}
+            note={`${t(L, "wkExpiringNote")}${soonWorkers ? ` · ${t(L, "cs_SOON").toLowerCase()}: ${soonWorkers}` : ""}`}
+            href="/workers?f=bad"
+          />
+        )}
       </div>
+
+      {noPara.length > 0 && (
+        <Link href="/workers#paramedics" className="card alert banner">
+          <HeartPulse size={20} aria-hidden />
+          <span><b>{t(L, "wkParaMissing")}</b>: {noPara.map((c) => c.orgName).join(", ")}</span>
+          <ArrowRight size={16} aria-hidden />
+        </Link>
+      )}
 
       <div className="grid-main">
         <div>
