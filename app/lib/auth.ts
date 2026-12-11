@@ -37,8 +37,14 @@ function sign(payload: string): string {
   return crypto.createHmac("sha256", secret()).update(payload).digest("hex");
 }
 
+/**
+ * Сессия в подписанной cookie: id пользователя, номер сессии и срок.
+ * Номер сессии хранится у пользователя в базе: «выйти на всех устройствах» и смена пароля
+ * увеличивают его, и все выданные раньше cookie перестают действовать.
+ */
 export async function startSession(userId: number) {
-  const payload = `${userId}.${Math.floor(Date.now() / 1000) + MAX_AGE}`;
+  const [row] = await q<{ session_ver: number }>("SELECT session_ver FROM users WHERE id = ?", [userId]);
+  const payload = `${userId}.${row?.session_ver ?? 0}.${Math.floor(Date.now() / 1000) + MAX_AGE}`;
   (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     sameSite: "lax",
@@ -52,20 +58,25 @@ export async function endSession() {
   (await cookies()).delete(COOKIE);
 }
 
+/** Завершить все сессии пользователя на всех устройствах. */
+export async function revokeSessions(userId: number) {
+  await q("UPDATE users SET session_ver = session_ver + 1 WHERE id = ?", [userId]);
+}
+
 export async function getUser(): Promise<SessionUser | null> {
   const raw = (await cookies()).get(COOKIE)?.value;
   if (!raw) return null;
-  const [id, exp, mac] = raw.split(".");
-  if (!id || !exp || !mac) return null;
-  const expected = sign(`${id}.${exp}`);
+  const [id, ver, exp, mac] = raw.split(".");
+  if (!id || !ver || !exp || !mac) return null;
+  const expected = sign(`${id}.${ver}.${exp}`);
   if (mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
   if (Number(exp) < Date.now() / 1000) return null;
   const [row] = await q(
     `SELECT u.id, u.login, u.name, u.position, u.role, u.org_id, u.lang, u.group_wide, u.signature, u.tg_chat_id,
             o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
      FROM users u JOIN org o ON o.id = u.org_id
-     WHERE u.id = ? AND u.active = 1 AND o.active = 1`,
-    [Number(id)]
+     WHERE u.id = ? AND u.session_ver = ? AND u.active = 1 AND u.pending = 0 AND o.active = 1`,
+    [Number(id), Number(ver)]
   );
   if (!row) return null;
   return {
@@ -104,4 +115,15 @@ export function loginFailed(login: string) {
 }
 export function loginSucceeded(login: string) {
   attempts.delete(login);
+}
+
+// Не более 5 заявок на регистрацию с одного адреса за час.
+const regs = new Map<string, { n: number; until: number }>();
+export function registerAllowed(ip: string): boolean {
+  const a = regs.get(ip);
+  if (!a || a.until < Date.now()) {
+    regs.set(ip, { n: 1, until: Date.now() + 60 * 60 * 1000 });
+    return true;
+  }
+  return ++a.n <= 5;
 }

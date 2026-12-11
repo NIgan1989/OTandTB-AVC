@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canSeeItem, canIssue, canAcknowledge, canSubmitFix, canReview, isOverdue,
-  canReportOn, responsibleCompanyId, canCreateOrg, canCreateUser, canExport,
+  canReportOn, responsibleCompanyId, canCreateOrg, canCreateUser, canExport, canReviewSignup,
   canConductBriefing, canSeeBriefing, canEditBriefing, nextRepeatDue,
   type Actor, type ItemRef,
 } from "../lib/rules.ts";
@@ -321,4 +321,13 @@ test("порядок подписей в наряде как в бланке", (
   assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT", "PRODUCER")), true);
   assert.equal(canAddPermitShift("OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START")), true);
   assert.equal(canAddPermitShift("OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START", "HANDOVER")), false);
+});
+
+test("заявку на регистрацию рассматривает администратор и ТБ выбранной компании", () => {
+  assert.equal(canReviewSignup(admin, 2), true);
+  assert.equal(canReviewSignup(tbAvc, 1), true);
+  assert.equal(canReviewSignup(tbAvc, 2), false);
+  assert.equal(canReviewSignup(tbGroup, 1), true);
+  assert.equal(canReviewSignup(subMgr, 1), false);
+  assert.equal(canReviewSignup(staffAvc, 1), false);
 });

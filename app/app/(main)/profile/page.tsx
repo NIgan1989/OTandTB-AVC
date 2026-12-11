@@ -1,8 +1,9 @@
 import { Empty, PageHeader } from "@/components/ui";
-import { BellRing, GraduationCap, HardHat, Send } from "lucide-react";
+import { BellRing, GraduationCap, HardHat, LogOut, Send } from "lucide-react";
+import { PasswordInput } from "@/components/PasswordInput";
 import { telegramEnabled } from "@/lib/telegram";
 import {
-  changePasswordAction, connectTelegramAction, disconnectTelegramAction, logoutAction, testTelegramAction, removeSignatureAction, saveSignatureAction, setLangAction,
+  changeEmailAction, changePasswordAction, connectTelegramAction, disconnectTelegramAction, logoutAction, logoutAllAction, testTelegramAction, removeSignatureAction, saveSignatureAction, setLangAction,
 } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -28,7 +29,11 @@ export default async function ProfilePage() {
   const team = u.role === "STAFF" ? [] : (await listUsers()).filter((x) => x.orgId === u.orgId && x.active);
   return (
     <div className="cols2">
-      <PageHeader title={t(L, "navProfile")} />
+      <PageHeader title={t(L, "navProfile")}>
+        <form action={logoutAction}>
+          <button className="btn ghost small"><LogOut size={16} aria-hidden />{t(L, "signOut")}</button>
+        </form>
+      </PageHeader>
       <section className="card">
         <div className="profile-head">
           <span className="avatar lg" aria-hidden>{initials(u.name)}</span>
@@ -142,18 +147,38 @@ export default async function ProfilePage() {
         )}
       </section>
 
-      <section className="card">
-        <h2>{t(L, "changePassword")}</h2>
-        <ActionForm action={changePasswordAction}>
-          <label className="field"><span>{t(L, "currentPassword")}</span><input type="password" name="current" required autoComplete="current-password" /></label>
-          <label className="field"><span>{t(L, "newPassword")}</span><input type="password" name="next" required minLength={8} autoComplete="new-password" /></label>
-          <button className="btn">{t(L, "save")}</button>
-        </ActionForm>
+      <section className="card" id="account">
+        <h2>{t(L, "account")}</h2>
+        <p className="small muted" style={{ marginTop: -4 }}>{t(L, "email")}: <b>{u.login}</b></p>
+        <details>
+          <summary>{t(L, "changeEmail")}</summary>
+          <ActionForm action={changeEmailAction}>
+            <label className="field"><span>{t(L, "email")}</span><input type="email" name="email" required autoComplete="email" autoCapitalize="none" /></label>
+            <label className="field"><span>{t(L, "currentPassword")}</span><PasswordInput name="current" autoComplete="current-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
+            <button className="btn">{t(L, "save")}</button>
+          </ActionForm>
+        </details>
+        <details>
+          <summary>{t(L, "changePassword")}</summary>
+          <ActionForm action={changePasswordAction}>
+            <label className="field"><span>{t(L, "currentPassword")}</span><PasswordInput name="current" autoComplete="current-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
+            <label className="field"><span>{t(L, "newPassword")}</span><PasswordInput name="next" minLength={8} autoComplete="new-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
+            <label className="field"><span>{t(L, "passwordRepeat")}</span><PasswordInput name="next2" minLength={8} autoComplete="new-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
+            <p className="hint" style={{ marginTop: -4 }}>{t(L, "passwordRuleHint")}</p>
+            <button className="btn">{t(L, "save")}</button>
+          </ActionForm>
+        </details>
       </section>
 
-      <form action={logoutAction}>
-        <button className="btn ghost wide">{t(L, "signOut")}</button>
-      </form>
+      <section className="card signout">
+        <form action={logoutAction}>
+          <button className="btn danger wide"><LogOut size={18} aria-hidden />{t(L, "signOut")}</button>
+        </form>
+        <form action={logoutAllAction} className="mt">
+          <button className="btn ghost wide">{t(L, "signOutAll")}</button>
+        </form>
+        <p className="hint" style={{ marginBottom: 0 }}>{t(L, "signOutAllHint")}</p>
+      </section>
     </div>
   );
 }

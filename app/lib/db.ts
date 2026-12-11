@@ -330,6 +330,13 @@ ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_chat_id TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_link_code TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pending INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reg_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_ver INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS removed INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS feedback (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -493,7 +500,7 @@ async function seedCerts(q: Q) {
 
 /** Несколько примеров сотрудников субподрядчика в демо-базе, чтобы реестр не был пустым. */
 async function seedDemoWorkers(q: Q) {
-  if (process.env.SEED_DEMO === "0") return;
+  if (process.env.SEED_DEMO !== "1") return;
   const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM worker");
   if (n > 0) return;
   const [demo] = await q<{ id: number; org_id: number }>(
@@ -557,15 +564,16 @@ async function seed(q: Q) {
 
   for (const c of CATEGORIES) await q("INSERT INTO category (name_ru, name_kk) VALUES (?,?)", c);
 
-  // Учётные записи для первого входа. Пароль задаётся переменной SEED_PASSWORD
-  // и должен быть сменён в профиле после входа.
+  // Учётная запись администратора для первого входа. Вход по почте из ADMIN_EMAIL (иначе по логину admin),
+  // пароль из SEED_PASSWORD; его нужно сменить в профиле. Остальные пользователи регистрируются сами.
   const hash = bcrypt.hashSync(process.env.SEED_PASSWORD || "demo12345", 10);
   const user = (login: string, name: string, position: string, role: string, orgId: number, wide = 0) =>
     q("INSERT INTO users (login, password_hash, name, position, role, org_id, group_wide) VALUES (?,?,?,?,?,?,?)", [
       login, hash, name, position, role, orgId, wide,
     ]);
-  await user("admin", "Администратор", "Администратор платформы", "ADMIN", avc, 1);
-  if (process.env.SEED_DEMO !== "0") {
+  await user((process.env.ADMIN_EMAIL || "admin").trim().toLowerCase(), "Администратор", "Администратор платформы", "ADMIN", avc, 1);
+  // Примеры по ролям создаются только для автотестов (SEED_DEMO=1).
+  if (process.env.SEED_DEMO === "1") {
     await user("tb", "Инженер ТБ (пример)", "Инженер по ТБ и ОТ", "TB", avc);
     await user("ruk", "Руководитель (пример)", "Руководитель проекта", "MANAGER", avc);
     await user("master", "Линейный руководитель (пример)", "Мастер участка", "LINE", avc);
@@ -577,22 +585,44 @@ async function seed(q: Q) {
   }
 }
 
+const DEMO_LOGINS = ["tb", "ruk", "master", "pto", "sub", "submaster", "subtb", "mech"];
+
 /**
- * В уже созданной демо-базе добавляет пример линейного руководителя подрядчика, если его ещё нет.
- * Если примеры учётных записей отключены администратором, новая запись не создаётся.
+ * Убирает примеры учётных записей и сотрудников «(пример)» из уже работающей базы.
+ * Запись, на которую ссылаются пробные данные, не удаляется, а отключается и скрывается из списков
+ * (имя остаётся в истории тех записей).
+ * Каждое удаление идёт в своей точке сохранения, чтобы ошибка не обрывала запуск.
  */
-async function addDemoLineManager(q: Q) {
-  if (process.env.SEED_DEMO === "0") return;
-  const [demo] = await q<{ org_id: number; password_hash: string }>(
-    "SELECT org_id, password_hash FROM users WHERE login = 'sub' AND name LIKE '%(пример)' AND active = 1"
+async function removeDemo(q: Q) {
+  if (process.env.SEED_DEMO === "1") return;
+  const tryRun = async (stmts: [string, unknown[]][]) => {
+    await q("SAVEPOINT demo");
+    try {
+      for (const [sql, params] of stmts) await q(sql, params);
+      await q("RELEASE SAVEPOINT demo");
+      return true;
+    } catch {
+      await q("ROLLBACK TO SAVEPOINT demo");
+      return false;
+    }
+  };
+  const workers = await q<{ id: number }>("SELECT id FROM worker WHERE full_name LIKE '%(пример)'");
+  for (const w of workers) {
+    await tryRun([
+      ["DELETE FROM worker_cert WHERE worker_id = ?", [w.id]],
+      ["DELETE FROM worker_profession WHERE worker_id = ?", [w.id]],
+      ["DELETE FROM worker WHERE id = ?", [w.id]],
+    ]);
+  }
+  const users = await q<{ id: number }>(
+    `SELECT id FROM users WHERE name LIKE '%(пример)' AND removed = 0 AND login IN (${DEMO_LOGINS.map(() => "?").join(",")})`,
+    DEMO_LOGINS
   );
-  if (!demo) return;
-  await q(
-    `INSERT INTO users (login, password_hash, name, position, role, org_id, group_wide)
-     VALUES ('submaster', ?, 'Линейный руководитель подрядчика (пример)', 'Мастер', 'LINE', ?, 0)
-     ON CONFLICT (login) DO NOTHING`,
-    [demo.password_hash, demo.org_id]
-  );
+  for (const u of users) {
+    if (!(await tryRun([["DELETE FROM users WHERE id = ?", [u.id]]]))) {
+      await q("UPDATE users SET active = 0, removed = 1, session_ver = session_ver + 1 WHERE id = ?", [u.id]);
+    }
+  }
 }
 
 const g = globalThis as unknown as { __otDb?: Promise<Driver> };
@@ -607,7 +637,7 @@ async function open(): Promise<Driver> {
     for (const stmt of SCHEMA.split(";").map((x) => x.trim()).filter(Boolean)) await q(stmt);
     const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM org");
     if (n === 0) await seed(q);
-    else await addDemoLineManager(q);
+    else await removeDemo(q);
     await seedCerts(q);
     await seedDemoWorkers(q);
     await seedDocSections(q);

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ItemList } from "@/components/ItemList";
 import { requireUser } from "@/lib/auth";
-import { listItems, listOrgs, listWorkers, needsMyAction, paramedicCoverage } from "@/lib/data";
+import { listItems, listSignups, listOrgs, listWorkers, needsMyAction, paramedicCoverage } from "@/lib/data";
 import { t } from "@/lib/i18n";
-import { canExport, canManageWorkers, canSubmitHotwork } from "@/lib/rules";
+import { canExport, canManageLists, canReviewSignup, canManageWorkers, canSubmitHotwork } from "@/lib/rules";
 import {
   AlarmClock, ArrowRight, HeartPulse, IdCard, CheckCircle2, ClipboardCheck, Download, Flame, GraduationCap, HardHat, Inbox, ShieldAlert, TriangleAlert,
 } from "lucide-react";
@@ -43,6 +43,9 @@ export default async function HomePage() {
   const soonWorkers = workers.filter((w) => w.state === "SOON").length;
   const noPara = seesWorkers ? (await paramedicCoverage(u, workers)).filter((c) => c.paramedics === 0) : [];
 
+  const signups = canManageLists(u) || u.role === "ADMIN"
+    ? (await listSignups()).filter((x) => canReviewSignup(u, x.companyId)).length
+    : 0;
   const first = u.name.replace(/\(.*?\)/g, "").trim().split(/\s+/)[1] ?? u.name.replace(/\(.*?\)/g, "").trim();
   const quick: [string, string, typeof Flame][] = [[ "/items/new", t(L, "reportViolation"), TriangleAlert ]];
   if (u.role !== "STAFF") {
@@ -65,6 +68,12 @@ export default async function HomePage() {
           <a className="btn ghost small" href="/export"><Download size={16} aria-hidden />{t(L, "export")}</a>
         )}
       </PageHeader>
+
+      {signups > 0 && (
+        <Link className="msg banner-link" href="/lists?tab=users">
+          {t(L, "signupRequests")}: <b>{signups}</b> · {t(L, "signupPendingNote").toLowerCase()}
+        </Link>
+      )}
 
       <div className={`stats ${seesWorkers ? "five" : ""}`}>
         <Stat icon={ShieldAlert} tone="orange" label={t(L, "statOpen")} value={open.length} href="/items?f=open" />

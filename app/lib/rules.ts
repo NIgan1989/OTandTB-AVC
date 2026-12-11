@@ -133,6 +133,16 @@ export function canCreateUser(a: Actor, org: OrgRef, role: Role, groupWide: bool
   return org.id === a.orgId || org.parentId === a.orgId;
 }
 
+/**
+ * Кто рассматривает заявку на регистрацию: администратор и ТБ компании группы,
+ * которую указал заявитель (ТБ уровня группы рассматривает заявки всех компаний).
+ */
+export function canReviewSignup(a: Actor, companyId: number): boolean {
+  if (a.role === "ADMIN") return true;
+  if (!canManageLists(a)) return false;
+  return a.groupWide || a.orgId === companyId;
+}
+
 /** Роли, допустимые для организации данного вида. */
 export function rolesForOrgKind(kind: OrgKind): Role[] {
   return kind === "GROUP_COMPANY"
