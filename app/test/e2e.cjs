@@ -36,7 +36,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
     await page.mouse.move(box.x + 230, box.y + 60, { steps: 5 });
     await page.mouse.up();
   }
-  const addPhoto = (page) => page.locator('input[type="file"][accept="image/*"]').setInputFiles(photo);
+  const addPhoto = (page) => page.locator('input[type="file"][accept="image/*"]:not([capture])').setInputFiles(photo);
 
   // Вход с неверным паролем не пускает
   {
@@ -57,7 +57,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await pto.click("button.btn"); // пустая форма не уходит
   await addPhoto(pto);
   await pto.waitForSelector(".thumb img");
-  await pto.locator(".chip", { hasText: "Работы на высоте" }).click();
+  await pto.selectOption('select[name="categoryId"]', { label: "Работы на высоте" });
   await pto.selectOption('select[name="targetOrgId"]', { label: "ТОО «ГидТек»" });
   await pto.fill('input[name="place"]', "Установка ЛК-6У, отм. +12");
   await pto.fill('textarea[name="description"]', "Работник без страховочной привязи на лесах");
@@ -358,7 +358,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal(await tbDesk.locator(".list li").count(), 1);
   // Основание предписания выбирается из базы
   await tbDesk.goto(BASE + "/items/new");
-  await tbDesk.locator(".chip", { hasText: "Пожарная безопасность" }).first().click();
+  await tbDesk.selectOption('select[name="categoryId"]', { label: "Пожарная безопасность" });
   await tbDesk.locator("details summary").first().click();
   await tbDesk.locator(".basis-pick select").selectOption("ИОТ-015-2024 «Инструкция по охране труда при работах на высоте»");
   assert.equal(await tbDesk.inputValue('textarea[name="basis"]'), "ИОТ-015-2024 «Инструкция по охране труда при работах на высоте»");

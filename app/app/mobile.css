@@ -132,7 +132,7 @@ a, button, label, summary, .chip span, .tab, .fab { touch-action: manipulation; 
   .sigpad canvas { height: 220px; }
 
   /* Фото нарушения: крупные плитки по три в ряд. */
-  .photos .thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .photos .thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: none; }
   .photos .thumb { width: 100%; height: auto; aspect-ratio: 1; }
   .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gallery a { width: 100%; height: auto; aspect-ratio: 1; }
