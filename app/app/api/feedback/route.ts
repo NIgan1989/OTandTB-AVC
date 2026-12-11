@@ -5,7 +5,7 @@ import { FEEDBACK_STATUSES, type FeedbackStatus } from "@/lib/rules";
 // Замечания для бота-разработчика. По умолчанию только новые и взятые в работу.
 // ?status=ALL отдаёт все. Скриншоты: /api/feedback/shot/<id>?token=... (base64).
 export async function GET(req: Request) {
-  if (!botAllowed(req)) return denied();
+  if (!botAllowed(req)) return denied(req);
   const want = new URL(req.url).searchParams.get("status") ?? "";
   const statuses: FeedbackStatus[] | undefined =
     want === "ALL" ? undefined : FEEDBACK_STATUSES.includes(want as FeedbackStatus) ? [want as FeedbackStatus] : ["NEW", "IN_WORK"];

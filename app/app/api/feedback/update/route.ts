@@ -5,7 +5,7 @@ import { FEEDBACK_STATUSES, type FeedbackStatus } from "@/lib/rules";
 
 // Бот отмечает ход работы по замечанию: ?id=&status=NEW|IN_WORK|DONE|DECLINED&reply=текст&pr=ссылка
 export async function GET(req: Request) {
-  if (!botAllowed(req)) return denied();
+  if (!botAllowed(req)) return denied(req);
   const sp = new URL(req.url).searchParams;
   const id = Number(sp.get("id"));
   const status = sp.get("status") as FeedbackStatus | null;
