@@ -221,6 +221,87 @@ ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_chat_id TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_link_code TEXT;
+CREATE TABLE IF NOT EXISTS cert_type (
+  id SERIAL PRIMARY KEY,
+  name_ru TEXT NOT NULL,
+  name_kk TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL CHECK (kind IN ('MED','TRAINING','PERMIT')),
+  months INTEGER NOT NULL DEFAULT 12,
+  for_all INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS profession (
+  id SERIAL PRIMARY KEY,
+  name_ru TEXT NOT NULL,
+  name_kk TEXT NOT NULL DEFAULT '',
+  paramedic INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS profession_cert (
+  profession_id INTEGER NOT NULL REFERENCES profession(id),
+  cert_type_id INTEGER NOT NULL REFERENCES cert_type(id),
+  PRIMARY KEY (profession_id, cert_type_id)
+);
+CREATE TABLE IF NOT EXISTS worker (
+  id SERIAL PRIMARY KEY,
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  full_name TEXT NOT NULL,
+  iin TEXT NOT NULL DEFAULT '',
+  position TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS worker_profession (
+  worker_id INTEGER NOT NULL REFERENCES worker(id),
+  profession_id INTEGER NOT NULL REFERENCES profession(id),
+  PRIMARY KEY (worker_id, profession_id)
+);
+CREATE TABLE IF NOT EXISTS worker_cert (
+  id SERIAL PRIMARY KEY,
+  worker_id INTEGER NOT NULL REFERENCES worker(id),
+  cert_type_id INTEGER NOT NULL REFERENCES cert_type(id),
+  number TEXT NOT NULL DEFAULT '',
+  issued_on TEXT,
+  valid_until TEXT,
+  file_id TEXT,
+  file_mime TEXT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS korgau (
+  id SERIAL PRIMARY KEY,
+  worker_id INTEGER NOT NULL REFERENCES worker(id),
+  types TEXT NOT NULL DEFAULT '',
+  observed_at TEXT NOT NULL,
+  place TEXT NOT NULL DEFAULT '',
+  observed_org TEXT NOT NULL DEFAULT '',
+  categories TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  consequences TEXT NOT NULL DEFAULT '',
+  measures TEXT NOT NULL DEFAULT '',
+  encourage TEXT NOT NULL DEFAULT '',
+  discussed TEXT NOT NULL DEFAULT '',
+  reported TEXT NOT NULL DEFAULT '',
+  reported_to TEXT NOT NULL DEFAULT '',
+  fixed TEXT NOT NULL DEFAULT '',
+  corrective TEXT NOT NULL DEFAULT '',
+  resp_name TEXT NOT NULL DEFAULT '',
+  resp_date TEXT NOT NULL DEFAULT '',
+  potential TEXT NOT NULL DEFAULT '',
+  ebd_number TEXT NOT NULL DEFAULT '',
+  scan_id TEXT,
+  scan_mime TEXT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS korgau_worker ON korgau(worker_id);
+CREATE INDEX IF NOT EXISTS worker_org ON worker(org_id);
+CREATE INDEX IF NOT EXISTS worker_cert_worker ON worker_cert(worker_id);
 CREATE INDEX IF NOT EXISTS briefing_org ON briefing(org_id);
 CREATE INDEX IF NOT EXISTS attendee_briefing ON briefing_attendee(briefing_id);
 CREATE INDEX IF NOT EXISTS item_company ON item(company_id);
@@ -243,6 +324,86 @@ const CATEGORIES: [string, string][] = [
   ["Инструмент и приспособления", "Құрал-саймандар мен айлабұйымдар"],
   ["Газоопасные работы", "Газ қаупі бар жұмыстар"],
 ];
+
+// Виды документов и профессии по умолчанию. Сроки предварительные: инженер ТБ меняет их в справочниках.
+// [название, по-казахски, вид, срок в месяцах (0 — бессрочно), обязателен всем]
+const CERT_TYPES: [string, string, string, number, number][] = [
+  ["Медицинский осмотр (периодический)", "Медициналық тексеру (мерзімдік)", "MED", 12, 1],
+  ["Проверка знаний по безопасности и охране труда", "Еңбек қауіпсіздігі және еңбекті қорғау бойынша білімін тексеру", "TRAINING", 12, 1],
+  ["Промышленная безопасность", "Өнеркәсіптік қауіпсіздік", "TRAINING", 12, 1],
+  ["Пожарно-технический минимум", "Өрт-техникалық минимум", "TRAINING", 12, 1],
+  ["Работы на высоте", "Биіктіктегі жұмыстар", "TRAINING", 12, 0],
+  ["Рабочий люльки", "Бесік жұмысшысы", "PERMIT", 12, 0],
+  ["Машинист крана (крановщик)", "Кран машинисі (крановщик)", "PERMIT", 12, 0],
+  ["Стропальщик", "Стропальщик", "PERMIT", 12, 0],
+  ["Водительское удостоверение", "Жүргізуші куәлігі", "PERMIT", 0, 0],
+  ["Первая помощь (парамедик)", "Алғашқы көмек (парамедик)", "TRAINING", 12, 0],
+];
+// [название, по-казахски, парамедик, требуемые документы по номерам в списке выше]
+const PROFESSIONS: [string, string, number, number[]][] = [
+  ["Машинист автокрана", "Автокран машинисі", 0, [6, 8]],
+  ["Стропальщик", "Стропальщик", 0, [7]],
+  ["Рабочий люльки", "Бесік жұмысшысы", 0, [4, 5]],
+  ["Монтажник (работы на высоте)", "Монтажшы (биіктіктегі жұмыстар)", 0, [4]],
+  ["Водитель", "Жүргізуші", 0, [8]],
+  ["Парамедик", "Парамедик", 1, [9]],
+];
+
+/** Виды документов и профессии заводятся один раз, если справочник ещё пуст. */
+async function seedCerts(q: Q) {
+  const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM cert_type");
+  if (n > 0) return;
+  const ids: number[] = [];
+  for (const [ru, kk, kind, months, all] of CERT_TYPES) {
+    ids.push((await q<{ id: number }>(
+      "INSERT INTO cert_type (name_ru, name_kk, kind, months, for_all) VALUES (?,?,?,?,?) RETURNING id", [ru, kk, kind, months, all]
+    ))[0].id);
+  }
+  for (const [ru, kk, para, req] of PROFESSIONS) {
+    const [{ id }] = await q<{ id: number }>("INSERT INTO profession (name_ru, name_kk, paramedic) VALUES (?,?,?) RETURNING id", [ru, kk, para]);
+    for (const i of req) await q("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?)", [id, ids[i]]);
+  }
+}
+
+/** Несколько примеров сотрудников субподрядчика в демо-базе, чтобы реестр не был пустым. */
+async function seedDemoWorkers(q: Q) {
+  if (process.env.SEED_DEMO === "0") return;
+  const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM worker");
+  if (n > 0) return;
+  const [demo] = await q<{ id: number; org_id: number }>(
+    "SELECT id, org_id FROM users WHERE login = 'sub' AND name LIKE '%(пример)' AND active = 1"
+  );
+  if (!demo) return;
+  const types = await q<{ id: number; name_ru: string }>("SELECT id, name_ru FROM cert_type ORDER BY id");
+  const profs = await q<{ id: number; name_ru: string }>("SELECT id, name_ru FROM profession ORDER BY id");
+  const tid = (name: string) => types.find((x) => x.name_ru.startsWith(name))?.id;
+  const pid = (name: string) => profs.find((x) => x.name_ru.startsWith(name))?.id;
+  const today = new Date(Date.now() + 5 * 3600 * 1000);
+  const shift = (days: number) => new Date(today.getTime() + days * 86400000).toISOString().slice(0, 10);
+  const now = today.toISOString().slice(0, 19).replace("T", " ");
+  const people: [string, string, string[], [string, number][]][] = [
+    ["Ахметов Ерлан (пример)", "Машинист автокрана", ["Машинист автокрана"],
+      [["Медицинский", 200], ["Проверка знаний", 150], ["Промышленная", 20], ["Пожарно", 300], ["Машинист крана", 90], ["Водительское", 0]]],
+    ["Сериков Данияр (пример)", "Монтажник", ["Рабочий люльки", "Монтажник"],
+      [["Медицинский", -5], ["Проверка знаний", 100], ["Промышленная", 100], ["Пожарно", 100], ["Работы на высоте", 60]]],
+    ["Иванов Сергей (пример)", "Мастер, парамедик", ["Парамедик"],
+      [["Медицинский", 250], ["Проверка знаний", 250], ["Промышленная", 250], ["Пожарно", 250], ["Первая помощь", 180]]],
+  ];
+  for (const [name, position, ps, certs] of people) {
+    const [{ id }] = await q<{ id: number }>(
+      "INSERT INTO worker (org_id, full_name, position, created_by, created_at) VALUES (?,?,?,?,?) RETURNING id",
+      [demo.org_id, name, position, demo.id, now]
+    );
+    for (const p of ps) if (pid(p)) await q("INSERT INTO worker_profession VALUES (?,?)", [id, pid(p)]);
+    for (const [c, days] of certs) {
+      if (!tid(c)) continue;
+      await q(
+        "INSERT INTO worker_cert (worker_id, cert_type_id, number, issued_on, valid_until, user_id, created_at) VALUES (?,?,?,?,?,?,?)",
+        [id, tid(c), `№ ${100 + id}-${tid(c)}`, shift(days - 365), days ? shift(days) : null, demo.id, now]
+      );
+    }
+  }
+}
 
 async function seed(q: Q) {
   const org = async (name: string, kind: string, parent: number | null, note = "") =>
@@ -308,6 +469,8 @@ async function open(): Promise<Driver> {
     const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM org");
     if (n === 0) await seed(q);
     else await addDemoLineManager(q);
+    await seedCerts(q);
+    await seedDemoWorkers(q);
   });
   return d;
 }

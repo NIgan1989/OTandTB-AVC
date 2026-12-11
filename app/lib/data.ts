@@ -1,5 +1,7 @@
+import { idxList, KG_CATEGORIES, KG_TYPES, type Korgau, type YesNo } from "./korgau";
 import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
+  canManageWorkers, workerCertStates, worstState, type CertState,
   canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
   type Actor, type BriefingType, type HotworkKind, type OrgKind, type Role, type Status,
 } from "./rules";
@@ -582,4 +584,229 @@ export async function telegramUsers(): Promise<TgUser[]> {
     lang: r.lang === "kk" ? "kk" : "ru",
     chatId: r.tg_chat_id as string,
   }));
+}
+// ---------- Реестр сотрудников ----------
+
+export interface CertType {
+  id: number;
+  nameRu: string;
+  nameKk: string;
+  kind: "MED" | "TRAINING" | "PERMIT";
+  months: number;
+  forAll: boolean;
+  active: boolean;
+}
+
+export interface Profession {
+  id: number;
+  nameRu: string;
+  nameKk: string;
+  paramedic: boolean;
+  certTypeIds: number[];
+  active: boolean;
+}
+
+export async function listCertTypes(includeInactive = false): Promise<CertType[]> {
+  const rows = await q(`SELECT * FROM cert_type ${includeInactive ? "" : "WHERE active = 1"} ORDER BY kind, id`);
+  return rows.map((r) => ({
+    id: r.id as number,
+    nameRu: r.name_ru as string,
+    nameKk: r.name_kk as string,
+    kind: r.kind as CertType["kind"],
+    months: r.months as number,
+    forAll: !!r.for_all,
+    active: !!r.active,
+  }));
+}
+
+export async function listProfessions(includeInactive = false): Promise<Profession[]> {
+  const rows = await q(`SELECT * FROM profession ${includeInactive ? "" : "WHERE active = 1"} ORDER BY paramedic DESC, name_ru`);
+  const links = await q<{ profession_id: number; cert_type_id: number }>("SELECT * FROM profession_cert");
+  return rows.map((r) => ({
+    id: r.id as number,
+    nameRu: r.name_ru as string,
+    nameKk: r.name_kk as string,
+    paramedic: !!r.paramedic,
+    certTypeIds: links.filter((l) => l.profession_id === r.id).map((l) => l.cert_type_id),
+    active: !!r.active,
+  }));
+}
+
+export interface WorkerCert {
+  id: number;
+  typeId: number;
+  number: string;
+  issuedOn: string | null;
+  validUntil: string | null;
+  fileId: string | null;
+  fileMime: string | null;
+  addedBy: string;
+  createdAt: string;
+}
+
+export interface Worker {
+  id: number;
+  orgId: number;
+  orgName: string;
+  orgKind: OrgKind;
+  orgParentId: number | null;
+  fullName: string;
+  iin: string;
+  position: string;
+  phone: string;
+  note: string;
+  active: boolean;
+  professionIds: number[];
+  paramedic: boolean;
+  certs: WorkerCert[];
+  /** Обязательные документы и их состояние. */
+  states: Map<number, CertState>;
+  state: CertState;
+  /** Парамедик с действующим документом о первой помощи. */
+  paramedicOk: boolean;
+}
+
+/** Сотрудники организаций, которые пользователь вправе вести. */
+export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; id?: number } = {}): Promise<Worker[]> {
+  const where = [opts.includeInactive || opts.id ? "1=1" : "w.active = 1"];
+  const params: unknown[] = [];
+  if (opts.id) { where.push("w.id = ?"); params.push(opts.id); }
+  const rows = await q(
+    `SELECT w.*, o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
+     FROM worker w JOIN org o ON o.id = w.org_id WHERE ${where.join(" AND ")} ORDER BY o.name, w.full_name`,
+    params
+  );
+  const visible = rows.filter((r) =>
+    canManageWorkers(a, { id: r.org_id as number, kind: r.org_kind as OrgKind, parentId: (r.org_parent_id as number | null) ?? null })
+  );
+  if (visible.length === 0) return [];
+  const ids = visible.map((r) => r.id as number);
+  const [types, profs] = [await listCertTypes(true), await listProfessions(true)];
+  const wp = await q<{ worker_id: number; profession_id: number }>(
+    "SELECT * FROM worker_profession WHERE worker_id = ANY(?::int[])", [ids]
+  );
+  const certRows = await q(
+    `SELECT c.*, u.name AS user_name FROM worker_cert c JOIN users u ON u.id = c.user_id
+     WHERE c.removed = 0 AND c.worker_id = ANY(?::int[]) ORDER BY c.valid_until DESC NULLS FIRST, c.id DESC`,
+    [ids]
+  );
+  const today = todayKz();
+  const activeTypes = types.filter((t) => t.active);
+  return visible.map((r) => {
+    const id = r.id as number;
+    const professionIds = wp.filter((x) => x.worker_id === id).map((x) => x.profession_id);
+    const myProfs = profs.filter((p) => p.active && professionIds.includes(p.id));
+    const certs: WorkerCert[] = certRows.filter((c) => c.worker_id === id).map((c) => ({
+      id: c.id as number,
+      typeId: c.cert_type_id as number,
+      number: c.number as string,
+      issuedOn: (c.issued_on as string | null) ?? null,
+      validUntil: (c.valid_until as string | null) ?? null,
+      fileId: (c.file_id as string | null) ?? null,
+      fileMime: (c.file_mime as string | null) ?? null,
+      addedBy: c.user_name as string,
+      createdAt: c.created_at as string,
+    }));
+    const required = myProfs.flatMap((p) => p.certTypeIds).filter((tid) => activeTypes.some((t) => t.id === tid));
+    const states = workerCertStates(
+      activeTypes.map((t) => ({ typeId: t.id, forAll: t.forAll })),
+      required,
+      certs.map((c) => ({ typeId: c.typeId, validUntil: c.validUntil })),
+      today
+    );
+    const paramedicProfs = myProfs.filter((p) => p.paramedic);
+    const paramedicOk =
+      !!r.active &&
+      paramedicProfs.length > 0 &&
+      paramedicProfs.every((p) => p.certTypeIds.every((tid) => {
+        const s = states.get(tid);
+        return s === undefined || s === "OK" || s === "SOON";
+      }));
+    return {
+      id,
+      orgId: r.org_id as number,
+      orgName: r.org_name as string,
+      orgKind: r.org_kind as OrgKind,
+      orgParentId: (r.org_parent_id as number | null) ?? null,
+      fullName: r.full_name as string,
+      iin: r.iin as string,
+      position: r.position as string,
+      phone: r.phone as string,
+      note: r.note as string,
+      active: !!r.active,
+      professionIds,
+      paramedic: paramedicProfs.length > 0,
+      certs,
+      states,
+      state: worstState(states.values()),
+      paramedicOk,
+    };
+  });
+}
+
+export async function getWorker(a: Actor, id: number): Promise<Worker | null> {
+  if (!Number.isInteger(id)) return null;
+  return (await listWorkers(a, { id }))[0] ?? null;
+}
+
+export interface ParamedicCover {
+  orgId: number;
+  orgName: string;
+  workers: number;
+  paramedics: number;
+}
+
+/**
+ * Есть ли парамедик с действующим документом в каждой компании группы и у каждого субподрядчика,
+ * которых пользователь вправе вести. Партнёры (например, развозка) не проверяются.
+ */
+export async function paramedicCoverage(a: Actor, workers: Worker[]): Promise<ParamedicCover[]> {
+  const orgs = (await listOrgs()).filter((o) => o.kind !== "PARTNER" && canManageWorkers(a, o));
+  return orgs.map((o) => {
+    const mine = workers.filter((w) => w.orgId === o.id && w.active);
+    return { orgId: o.id, orgName: o.name, workers: mine.length, paramedics: mine.filter((w) => w.paramedicOk).length };
+  });
+}
+
+// ---------- Карты «Қорғау» ----------
+
+const yn = (v: unknown): YesNo => (v === "Y" || v === "N" ? v : "");
+
+function toKorgau(r: Row): Korgau {
+  return {
+    id: r.id as number,
+    workerId: r.worker_id as number,
+    types: idxList(r.types as string, KG_TYPES.length),
+    observedAt: r.observed_at as string,
+    place: r.place as string,
+    observedOrg: r.observed_org as string,
+    categories: idxList(r.categories as string, KG_CATEGORIES.length),
+    description: r.description as string,
+    consequences: r.consequences as string,
+    measures: r.measures as string,
+    encourage: r.encourage as string,
+    discussed: yn(r.discussed),
+    reported: yn(r.reported),
+    reportedTo: r.reported_to as string,
+    fixed: yn(r.fixed),
+    corrective: r.corrective as string,
+    respName: r.resp_name as string,
+    respDate: r.resp_date as string,
+    potential: yn(r.potential),
+    ebdNumber: r.ebd_number as string,
+    scanId: (r.scan_id as string | null) ?? null,
+    scanMime: (r.scan_mime as string | null) ?? null,
+    authorName: r.user_name as string,
+    createdAt: r.created_at as string,
+  };
+}
+
+/** Карты из личного дела сотрудника; доступ проверяется по самому сотруднику. */
+export async function listKorgau(workerId: number): Promise<Korgau[]> {
+  const rows = await q(
+    `SELECT k.*, u.name AS user_name FROM korgau k JOIN users u ON u.id = k.user_id
+     WHERE k.worker_id = ? AND k.removed = 0 ORDER BY k.observed_at DESC, k.id DESC`,
+    [workerId]
+  );
+  return rows.map(toKorgau);
 }
