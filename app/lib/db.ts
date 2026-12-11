@@ -219,6 +219,8 @@ CREATE INDEX IF NOT EXISTS hotwork_date ON hotwork(work_date);
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_chat_id TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_link_code TEXT;
 CREATE INDEX IF NOT EXISTS briefing_org ON briefing(org_id);
 CREATE INDEX IF NOT EXISTS attendee_briefing ON briefing_attendee(briefing_id);
 CREATE INDEX IF NOT EXISTS item_company ON item(company_id);

@@ -165,3 +165,24 @@ test("заявки на огневые: подаёт на свою органи�
   assert.equal(canCancelHotwork(otherSub, h), false);
   assert.equal(canCancelHotwork(tbAvc, h), true);
 });
+
+test("уведомления получают нужные люди", async () => {
+  const { shouldNotify, shouldRemindOverdue } = await import("../lib/rules.ts");
+  const reported = item({ status: "REPORTED", reporterId: staffAvc.id });
+  assert.equal(shouldNotify(tbAvc, reported, "REPORTED", staffAvc.id), true);
+  assert.equal(shouldNotify(tbEon, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(admin, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(subMgr, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(subMgr, item({}), "ISSUED", tbAvc.id), true);
+  assert.equal(shouldNotify(subWorker, item({}), "ISSUED", tbAvc.id), false);
+  assert.equal(shouldNotify(otherSub, item({}), "ISSUED", tbAvc.id), false);
+  assert.equal(shouldNotify(tbAvc, item({}), "FIX_SUBMITTED", subMgr.id), true);
+  assert.equal(shouldNotify(tbAvc, item({}), "FIX_SUBMITTED", tbAvc.id), false, "о своём шаге не сообщаем");
+  assert.equal(shouldNotify(staffAvc, reported, "REJECTED", tbAvc.id), true);
+  assert.equal(shouldNotify(staffAvc, item({ reporterId: staffAvc.id }), "ACCEPTED", tbAvc.id), true);
+  const mgr = actor({ id: 12, role: "MANAGER" });
+  assert.equal(shouldRemindOverdue(subMgr, item({}), 1, 3), true);
+  assert.equal(shouldRemindOverdue(mgr, item({}), 1, 3), false);
+  assert.equal(shouldRemindOverdue(mgr, item({}), 3, 3), true);
+  assert.equal(shouldRemindOverdue(actor({ id: 13, role: "MANAGER", orgId: 2 }), item({}), 5, 3), false);
+});

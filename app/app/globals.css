@@ -483,3 +483,6 @@ details[open] > summary ~ * { animation: page-in .22s var(--ease) both; }
   .cols2 > * { break-inside: avoid; }
   .cols2 > .ph, .cols2 > section:first-of-type { column-span: all; }
 }
+.btn.tg { background: #229ed9; border-color: #229ed9; box-shadow: 0 1px 2px rgba(34, 158, 217, .3); }
+.btn.tg:hover { background: #1b8dc4; border-color: #1b8dc4; box-shadow: 0 4px 12px rgba(34, 158, 217, .3); }
+.tg-card h2 svg { color: #229ed9; }

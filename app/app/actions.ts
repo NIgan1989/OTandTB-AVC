@@ -1,6 +1,11 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { after } from "next/server";
+import crypto from "node:crypto";
+import { headers } from "next/headers";
+import { appUrl, botUsername, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
+import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -59,6 +64,11 @@ async function logEvent(query: Q, itemId: number, userId: number, type: string, 
   await query("INSERT INTO event (item_id, user_id, type, comment, signature, created_at) VALUES (?,?,?,?,?,?)", [
     itemId, userId, type, comment, signature, nowKz(),
   ]);
+}
+
+/** Уведомление в Telegram уходит после ответа, чтобы не задерживать пользователя. */
+function notifyLater(itemId: number, event: NotifyEvent, actorId: number, comment = "") {
+  after(() => notifyItem(itemId, event, actorId, comment).catch((e) => console.warn("[notify]", e)));
 }
 
 async function storePhotos(itemId: number, userId: number, kind: "BEFORE" | "AFTER", files: File[]) {
@@ -140,6 +150,7 @@ export async function createItemAction(_: FormState, fd: FormData): Promise<Form
     return itemId;
   });
   await storePhotos(id, u.id, "BEFORE", photos);
+  notifyLater(id, issueNow ? "ISSUED" : "REPORTED", u.id);
   revalidatePath("/", "layout");
   redirect(`/items/${id}`);
 }
@@ -150,7 +161,7 @@ export async function issueAction(_: FormState, fd: FormData): Promise<FormState
   if (!it || !canIssue(u, it)) return err(u, "noAccess");
   const term = dueFrom(fd);
   if (!term) return err(u, "needDue");
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
     const number = await nextNumber(query);
     const changed = await query(
       `UPDATE item SET status='ISSUED', number=?, basis=?, measures=?, due=?, immediate=?, stop_work=?, issued_at=?, issued_by=?
@@ -158,7 +169,9 @@ export async function issueAction(_: FormState, fd: FormData): Promise<FormState
       [number, str(fd, "basis"), str(fd, "measures"), term.due, term.immediate, fd.get("stopWork") === "1" ? 1 : 0, nowKz(), u.id, it.id]
     );
     if (changed.length) await logEvent(query, it.id, u.id, "ISSUED");
+    return changed.length > 0;
   });
+  if (done) notifyLater(it.id, "ISSUED", u.id);
   revalidatePath("/", "layout");
   return null;
 }
@@ -169,10 +182,12 @@ export async function rejectAction(_: FormState, fd: FormData): Promise<FormStat
   if (!it || !canReject(u, it)) return err(u, "noAccess");
   const comment = str(fd, "comment");
   if (!comment) return err(u, "required");
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
     const changed = await query("UPDATE item SET status='REJECTED', closed_at=? WHERE id=? AND status='REPORTED' RETURNING id", [nowKz(), it.id]);
     if (changed.length) await logEvent(query, it.id, u.id, "REJECTED", comment);
+    return changed.length > 0;
   });
+  if (done) notifyLater(it.id, "REJECTED", u.id, comment);
   revalidatePath("/", "layout");
   return null;
 }
@@ -204,7 +219,10 @@ export async function submitFixAction(_: FormState, fd: FormData): Promise<FormS
     if (rows.length) await logEvent(query, it.id, u.id, "FIX_SUBMITTED", comment);
     return rows.length;
   });
-  if (changed) await storePhotos(it.id, u.id, "AFTER", photos);
+  if (changed) {
+    await storePhotos(it.id, u.id, "AFTER", photos);
+    notifyLater(it.id, "FIX_SUBMITTED", u.id, comment);
+  }
   revalidatePath("/", "layout");
   return null;
 }
@@ -218,12 +236,14 @@ export async function reviewAction(_: FormState, fd: FormData): Promise<FormStat
   const signature = signatureFrom(fd);
   if (accept && !signature) return err(u, "needSignature");
   if (!accept && !comment) return err(u, "returnNeedsComment");
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
     const changed = accept
       ? await query("UPDATE item SET status='CLOSED', closed_at=? WHERE id=? AND status='ON_REVIEW' RETURNING id", [nowKz(), it.id])
       : await query("UPDATE item SET status='RETURNED' WHERE id=? AND status='ON_REVIEW' RETURNING id", [it.id]);
     if (changed.length) await logEvent(query, it.id, u.id, accept ? "ACCEPTED" : "RETURNED", comment, accept ? signature : null);
+    return changed.length > 0;
   });
+  if (done) notifyLater(it.id, accept ? "ACCEPTED" : "RETURNED", u.id, comment);
   revalidatePath("/", "layout");
   return null;
 }
@@ -565,4 +585,53 @@ export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<F
   await q("UPDATE hotwork SET cancelled = 1 WHERE id = ?", [h.id]);
   revalidatePath("/", "layout");
   return null;
+}
+
+// ---------- Telegram ----------
+
+/** Привязка чата: пользователь уходит в бота по ссылке с одноразовым кодом, бот запоминает его чат. */
+export async function connectTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  if (!telegramEnabled()) return err(u, "tgOff");
+  const name = await botUsername();
+  if (!name) return err(u, "tgOff");
+  const code = crypto.randomBytes(12).toString("hex");
+  await q("UPDATE users SET tg_link_code = ? WHERE id = ?", [code, u.id]);
+  redirect(`https://t.me/${name}?start=${code}`);
+}
+
+export async function disconnectTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  await q("UPDATE users SET tg_chat_id = NULL, tg_link_code = NULL WHERE id = ?", [u.id]);
+  revalidatePath("/", "layout");
+  return null;
+}
+
+export async function testTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  const [row] = await q<{ tg_chat_id: string | null }>("SELECT tg_chat_id FROM users WHERE id = ?", [u.id]);
+  if (!row?.tg_chat_id) return err(u, "tgOff");
+  const ok = await sendMessage(row.tg_chat_id, t(u.lang, "tgTestText"));
+  return ok ? { ok: t(u.lang, "tgTestSent") } : err(u, "tgFailed");
+}
+
+/** Администратор один раз подключает бота к сайту: Telegram начинает присылать сообщения на /api/telegram. */
+export async function setupTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  if (u.role !== "ADMIN") return err(u, "noAccess");
+  if (!telegramEnabled()) return err(u, "tgOff");
+  const h = await headers();
+  const base = appUrl() || `https://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const ok = await setWebhook(`${base}/api/telegram`);
+  return ok ? { ok: t(u.lang, "tgSetupOk") } : err(u, "tgFailed");
+}
+
+export async function setEscalationAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const n = Number(fd.get("days"));
+  if (!Number.isInteger(n) || n < 1 || n > 60) return err(u, "required");
+  await setSetting("overdue_escalate_days", String(n));
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
 }
