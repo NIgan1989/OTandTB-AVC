@@ -37,8 +37,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      <p className="small"><Link href="/items">← {t(L, "navItems")}</Link></p>
-      <div className="row between" style={{ marginBottom: 12 }}>
+      <p className="back"><Link href="/items">{t(L, "navItems")}</Link></p>
+      <div className="ph">
         <h1 style={{ margin: 0 }}>{it.number ?? `№ ${it.id}`}</h1>
         <span className="row"><StatusPill item={it} lang={L} /></span>
       </div>

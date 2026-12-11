@@ -1,3 +1,5 @@
+import { Empty, PageHeader } from "@/components/ui";
+import { GraduationCap, HardHat } from "lucide-react";
 import {
   changePasswordAction, logoutAction, removeSignatureAction, saveSignatureAction, setLangAction,
 } from "@/app/actions";
@@ -7,6 +9,11 @@ import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { listItems, listMyBriefings, listMyPpe, listUsers, needsMyAction } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
+
+function initials(name: string): string {
+  const parts = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
 
 export default async function ProfilePage() {
   const u = await requireUser();
@@ -19,13 +26,21 @@ export default async function ProfilePage() {
   // Список коллег видят руководители и специалисты, рядовой сотрудник видит только себя.
   const team = u.role === "STAFF" ? [] : (await listUsers()).filter((x) => x.orgId === u.orgId && x.active);
   return (
-    <>
-      <h1>{t(L, "navProfile")}</h1>
+    <div className="cols2">
+      <PageHeader title={t(L, "navProfile")} />
       <section className="card">
-        <div><b>{u.name}</b></div>
-        <div className="muted">{u.position}</div>
-        <div className="muted">{tk(L, "role", u.role)} · {u.orgName}</div>
-        <form action={setLangAction} className="row mt">
+        <div className="profile-head">
+          <span className="avatar lg" aria-hidden>{initials(u.name)}</span>
+          <div>
+            <b>{u.name}</b>
+            <div className="muted">{u.position}</div>
+            <div className="row" style={{ marginTop: 6 }}>
+              <span className="pill">{tk(L, "role", u.role)}</span>
+              <span className="pill">{u.orgName}</span>
+            </div>
+          </div>
+        </div>
+        <form action={setLangAction} className="row" style={{ marginTop: 16 }}>
           <span className="small muted">{t(L, "language")}:</span>
           <button name="lang" value="ru" className={`pill ${L === "ru" ? "on" : ""}`} style={{ border: 0, cursor: "pointer" }}>Русский</button>
           <button name="lang" value="kk" className={`pill ${L === "kk" ? "on" : ""}`} style={{ border: 0, cursor: "pointer" }}>Қазақша</button>
@@ -43,7 +58,7 @@ export default async function ProfilePage() {
       <section className="card">
         <h2>{t(L, "profMyBriefings")}</h2>
         {briefings.length === 0 ? (
-          <p className="muted">{t(L, "empty")}</p>
+          <Empty icon={GraduationCap} title={t(L, "empty")} compact />
         ) : (
           <ul className="list">
             {briefings.map((b) => (
@@ -60,7 +75,7 @@ export default async function ProfilePage() {
       <section className="card">
         <h2>{t(L, "profMyPpe")}</h2>
         {ppe.length === 0 ? (
-          <p className="muted">{t(L, "empty")}</p>
+          <Empty icon={HardHat} title={t(L, "empty")} compact />
         ) : (
           <ul className="list">
             {ppe.map((p) => (
@@ -114,6 +129,6 @@ export default async function ProfilePage() {
       <form action={logoutAction}>
         <button className="btn ghost wide">{t(L, "signOut")}</button>
       </form>
-    </>
+    </div>
   );
 }

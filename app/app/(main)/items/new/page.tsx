@@ -1,3 +1,4 @@
+import { Empty, PageHeader } from "@/components/ui";
 import { createItemAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { IssueFields } from "@/components/IssueFields";
@@ -16,8 +17,8 @@ export default async function NewItemPage() {
   // Инженер ТБ и администратор могут выдать предписание сразу, остальные отправляют сообщение на рассмотрение.
   const mayIssue = u.role === "ADMIN" || (u.role === "TB" && u.orgKind === "GROUP_COMPANY");
   return (
-    <>
-      <h1>{t(L, "reportViolation")}</h1>
+    <div className="form-wrap">
+      <PageHeader title={t(L, "reportViolation")} sub={t(L, "newItemSub")} />
       <ActionForm action={createItemAction}>
         <section className="card">
           <div className="field">
@@ -76,6 +77,6 @@ export default async function NewItemPage() {
           <button className="btn wide">{t(L, "send")}</button>
         </div>
       </ActionForm>
-    </>
+    </div>
   );
 }

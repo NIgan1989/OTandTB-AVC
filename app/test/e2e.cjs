@@ -72,7 +72,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   const sub = await session("sub");
   assert.equal((await sub.goto(url)).status(), 404);
   await sub.goto(BASE + "/items");
-  assert.match(await sub.textContent("main"), /Записей пока нет/);
+  assert.match(await sub.textContent("main"), /Нарушений пока нет/);
 
   // 3. Инженер ТБ выдаёт предписание
   const tb = await session("tb");
@@ -284,7 +284,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await submaster.click('.mtop a[href="/profile"]');
   await submaster.waitForURL(BASE + "/profile");
   const prof = await submaster.textContent("main");
-  assert.match(prof, /Линейный руководитель · ТОО «ГидТек»/);
+  assert.match(prof, /Линейный руководитель\s*ТОО «ГидТек»/);
   assert.match(prof, /Сотрудники моей организации/);
   assert.match(prof, /ТБ подрядчика \(пример\)/);
   await submaster.screenshot({ path: path.join(SHOTS, "10-profile.png"), fullPage: true });

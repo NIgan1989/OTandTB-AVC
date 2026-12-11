@@ -1,0 +1,77 @@
+import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
+
+/** Шапка страницы: заголовок, пояснение и кнопки действий справа. */
+export function PageHeader({
+  title, sub, children, className = "",
+}: {
+  title: React.ReactNode;
+  sub?: React.ReactNode;
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={`ph ${className}`}>
+      <div className="ph-text">
+        <h1>{title}</h1>
+        {sub && <p className="ph-sub">{sub}</p>}
+      </div>
+      {children && <div className="ph-actions">{children}</div>}
+    </header>
+  );
+}
+
+/** Пустое состояние: значок, короткий текст и, если нужно, кнопка следующего шага. */
+export function Empty({
+  icon: Icon, title, text, href, action, compact = false,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text?: string;
+  href?: string;
+  action?: string;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`empty ${compact ? "compact" : ""}`}>
+      <span className="empty-ico" aria-hidden><Icon size={compact ? 20 : 24} strokeWidth={1.8} /></span>
+      <div>
+        <b>{title}</b>
+        {text && <p>{text}</p>}
+      </div>
+      {href && action && <Link href={href} className="btn ghost small">{action}</Link>}
+    </div>
+  );
+}
+
+/** Плитка с показателем для сводки. */
+export function Stat({
+  icon: Icon, label, value, tone = "", href, note,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: number | string;
+  tone?: "" | "red" | "orange" | "blue" | "green";
+  href?: string;
+  note?: string;
+}) {
+  const body = (
+    <>
+      <span className={`stat-ico ${tone}`} aria-hidden><Icon size={18} strokeWidth={2} /></span>
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {note && <span className="stat-note">{note}</span>}
+    </>
+  );
+  return href ? <Link href={href} className={`stat ${tone}`}>{body}</Link> : <div className={`stat ${tone}`}>{body}</div>;
+}
+
+/** Заголовок карточки с необязательным действием справа. */
+export function CardHead({ title, children }: { title: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="card-head">
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}

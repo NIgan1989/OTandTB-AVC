@@ -1,3 +1,4 @@
+import { Empty, PageHeader } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { createBriefingAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -14,8 +15,8 @@ export default async function NewBriefingPage() {
   const L = u.lang;
   const today = todayKz();
   return (
-    <>
-      <h1>{t(L, "brNew")}</h1>
+    <div className="form-wrap">
+      <PageHeader title={t(L, "brNew")} sub={t(L, "brNewSub")} />
       <section className="card">
         <h2>{t(L, "brProcedure")}</h2>
         <ol style={{ margin: 0, paddingLeft: 20 }}>
@@ -66,6 +67,6 @@ export default async function NewBriefingPage() {
         </section>
         <button className="btn wide">{t(L, "brStart")}</button>
       </ActionForm>
-    </>
+    </div>
   );
 }

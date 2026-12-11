@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { Plus, SearchX } from "lucide-react";
+import { FilterSelect } from "@/components/FilterSelect";
 import { ItemList } from "@/components/ItemList";
+import { Empty, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { listItems, needsMyAction } from "@/lib/data";
+import { listItems, needsMyAction, type Item } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
 import { STATUSES } from "@/lib/rules";
 
@@ -12,34 +15,63 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const L = u.lang;
   const f = (await searchParams).f ?? "all";
   const all = await listItems(u);
-  const items = all.filter((i) => {
-    if (f === "mine") return needsMyAction(u, i);
-    if (f === "reported") return i.reporterId === u.id;
-    if (f === "overdue") return i.overdue;
-    if (f === "open") return OPEN.includes(i.status);
-    if ((STATUSES as string[]).includes(f)) return i.status === f;
+  const test = (v: string) => (i: Item) => {
+    if (v === "mine") return needsMyAction(u, i);
+    if (v === "reported") return i.reporterId === u.id;
+    if (v === "overdue") return i.overdue;
+    if (v === "open") return OPEN.includes(i.status);
+    if ((STATUSES as string[]).includes(v)) return i.status === v;
     return true;
-  });
-  const filters: [string, string][] = [
+  };
+  const items = all.filter(test(f));
+  const href = (v: string) => (v === "all" ? "/items" : `/items?f=${v}`);
+  // Основные срезы вкладками, отдельные статусы в выпадающем списке, чтобы не было двух строк кнопок.
+  const tabs: [string, string][] = [
     ["all", t(L, "all")],
     ["mine", t(L, "mine")],
-    ["reported", t(L, "profReported")],
-    ["overdue", t(L, "overdue")],
     ["open", t(L, "open")],
-    ...STATUSES.map((s): [string, string] => [s, tk(L, "st", s)]),
+    ["overdue", t(L, "overdue")],
+    ["reported", t(L, "profReported")],
   ];
+  const isStatus = (STATUSES as string[]).includes(f);
   return (
     <>
-      <h1>{t(L, "navItems")}</h1>
-      <div className="pills" style={{ marginBottom: 14 }}>
-        {filters.map(([v, label]) => (
-          <Link key={v} href={v === "all" ? "/items" : `/items?f=${v}`} className={`pill ${f === v ? "on" : ""}`}>
-            {label}
-          </Link>
-        ))}
+      <PageHeader title={t(L, "navItems")} sub={t(L, "itemsSub")}>
+        <Link href="/items/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "navNew")}</Link>
+      </PageHeader>
+      <div className="tabs" role="tablist">
+        {tabs.map(([v, label]) => {
+          const n = all.filter(test(v)).length;
+          return (
+            <Link key={v} href={href(v)} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined}>
+              {label}
+              <span className={`count ${v === "overdue" && n > 0 && f !== v ? "red" : ""}`}>{n}</span>
+            </Link>
+          );
+        })}
       </div>
-      <section className="card">
-        <ItemList items={items} lang={L} />
+      <div className="toolbar">
+        <FilterSelect
+          label={t(L, "status")}
+          value={isStatus ? f : ""}
+          options={[
+            { value: "", href: "/items", label: t(L, "anyStatus") },
+            ...STATUSES.map((s) => ({ value: s, href: href(s), label: `${tk(L, "st", s)} (${all.filter((i) => i.status === s).length})` })),
+          ]}
+        />
+      </div>
+      <section className="card flush">
+        {items.length === 0 ? (
+          <Empty
+            icon={all.length === 0 ? Plus : SearchX}
+            title={all.length === 0 ? t(L, "itemsNone") : t(L, "itemsNoneFilter")}
+            text={all.length === 0 ? t(L, "itemsNoneText") : undefined}
+            href={all.length === 0 ? "/items/new" : "/items"}
+            action={all.length === 0 ? t(L, "reportViolation") : t(L, "resetFilter")}
+          />
+        ) : (
+          <ItemList items={items} lang={L} />
+        )}
       </section>
     </>
   );
