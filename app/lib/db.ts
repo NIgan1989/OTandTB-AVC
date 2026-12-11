@@ -594,6 +594,21 @@ async function seed(q: Q) {
   }
 }
 
+/** Почты администраторов платформы: при регистрации и при запуске им выдаётся роль администратора группы. */
+export const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ||
+  "damilya.tagibergenova@avc.kz,saltanat.ussenova@avc.kz,andrei.grakov@avc.kz,dulat.abdugalimov@avc.kz")
+  .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/** Уже зарегистрированным пользователям с почтой из списка выдаётся роль администратора. */
+async function promoteAdmins(q: Q) {
+  if (!ADMIN_EMAILS.length) return;
+  await q(
+    `UPDATE users SET role = 'ADMIN', group_wide = 1
+     WHERE login IN (${ADMIN_EMAILS.map(() => "?").join(",")}) AND (role <> 'ADMIN' OR group_wide = 0)`,
+    ADMIN_EMAILS
+  );
+}
+
 const DEMO_LOGINS = ["tb", "ruk", "master", "pto", "sub", "submaster", "subtb", "mech"];
 
 /**
@@ -649,6 +664,7 @@ async function open(): Promise<Driver> {
     const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM org");
     if (n === 0) await seed(q);
     else await removeDemo(q);
+    await promoteAdmins(q);
     await seedCerts(q);
     await seedDemoWorkers(q);
     await seedDocSections(q);

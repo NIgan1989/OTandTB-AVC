@@ -12,7 +12,7 @@ import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
 import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, listCertTypes, listOrgs, listProfessions, listPpe, PERMIT_TEXT_FIELDS } from "@/lib/data";
-import { nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
+import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
   canAcknowledge, canCreateOrg, canCreateUser, canIssue, canIssueFor, canManageLists, canReject,
@@ -114,11 +114,6 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   const next = str(fd, "next", 300);
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 }
-
-/** Почты администраторов платформы: при регистрации им сразу предлагается роль администратора группы. */
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ||
-  "damilya.tagibergenova@avc.kz,saltanat.ussenova@avc.kz,andrei.grakov@avc.kz")
-  .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Предел длины почты; длиннее не принимается нигде, а не обрезается. */
