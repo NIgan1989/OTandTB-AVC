@@ -484,6 +484,36 @@ details[open] > summary ~ * { animation: page-in .22s var(--ease) both; }
   .cols2 > .ph, .cols2 > section:first-of-type { column-span: all; }
 }
 
+/* ---------- Постраничный вывод ---------- */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 4px 4px; border-top: 1px solid var(--line); margin-top: 4px; }
+.pager .btn[aria-disabled] { opacity: .4; pointer-events: none; }
+.pager-n { font: 600 13px/1 var(--head); color: var(--muted); padding: 0 6px; white-space: nowrap; }
+.search-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.search-row input[type="search"] { flex: 1 1 200px; min-width: 0; }
+.ppe-forms { display: grid; gap: 0 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1000px) { .ppe-forms { grid-template-columns: 1fr 1fr; } }
+.ppe-issue { display: grid; gap: 0 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1100px) { .ppe-issue { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+.mini-list { list-style: none; margin: 0; padding: 0; }
+.mini-list li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.mini-list li:first-child { border-top: 0; }
+.desk-only { display: none; }
+@media (min-width: 900px) { .desk-only { display: block; } .phone-only { display: none; } }
+/* Компактные показатели на телефоне: четыре в ряд, без крупных значков. */
+@media (max-width: 899px) {
+  .stats.tight { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .stats.tight .stat { padding: 10px 8px; border-radius: 12px; gap: 2px; }
+  .stats.tight .stat-ico { display: none; }
+  .stats.tight .stat-value { font-size: 20px; }
+  .stats.tight .stat-label { font-size: 11px; }
+}
+.stock-list { list-style: none; margin: 0; padding: 0; }
+.stock-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.stock-list li:first-child { border-top: 0; }
+.stock-list .sl-name { flex: 1; min-width: 0; }
+.stock-list .sl-name b { display: block; font-weight: 600; font-size: 14.5px; }
+.stock-list .sl-qty { text-align: right; white-space: nowrap; font-size: 14px; }
+.row-actions { display: inline-flex; gap: 14px; align-items: center; justify-content: flex-end; white-space: nowrap; }
 /* Реестр сотрудников */
 .wk-row { display: flex !important; gap: 12px; align-items: flex-start; justify-content: space-between; }
 .wk-main { min-width: 0; flex: 1; }

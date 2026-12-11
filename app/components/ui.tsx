@@ -75,3 +75,34 @@ export function CardHead({ title, children }: { title: React.ReactNode; children
     </div>
   );
 }
+
+/** Переключение страниц длинной таблицы: «назад», «стр. N из M», «вперёд». */
+export function Pager({
+  page, pages, href, total, labels,
+}: {
+  page: number;
+  pages: number;
+  href: (p: number) => string;
+  total: number;
+  labels: { prev: string; next: string; of: string; shown: string };
+}) {
+  if (pages <= 1) return null;
+  return (
+    <nav className="pager" aria-label={labels.shown}>
+      <span className="muted small">{labels.shown}: {total}</span>
+      <div className="row">
+        {page > 1 ? (
+          <Link href={href(page - 1)} className="btn ghost small" rel="prev">← {labels.prev}</Link>
+        ) : (
+          <span className="btn ghost small" aria-disabled>← {labels.prev}</span>
+        )}
+        <span className="pager-n">{page} {labels.of} {pages}</span>
+        {page < pages ? (
+          <Link href={href(page + 1)} className="btn ghost small" rel="next">{labels.next} →</Link>
+        ) : (
+          <span className="btn ghost small" aria-disabled>{labels.next} →</span>
+        )}
+      </div>
+    </nav>
+  );
+}
