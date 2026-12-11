@@ -1,4 +1,6 @@
-import { Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
+import { FilterSelect } from "@/components/FilterSelect";
+import { pageOf, urlWith } from "@/lib/paging";
 import { GraduationCap, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,21 +9,32 @@ import { listBriefings, repeatSchedule } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { BRIEFING_TYPES } from "@/lib/rules";
 
-export default async function BriefingsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+export default async function BriefingsPage({ searchParams }: { searchParams: Promise<{ type?: string; tab?: string; p?: string }> }) {
   const u = await requireUser();
   if (u.role === "STAFF") notFound();
   const L = u.lang;
-  const type = (await searchParams).type ?? "";
+  const sp = await searchParams;
+  const type = sp.type ?? "";
+  const tab = sp.tab === "repeat" ? "repeat" : "journal";
   const all = await listBriefings(u);
   const list = type ? all.filter((b) => b.type === type) : all;
   const schedule = await repeatSchedule(all);
+  const late = schedule.filter((s) => s.overdue).length;
+  const { page, pages, from, to } = pageOf(sp.p, list.length);
   return (
     <>
       <PageHeader title={t(L, "navBriefings")} sub={t(L, "brSub")}>
         <Link href="/briefings/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "brNew")}</Link>
       </PageHeader>
 
-      {schedule.length > 0 && (
+      <SubTabs active={tab} label={t(L, "navBriefings")} tabs={[
+        { key: "journal", href: "/briefings", label: t(L, "brJournal"), count: all.length },
+        { key: "repeat", href: "/briefings?tab=repeat", label: t(L, "brRepeat"), count: late, warn: true },
+      ]} />
+
+      {tab === "repeat" && (schedule.length === 0 ? (
+        <section className="card"><Empty icon={GraduationCap} title={t(L, "brNone")} text={t(L, "brNoneText")} href="/briefings/new" action={t(L, "brNew")} compact /></section>
+      ) : (
         <section className={`card ${schedule.some((s) => s.overdue) ? "alert" : ""}`}>
           <h2>{t(L, "brRepeat")}</h2>
           <div className="scroll">
@@ -43,15 +56,18 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
             </table>
           </div>
         </section>
-      )}
+      ))}
 
-      <div className="tabs">
-        <Link href="/briefings" className={type === "" ? "on" : ""}>{t(L, "all")}<span className="count">{all.length}</span></Link>
-        {BRIEFING_TYPES.map((bt) => (
-          <Link key={bt} href={`/briefings?type=${bt}`} className={type === bt ? "on" : ""}>
-            {tk(L, "bt", bt)}<span className="count">{all.filter((b) => b.type === bt).length}</span>
-          </Link>
-        ))}
+      {tab === "journal" && (<>
+      <div className="toolbar">
+        <FilterSelect
+          label={t(L, "brType")}
+          value={type}
+          options={[
+            { value: "", href: "/briefings", label: `${t(L, "all")} (${all.length})` },
+            ...BRIEFING_TYPES.map((bt) => ({ value: bt, href: `/briefings?type=${bt}`, label: `${tk(L, "bt", bt)} (${all.filter((b) => b.type === bt).length})` })),
+          ]}
+        />
       </div>
 
       <section className="card">
@@ -60,7 +76,7 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
           <Empty icon={GraduationCap} title={t(L, "brNone")} text={t(L, "brNoneText")} href="/briefings/new" action={t(L, "brNew")} />
         ) : (
           <ul className="list">
-            {list.map((b) => (
+            {list.slice(from, to).map((b) => (
               <li key={b.id}>
                 <Link href={`/briefings/${b.id}`} className="item">
                   <div className="row between">
@@ -74,7 +90,10 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
             ))}
           </ul>
         )}
+        <Pager page={page} pages={pages} total={list.length} labels={pagerLabels(L)}
+          href={(n) => urlWith("/briefings", { type, p: n })} />
       </section>
+      </>)}
     </>
   );
 }

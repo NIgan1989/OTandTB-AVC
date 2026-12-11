@@ -1,4 +1,5 @@
-import { Empty, PageHeader } from "@/components/ui";
+import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
+import { pageOf, urlWith } from "@/lib/paging";
 import { notFound } from "next/navigation";
 import {
   addCategoryAction, addCertTypeAction, addOrgAction, addProfessionAction, addUserAction, setRepeatMonthsAction, toggleActiveAction,
@@ -12,10 +13,17 @@ import { nameOf as docName } from "@/components/Workers";
 import { t, tk } from "@/lib/i18n";
 import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
 
-export default async function ListsPage() {
+const TABS = ["orgs", "users", "categories", "certs", "profs", "settings"] as const;
+
+export default async function ListsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; p?: string }> }) {
   const u = await requireUser();
   if (!canManageLists(u)) notFound();
   const L = u.lang;
+  const sp = await searchParams;
+  const tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as (typeof TABS)[number]) : "orgs";
+  const q = (sp.q ?? "").trim();
+  const ql = q.toLowerCase();
+  const href = (n: number) => urlWith("/lists", { tab: tab === "orgs" ? undefined : tab, q, p: n });
   const isAdmin = u.role === "ADMIN";
   const allOrgs = await listOrgs(true);
   // ТБ компании видит в справочниках свою компанию и её субподрядчиков и партнёров.
@@ -43,6 +51,22 @@ export default async function ListsPage() {
     </div>
   );
   const nameOf = (id: number | null) => allOrgs.find((o) => o.id === id)?.name ?? "";
+  const orgRows = ql ? orgs.filter((o) => `${o.name} ${o.note} ${nameOf(o.parentId)}`.toLowerCase().includes(ql)) : orgs;
+  const userRows = ql ? users.filter((x) => `${x.name} ${x.login} ${x.position} ${x.orgName}`.toLowerCase().includes(ql)) : users;
+  const profRows = ql ? profs.filter((x) => `${x.nameRu} ${x.nameKk}`.toLowerCase().includes(ql)) : profs;
+  const rowsOf = { orgs: orgRows, users: userRows, profs: profRows } as Record<string, unknown[]>;
+  const paged = pageOf(sp.p, rowsOf[tab]?.length ?? 0);
+  const { from, to } = paged;
+  const pager = rowsOf[tab] ? (
+    <Pager page={paged.page} pages={paged.pages} total={rowsOf[tab].length} labels={pagerLabels(L)} href={href} />
+  ) : null;
+  const search = rowsOf[tab] ? (
+    <form className="search-row">
+      <input type="hidden" name="tab" value={tab} />
+      <input type="search" name="q" defaultValue={q} placeholder={t(L, "listsSearch")} />
+      <button className="btn ghost small">{t(L, "find")}</button>
+    </form>
+  ) : null;
 
   const Toggle = ({ table, id, active }: { table: string; id: number; active: boolean }) =>
     isAdmin ? (
@@ -56,16 +80,26 @@ export default async function ListsPage() {
   return (
     <>
       <PageHeader title={t(L, "navLists")} sub={t(L, "listsSub")} />
+      <SubTabs active={tab} label={t(L, "navLists")} tabs={[
+        { key: "orgs", href: "/lists", label: t(L, "orgs"), count: orgs.length },
+        { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: users.length },
+        { key: "categories", href: "/lists?tab=categories", label: t(L, "categories"), count: categories.length },
+        { key: "certs", href: "/lists?tab=certs", label: t(L, "listsTabCerts"), count: certTypes.length },
+        { key: "profs", href: "/lists?tab=profs", label: t(L, "listsTabProfs"), count: profs.length },
+        { key: "settings", href: "/lists?tab=settings", label: t(L, "settings") },
+      ]} />
 
+      {tab === "orgs" && (
       <section className="card">
         <h2>{t(L, "orgs")}</h2>
+        {search}
         <div className="scroll">
           <table>
             <thead>
               <tr><th>{t(L, "name")}</th><th>{t(L, "kind")}</th><th>{t(L, "parent")}</th><th>{t(L, "note")}</th><th /></tr>
             </thead>
             <tbody>
-              {orgs.map((o) => (
+              {orgRows.slice(from, to).map((o) => (
                 <tr key={o.id} className={o.active ? "" : "off"}>
                   <td>{o.name}</td>
                   <td>{tk(L, "kind", o.kind)}</td>
@@ -77,6 +111,7 @@ export default async function ListsPage() {
             </tbody>
           </table>
         </div>
+        {pager}
         <details className="mt">
           <summary>{t(L, "add")}</summary>
           <ActionForm action={addOrgAction}>
@@ -100,16 +135,19 @@ export default async function ListsPage() {
           </ActionForm>
         </details>
       </section>
+      )}
 
+      {tab === "users" && (
       <section className="card">
         <h2>{t(L, "users")}</h2>
+        {search}
         <div className="scroll">
           <table>
             <thead>
               <tr><th>{t(L, "fullName")}</th><th>{t(L, "login")}</th><th>{t(L, "role")}</th><th>{t(L, "org")}</th><th /></tr>
             </thead>
             <tbody>
-              {users.map((x) => (
+              {userRows.slice(from, to).map((x) => (
                 <tr key={x.id} className={x.active ? "" : "off"}>
                   <td>{x.name}<div className="small muted">{x.position}</div></td>
                   <td>{x.login}</td>
@@ -121,6 +159,7 @@ export default async function ListsPage() {
             </tbody>
           </table>
         </div>
+        {pager}
         <details className="mt">
           <summary>{t(L, "add")}</summary>
           <ActionForm action={addUserAction}>
@@ -149,7 +188,9 @@ export default async function ListsPage() {
           </ActionForm>
         </details>
       </section>
+      )}
 
+      {tab === "categories" && (
       <section className="card">
         <h2>{t(L, "categories")}</h2>
         <div className="scroll">
@@ -177,7 +218,9 @@ export default async function ListsPage() {
           </ActionForm>
         </details>
       </section>
+      )}
 
+      {tab === "certs" && (
       <section className="card" id="cert-types">
         <h2>{t(L, "certTypes")}</h2>
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}</p>
@@ -222,11 +265,14 @@ export default async function ListsPage() {
           </ActionForm>
         </details>
       </section>
+      )}
 
+      {tab === "profs" && (
       <section className="card" id="professions">
         <h2>{t(L, "professions")}</h2>
+        {search}
         <ul className="list">
-          {profs.map((p) => (
+          {profRows.slice(from, to).map((p) => (
             <li key={p.id} className={p.active ? "" : "off"} style={{ padding: "10px 0" }}>
               <details>
                 <summary>
@@ -249,6 +295,7 @@ export default async function ListsPage() {
             </li>
           ))}
         </ul>
+        {pager}
         <details className="mt">
           <summary>{t(L, "add")}</summary>
           <ActionForm action={addProfessionAction}>
@@ -263,7 +310,9 @@ export default async function ListsPage() {
           </ActionForm>
         </details>
       </section>
+      )}
 
+      {tab === "settings" && (
       <section className="card">
         <h2>{t(L, "navBriefings")}</h2>
         <ActionForm action={setRepeatMonthsAction}>
@@ -274,6 +323,7 @@ export default async function ListsPage() {
           <button className="btn">{t(L, "save")}</button>
         </ActionForm>
       </section>
+      )}
     </>
   );
 }

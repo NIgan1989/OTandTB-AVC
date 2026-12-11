@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import { t, type Lang } from "@/lib/i18n";
 
 /** Шапка страницы: заголовок, пояснение и кнопки действий справа. */
 export function PageHeader({
@@ -106,3 +107,29 @@ export function Pager({
     </nav>
   );
 }
+
+export interface SubTab {
+  key: string;
+  href: string;
+  label: string;
+  count?: number;
+  /** Подсветить счётчик красным, когда вкладка не открыта. */
+  warn?: boolean;
+}
+
+/** Подстраницы раздела вкладками: одна строка, на телефоне прокручивается вбок. */
+export function SubTabs({ tabs, active, label }: { tabs: SubTab[]; active: string; label?: string }) {
+  return (
+    <nav className="tabs" aria-label={label}>
+      {tabs.map((x) => (
+        <Link key={x.key} href={x.href} className={active === x.key ? "on" : ""} aria-current={active === x.key ? "page" : undefined}>
+          {x.label}
+          {x.count !== undefined && <span className={`count ${x.warn && x.count > 0 && active !== x.key ? "red" : ""}`}>{x.count}</span>}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Подписи для Pager на языке пользователя. */
+export const pagerLabels = (L: Lang) => ({ prev: t(L, "pgPrev"), next: t(L, "pgNext"), of: t(L, "pgOf"), shown: t(L, "pgTotal") });
