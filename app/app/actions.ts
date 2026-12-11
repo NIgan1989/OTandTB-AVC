@@ -639,10 +639,12 @@ export async function updateDocAction(_: FormState, fd: FormData): Promise<FormS
   const now = nowKz();
   await tx(async (tq) => {
     if (src.kind !== "none") {
+      // Текущая редакция читается под блокировкой строки, чтобы при одновременной замене
+      // двумя инженерами ни один файл не пропал из истории.
       await tq(
         `INSERT INTO doc_version (doc_id, edition, effective_on, link, file_id, file_mime, file_name, file_size, replaced_by, replaced_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [d.id, d.edition, d.effectiveOn, d.link, d.fileId, d.fileMime, d.fileName, d.fileSize, u.id, now]
+         SELECT id, edition, effective_on, link, file_id, file_mime, file_name, file_size, ?, ? FROM doc WHERE id = ? FOR UPDATE`,
+        [u.id, now, d.id]
       );
       await tq("UPDATE doc SET link = ?, file_id = ?, file_mime = ?, file_name = ?, file_size = ? WHERE id = ?", [
         src.kind === "link" ? src.url : null,
