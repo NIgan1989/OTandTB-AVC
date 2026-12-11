@@ -9,11 +9,11 @@ import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  endSession, loginAllowed, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
+  endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
 import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, listCertTypes, listOrgs, listProfessions, listPpe, PERMIT_TEXT_FIELDS } from "@/lib/data";
 import { nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
-import { t, type Key } from "@/lib/i18n";
+import { t, tk, type Key } from "@/lib/i18n";
 import {
   canAcknowledge, canCreateOrg, canCreateUser, canIssue, canIssueFor, canManageLists, canReject,
   canReportOn, canReview, canSubmitFix, responsibleCompanyId, rolesForOrgKind,
@@ -23,7 +23,7 @@ import {
   canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
   canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit, canWritePermitFor,
   PERMIT_FREE_STEPS, PERMIT_READY, PERMIT_STEPS, type PermitKind, type PermitStep,
-  canUseFeedback,
+  canUseFeedback, canReviewSignup,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableScheme, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
@@ -88,12 +88,15 @@ async function storePhotos(itemId: number, userId: number, kind: "BEFORE" | "AFT
 // ---------- Вход ----------
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
-  const login = str(fd, "login", 100).toLowerCase();
+  const login = String(fd.get("login") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const lang = fd.get("lang") === "kk" ? "kk" : "ru";
+  if (!login || !password) return { error: t(lang, "required") };
+  if (login.length > EMAIL_MAX) return { error: t(lang, "badLogin") };
   if (!loginAllowed(login)) return { error: t(lang, "tooMany") };
-  const [row] = await q<{ id: number; password_hash: string }>(
-    "SELECT u.id, u.password_hash FROM users u JOIN org o ON o.id = u.org_id WHERE u.login = ? AND u.active = 1 AND o.active = 1",
+  const [row] = await q<{ id: number; password_hash: string; active: number; pending: number; org_active: number }>(
+    `SELECT u.id, u.password_hash, u.active, u.pending, o.active AS org_active
+     FROM users u JOIN org o ON o.id = u.org_id WHERE u.login = ?`,
     [login]
   );
   // Хеш сравнивается и для несуществующего логина, чтобы время ответа не выдавало его наличие.
@@ -103,13 +106,130 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
     return { error: t(lang, "badLogin") };
   }
   loginSucceeded(login);
+  // О состоянии учётной записи говорим только тому, кто знает пароль.
+  if (row.pending) return { error: t(lang, "signupWaiting") };
+  if (!row.active || !row.org_active) return { error: t(lang, "accountOff") };
+  await q("UPDATE users SET last_login_at = ? WHERE id = ?", [nowKz(), row.id]);
   await startSession(row.id);
-  redirect("/");
+  const next = str(fd, "next", 300);
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+}
+
+/** Почты администраторов платформы: при регистрации им сразу предлагается роль администратора группы. */
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ||
+  "damilya.tagibergenova@avc.kz,saltanat.ussenova@avc.kz,andrei.grakov@avc.kz")
+  .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Предел длины почты; длиннее не принимается нигде, а не обрезается. */
+const EMAIL_MAX = 100;
+const emailOk = (e: string) => e.length <= EMAIL_MAX && EMAIL_RE.test(e);
+
+/** Компания группы, к которой относится организация: она сама или её родитель. */
+const companyOf = (org: { id: number; kind: OrgKind; parentId: number | null }) =>
+  org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
+
+/**
+ * Регистрация. Пользователь сам указывает почту, организацию и роль. Учётная запись создаётся
+ * выключенной и ждёт, пока администратор или инженер ТБ компании не подтвердит заявку.
+ */
+export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
+  const lang = fd.get("lang") === "kk" ? "kk" : "ru";
+  const name = str(fd, "name", 200).replace(/\s+/g, " ");
+  const position = str(fd, "position", 200);
+  const phone = str(fd, "phone", 40);
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  const password = String(fd.get("password") ?? "");
+  const isAdmin = ADMIN_EMAILS.includes(email);
+  const role = (isAdmin ? "ADMIN" : str(fd, "role")) as Role;
+  const org = await getOrg(Number(fd.get("orgId")));
+  if (!name || !position || !phone || !email || !org || !org.active || !ROLES.includes(role)) {
+    return { error: t(lang, "required") };
+  }
+  if (name.split(" ").length < 2) return { error: t(lang, "signupFullName") };
+  if (!emailOk(email)) return { error: t(lang, "emailRule") };
+  if (!/^\+?[\d\s()-]{10,}$/.test(phone)) return { error: t(lang, "signupPhone") };
+  if ((role === "ADMIN") !== isAdmin || !rolesForOrgKind(org.kind).includes(role)) return { error: t(lang, "roleMismatch") };
+  if (isAdmin && org.kind !== "GROUP_COMPANY") return { error: t(lang, "roleMismatch") };
+  if (password.length < 8 || !/\d/.test(password) || !/\D/.test(password)) return { error: t(lang, "passwordRule") };
+  if (password !== String(fd.get("password2") ?? "")) return { error: t(lang, "passwordMismatch") };
+  if (fd.get("agree") !== "1") return { error: t(lang, "signupAgreeNeed") };
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
+  if (!registerAllowed(ip)) return { error: t(lang, "tooMany") };
+  if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [email])).length) return { error: t(lang, "emailTaken") };
+  await q(
+    `INSERT INTO users (login, password_hash, name, position, phone, role, org_id, group_wide, lang, active, pending, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,0,1,?)`,
+    [email, await bcrypt.hash(password, 10), name, position, phone, role, org.id, isAdmin ? 1 : 0, lang, nowKz()]
+  );
+  const company = companyOf(org);
+  if (company) after(() => notifySignup(company, name, org.name, role).catch((e) => console.warn("[notify]", e)));
+  redirect(`/login?registered=1${lang === "kk" ? "&lang=kk" : ""}`);
+}
+
+/** Сообщить в Telegram администраторам и ТБ компании о новой заявке. */
+async function notifySignup(companyId: number, name: string, orgName: string, role: Role) {
+  if (!telegramEnabled()) return;
+  const rows = await q<{ tg_chat_id: string; lang: string }>(
+    `SELECT u.tg_chat_id, u.lang FROM users u JOIN org o ON o.id = u.org_id
+     WHERE u.active = 1 AND u.tg_chat_id IS NOT NULL
+       AND (u.role = 'ADMIN' OR (u.role = 'TB' AND o.kind = 'GROUP_COMPANY' AND (u.group_wide = 1 OR u.org_id = ?)))`,
+    [companyId]
+  );
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const link = appUrl() ? `\n${appUrl()}/lists?tab=users` : "";
+  for (const r of rows) {
+    const L = r.lang === "kk" ? "kk" : "ru";
+    await sendMessage(r.tg_chat_id, `<b>${t(L, "signupNew")}</b>\n${esc(name)}\n${esc(orgName)} · ${tk(L, "role", role)}${link}`);
+  }
+}
+
+/** Подтверждение или отклонение заявки на регистрацию. */
+export async function reviewSignupAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const id = Number(fd.get("id"));
+  if (fd.get("decision") === "reject") return rejectSignup(u, id);
+  const [req] = await q<{ org_id: number }>("SELECT org_id FROM users WHERE id = ? AND pending = 1", [id]);
+  const asked = req && (await getOrg(req.org_id));
+  const company = asked && companyOf(asked);
+  if (!company) return err(u, "notFound");
+  if (!canReviewSignup(u, company)) return err(u, "noAccess");
+  const org = await getOrg(Number(fd.get("orgId")));
+  const role = str(fd, "role") as Role;
+  if (!org || !org.active || !ROLES.includes(role)) return err(u, "required");
+  // Проверяющий может поправить организацию и роль, но в пределах той же компании группы.
+  if (companyOf(org) !== company) return err(u, "noAccess");
+  if (!rolesForOrgKind(org.kind).includes(role)) return err(u, "roleMismatch");
+  const wide = role === "ADMIN";
+  if (!canCreateUser(u, org, role, wide)) return err(u, "noAccess");
+  await q("UPDATE users SET pending = 0, active = 1, org_id = ?, role = ?, group_wide = ? WHERE id = ?", [org.id, role, wide ? 1 : 0, id]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "signupApproved") };
+}
+
+async function rejectSignup(u: SessionUser, id: number): Promise<FormState> {
+  const [req] = await q<{ org_id: number }>("SELECT org_id FROM users WHERE id = ? AND pending = 1", [id]);
+  const asked = req && (await getOrg(req.org_id));
+  const company = asked && companyOf(asked);
+  if (!company) return err(u, "notFound");
+  if (!canReviewSignup(u, company)) return err(u, "noAccess");
+  // Заявитель ещё ничего не делал в системе, ссылок на него нет, поэтому заявка удаляется целиком.
+  await q("DELETE FROM users WHERE id = ? AND pending = 1", [id]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
 }
 
 export async function logoutAction() {
   await endSession();
-  redirect("/login");
+  redirect("/login?out=1");
+}
+
+export async function logoutAllAction() {
+  const u = await getUser();
+  if (u) await revokeSessions(u.id);
+  await endSession();
+  redirect("/login?out=all");
 }
 
 // ---------- Нарушения и предписания ----------
@@ -433,18 +553,18 @@ export async function addCategoryAction(_: FormState, fd: FormData): Promise<For
 
 export async function addUserAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
-  const login = str(fd, "login", 100).toLowerCase();
+  const login = String(fd.get("login") ?? "").trim().toLowerCase();
   const name = str(fd, "name", 200);
   const password = String(fd.get("password") ?? "");
   const role = str(fd, "role") as Role;
   const org = await getOrg(Number(fd.get("orgId")));
   const groupWide = fd.get("groupWide") === "1";
   if (!name || !org || !ROLES.includes(role)) return err(u, "required");
-  if (!/^[a-z0-9._-]{2,}$/.test(login)) return err(u, "loginRule");
+  if (!emailOk(login)) return err(u, "emailRule");
   if (!rolesForOrgKind(org.kind).includes(role)) return err(u, "roleMismatch");
   if (!canCreateUser(u, org, role, groupWide)) return err(u, "noAccess");
   if (password.length < 8) return err(u, "passwordShort");
-  if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [login])).length) return err(u, "loginTaken");
+  if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [login])).length) return err(u, "emailTaken");
   await q("INSERT INTO users (login, password_hash, name, position, role, org_id, group_wide, lang) VALUES (?,?,?,?,?,?,?,?)", [
     login, await bcrypt.hash(password, 10), name, str(fd, "position", 200), role, org.id, groupWide ? 1 : 0, u.lang,
   ]);
@@ -488,14 +608,31 @@ export async function removeSignatureAction() {
   revalidatePath("/", "layout");
 }
 
+/** Смена почты для входа. Нужен текущий пароль. */
+export async function changeEmailAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  const [row] = await q<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", [u.id]);
+  if (!(await bcrypt.compare(String(fd.get("current") ?? ""), row.password_hash))) return err(u, "wrongPassword");
+  if (!emailOk(email)) return err(u, "emailRule");
+  if ((await q("SELECT 1 AS x FROM users WHERE login = ? AND id <> ?", [email, u.id])).length) return err(u, "emailTaken");
+  await q("UPDATE users SET login = ? WHERE id = ?", [email, u.id]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "emailSaved") };
+}
+
 export async function changePasswordAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   const next = String(fd.get("next") ?? "");
   const [row] = await q<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", [u.id]);
   if (!(await bcrypt.compare(String(fd.get("current") ?? ""), row.password_hash))) return err(u, "wrongPassword");
   if (next.length < 8) return err(u, "passwordShort");
-  await q("UPDATE users SET password_hash = ? WHERE id = ?", [await bcrypt.hash(next, 10), u.id]);
-  return { ok: t(u.lang, "saved") };
+  if (!/\d/.test(next) || !/\D/.test(next)) return err(u, "passwordRule");
+  if (String(fd.get("next2") ?? next) !== next) return err(u, "passwordMismatch");
+  // Новый пароль завершает все прочие сессии; на этом устройстве сессия выдаётся заново.
+  await q("UPDATE users SET password_hash = ?, session_ver = session_ver + 1 WHERE id = ?", [await bcrypt.hash(next, 10), u.id]);
+  await startSession(u.id);
+  return { ok: t(u.lang, "passwordChanged") };
 }
 
 // ---------- Акт о нарушении ----------

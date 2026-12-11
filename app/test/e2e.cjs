@@ -1,6 +1,6 @@
 // Сквозная проверка полного цикла в браузере.
 // Запуск: собрать приложение, поднять его на BASE (по умолчанию http://localhost:3100)
-// с чистой папкой DATA_DIR и INSECURE_COOKIES=1, затем `node test/e2e.cjs`.
+// с чистой папкой DATA_DIR, SEED_DEMO=1 и INSECURE_COOKIES=1, затем `node test/e2e.cjs`.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -146,7 +146,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await tb.waitForSelector("td:has-text('ТОО «Проверка»')");
   await tb.goto(BASE + "/lists?tab=users");
   // На телефоне таблица показана карточками: заголовок столбца стоит подписью у каждой ячейки
-  await tb.waitForSelector("td[data-label='Логин']");
+  await tb.waitForSelector("td[data-label='Электронная почта']");
   await pto.goto(BASE + "/items/new");
   assert.ok(await pto.locator("option", { hasText: "ТОО «Проверка»" }).count());
 

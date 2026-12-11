@@ -89,7 +89,7 @@ export async function listCategories(includeInactive = false): Promise<Category[
 }
 
 export async function listUsers(): Promise<UserRow[]> {
-  const rows = await q(`SELECT u.*, o.name AS org_name FROM users u JOIN org o ON o.id = u.org_id ORDER BY o.name, u.name`);
+  const rows = await q(`SELECT u.*, o.name AS org_name FROM users u JOIN org o ON o.id = u.org_id WHERE u.pending = 0 AND u.removed = 0 ORDER BY o.name, u.name`);
   return rows.map((r) => ({
     id: r.id as number,
     login: r.login as string,
@@ -100,6 +100,31 @@ export async function listUsers(): Promise<UserRow[]> {
     orgName: r.org_name as string,
     groupWide: !!r.group_wide,
     active: !!r.active,
+  }));
+}
+
+export interface SignupRow {
+  id: number; email: string; name: string; position: string; phone: string; role: Role;
+  orgId: number; orgName: string; companyId: number; createdAt: string;
+}
+
+/** Заявки на регистрацию, ждущие подтверждения. companyId: компания группы, к которой относится организация. */
+export async function listSignups(): Promise<SignupRow[]> {
+  const rows = await q(
+    `SELECT u.*, o.name AS org_name, CASE WHEN o.kind = 'GROUP_COMPANY' THEN o.id ELSE o.parent_id END AS company_id
+     FROM users u JOIN org o ON o.id = u.org_id WHERE u.pending = 1 ORDER BY u.created_at`
+  );
+  return rows.map((r) => ({
+    id: r.id as number,
+    email: r.login as string,
+    name: r.name as string,
+    position: r.position as string,
+    phone: r.phone as string,
+    role: r.role as Role,
+    orgId: r.org_id as number,
+    orgName: r.org_name as string,
+    companyId: r.company_id as number,
+    createdAt: (r.created_at as string) ?? "",
   }));
 }
 

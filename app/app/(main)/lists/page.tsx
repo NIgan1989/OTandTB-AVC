@@ -2,17 +2,19 @@ import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
 import { notFound } from "next/navigation";
 import {
-  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
+  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, reviewSignupAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
   toggleActiveAction, updateCertTypeAction, updateProfessionAction,
 } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
-import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listUsers } from "@/lib/data";
+import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listSignups, listUsers } from "@/lib/data";
+import { OrgRolePicker } from "@/components/OrgRolePicker";
+import { signupOrgs } from "@/lib/signup";
 import { nameOf as docName } from "@/components/Workers";
-import { t, tk } from "@/lib/i18n";
-import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
+import { fmtDate, t, tk } from "@/lib/i18n";
+import { canCreateOrg, canCreateUser, canManageLists, canReviewSignup, ORG_KINDS, ROLES } from "@/lib/rules";
 
 const TABS = ["orgs", "users", "categories", "docs", "certs", "profs", "settings"] as const;
 
@@ -35,6 +37,9 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const parents = companies.filter((c) => canCreateOrg(u, "SUBCONTRACTOR", c.id));
   const kinds = ORG_KINDS.filter((k) => k !== "GROUP_COMPANY" || isAdmin);
   const users = (await listUsers()).filter((x) => orgs.some((o) => o.id === x.orgId));
+  const signups = (await listSignups()).filter((x) => canReviewSignup(u, x.companyId));
+  const signupPick = new Map<number, Awaited<ReturnType<typeof signupOrgs>>>();
+  for (const c of new Set(signups.map((x) => x.companyId))) signupPick.set(c, await signupOrgs(L, c, isAdmin));
   const userOrgs = orgs.filter((o) => o.active && canCreateUser(u, o, "STAFF", false));
   const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
   const categories = await listCategories(true);
@@ -85,7 +90,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       <PageHeader title={t(L, "navLists")} sub={t(L, "listsSub")} />
       <SubTabs active={tab} label={t(L, "navLists")} tabs={[
         { key: "orgs", href: "/lists", label: t(L, "orgs"), count: orgs.length },
-        { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: users.length },
+        { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: signups.length || users.length, warn: signups.length > 0 },
         { key: "categories", href: "/lists?tab=categories", label: t(L, "categories"), count: categories.length },
         { key: "docs", href: "/lists?tab=docs", label: t(L, "docSections"), count: docSections.length },
         { key: "certs", href: "/lists?tab=certs", label: t(L, "listsTabCerts"), count: certTypes.length },
@@ -141,6 +146,37 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       </section>
       )}
 
+      {tab === "users" && signups.length > 0 && (
+      <section className="card signups">
+        <h2>{t(L, "signupRequests")} <span className="pill orange">{signups.length}</span></h2>
+        <ul className="list">
+          {signups.map((x) => (
+            <li key={x.id} className="signup">
+              <div>
+                <b>{x.name}</b>
+                <div className="small muted">{x.position} · {x.email} · <a href={`tel:${x.phone.replace(/[^\d+]/g, "")}`}>{x.phone}</a></div>
+                <div className="small muted">
+                  {t(L, "signupAsked")}: {x.orgName}, {tk(L, "role", x.role)} · {fmtDate(x.createdAt)}
+                </div>
+                {x.role === "ADMIN" && <div className="small" style={{ color: "var(--orange, #c60)" }}>{t(L, "signupAdminNote")}</div>}
+              </div>
+              <ActionForm action={reviewSignupAction}>
+                <input type="hidden" name="id" value={x.id} />
+                <div className="grid2">
+                  <OrgRolePicker orgs={signupPick.get(x.companyId) ?? []} orgLabel={t(L, "org")} roleLabel={t(L, "role")}
+                    defaultOrg={x.orgId} defaultRole={x.role} />
+                </div>
+                <div className="row">
+                  <button className="btn small" name="decision" value="approve">{t(L, "signupApprove")}</button>
+                  <button className="btn ghost small" name="decision" value="reject" formNoValidate>{t(L, "signupReject")}</button>
+                </div>
+              </ActionForm>
+            </li>
+          ))}
+        </ul>
+      </section>
+      )}
+
       {tab === "users" && (
       <section className="card">
         <h2>{t(L, "users")}</h2>
@@ -148,7 +184,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <div className="scroll">
           <table>
             <thead>
-              <tr><th>{t(L, "fullName")}</th><th>{t(L, "login")}</th><th>{t(L, "role")}</th><th>{t(L, "org")}</th><th /></tr>
+              <tr><th>{t(L, "fullName")}</th><th>{t(L, "email")}</th><th>{t(L, "role")}</th><th>{t(L, "org")}</th><th /></tr>
             </thead>
             <tbody>
               {userRows.slice(from, to).map((x) => (
@@ -182,7 +218,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                   {roles.map((r) => <option key={r} value={r}>{tk(L, "role", r)}</option>)}
                 </select>
               </label>
-              <label className="field"><span>{t(L, "login")}</span><input type="text" name="login" required autoCapitalize="none" autoComplete="off" /></label>
+              <label className="field"><span>{t(L, "email")}</span><input type="email" name="login" required autoCapitalize="none" autoComplete="off" /></label>
               <label className="field"><span>{t(L, "password")}</span><input type="text" name="password" required minLength={8} autoComplete="off" /></label>
             </div>
             {isAdmin && (
