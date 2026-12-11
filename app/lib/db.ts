@@ -13,6 +13,8 @@ export type Q = <T = Row>(sql: string, params?: unknown[]) => Promise<T[]>;
 
 interface Driver {
   query: Q;
+  /** Несколько команд одним обращением к базе, без параметров. */
+  exec(sql: string): Promise<void>;
   tx<T>(fn: (q: Q) => Promise<T>): Promise<T>;
 }
 
@@ -31,6 +33,9 @@ async function pgDriver(url: string): Promise<Driver> {
   const pool = new Pool({ connectionString: u.toString(), max: 3, ssl: local ? undefined : { rejectUnauthorized: false } });
   return {
     query: async (sql, params = []) => (await pool.query(numbered(sql), params)).rows,
+    exec: async (sql) => {
+      await pool.query(sql);
+    },
     tx: async (fn) => {
       const c = await pool.connect();
       try {
@@ -62,6 +67,9 @@ async function embeddedDriver(): Promise<Driver> {
   await db.waitReady;
   return {
     query: async (sql, params = []) => (await db.query(numbered(sql), params)).rows as never,
+    exec: async (sql) => {
+      await db.exec(sql);
+    },
     tx: (fn) =>
       db.transaction((t) => fn(async (sql, params = []) => (await t.query(numbered(sql), params)).rows as never)) as never,
   };
@@ -632,10 +640,12 @@ async function open(): Promise<Driver> {
   // POSTGRES_URL задают готовые подключения баз в облаке, DATABASE_URL имеет приоритет.
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   const d = url ? await pgDriver(url) : await embeddedDriver();
+  // Таблицы создаются одним обращением к базе: раньше каждая команда шла отдельно,
+  // и при базе в другом регионе первый запуск занимал несколько секунд.
+  // Блокировка не даёт двум одновременным запускам создать таблицы и первые записи дважды.
+  await d.exec(`BEGIN; SELECT pg_advisory_xact_lock(7302); ${SCHEMA}; COMMIT;`);
   await d.tx(async (q) => {
-    // Блокировка, чтобы два одновременных запуска не создали таблицы и первые записи дважды.
     await q("SELECT pg_advisory_xact_lock(7302)");
-    for (const stmt of SCHEMA.split(";").map((x) => x.trim()).filter(Boolean)) await q(stmt);
     const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM org");
     if (n === 0) await seed(q);
     else await removeDemo(q);
