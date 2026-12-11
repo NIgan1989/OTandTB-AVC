@@ -5,7 +5,31 @@ import { useEffect } from "react";
 
 /** Страницы заполнения формы: нижняя панель прячется, кнопка отправки прижимается к низу экрана. */
 function isFocusPage(path: string): boolean {
-  return /\/(new|import|act)$/.test(path);
+  return /\/(new|import|act)$/.test(path) || path === "/ppe/issue";
+}
+
+/**
+ * Центральная кнопка нижней панели зависит от раздела (концепт мобильной версии):
+ * в форме это кнопка отправки, в разделе его главное действие («Добавить», «Выдать»),
+ * иначе «Сообщить о нарушении». Сама кнопка страницы встаёт на место центральной,
+ * поэтому действие не повторяется дважды, а нажатие и индикатор отправки работают как обычно.
+ */
+function pickFab() {
+  const root = document.documentElement;
+  const focus = root.hasAttribute("data-focus");
+  const src =
+    (focus ? document.querySelector<HTMLElement>("main .btn.submit") : null) ??
+    (!focus ? document.querySelector<HTMLElement>("main [data-fab], main .ph-actions > a.btn:not(.ghost)") : null);
+  document.querySelectorAll<HTMLElement>("[data-fab-src]").forEach((el) => {
+    if (el !== src) el.removeAttribute("data-fab-src");
+  });
+  if (src) {
+    src.setAttribute("data-fab-src", src.matches(".btn.submit") ? "submit" : "link");
+    const label = src.textContent?.trim() ?? "";
+    if (label && src.getAttribute("data-label") !== label) src.setAttribute("data-label", label);
+    if (label && !src.getAttribute("aria-label") && src.tagName === "A") src.setAttribute("title", label);
+  }
+  root.toggleAttribute("data-fab", Boolean(src));
 }
 
 /** Таблицы в карточки и прокрутка ряда вкладок к активной. Можно вызывать повторно. */
@@ -45,6 +69,7 @@ export function MobileEnhance() {
     const root = document.documentElement;
     root.toggleAttribute("data-focus", isFocusPage(path));
     enhance();
+    pickFab();
   }, [path]);
 
   // Вкладки и страницы справочников меняют только параметры адреса, а не путь:
@@ -55,7 +80,10 @@ export function MobileEnhance() {
     let raf = 0;
     const mo = new MutationObserver(() => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(enhance);
+      raf = requestAnimationFrame(() => {
+        enhance();
+        pickFab();
+      });
     });
     mo.observe(main, { childList: true, subtree: true });
     return () => {

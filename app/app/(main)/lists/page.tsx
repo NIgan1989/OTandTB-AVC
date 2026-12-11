@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+import { Award, Briefcase, Building2, FolderTree, KeyRound, Settings, Tags, Users } from "lucide-react";
 import Link from "next/link";
 import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
@@ -101,13 +101,13 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <Link href="/access" className="btn ghost small"><KeyRound size={16} aria-hidden />{t(L, "accTitle")}</Link>
       </PageHeader>
       <SubTabs active={tab} label={t(L, "navLists")} tabs={[
-        { key: "orgs", href: "/lists", label: t(L, "orgs"), count: orgs.length },
-        { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: signups.length || users.length, warn: signups.length > 0 },
-        { key: "categories", href: "/lists?tab=categories", label: t(L, "categories"), count: categories.length },
-        { key: "docs", href: "/lists?tab=docs", label: t(L, "docSections"), count: docSections.length },
-        { key: "certs", href: "/lists?tab=certs", label: t(L, "listsTabCerts"), count: certTypes.length },
-        { key: "profs", href: "/lists?tab=profs", label: t(L, "listsTabProfs"), count: profs.length },
-        { key: "settings", href: "/lists?tab=settings", label: t(L, "settings") },
+        { key: "orgs", href: "/lists", label: t(L, "orgs"), count: orgs.length, icon: Building2 },
+        { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: signups.length || users.length, warn: signups.length > 0, icon: Users },
+        { key: "categories", href: "/lists?tab=categories", label: t(L, "categories"), count: categories.length, icon: Tags },
+        { key: "docs", href: "/lists?tab=docs", label: t(L, "docSections"), count: docSections.length, icon: FolderTree },
+        { key: "certs", href: "/lists?tab=certs", label: t(L, "listsTabCerts"), count: certTypes.length, icon: Award },
+        { key: "profs", href: "/lists?tab=profs", label: t(L, "listsTabProfs"), count: profs.length, icon: Briefcase },
+        { key: "settings", href: "/lists?tab=settings", label: t(L, "settings"), icon: Settings },
       ]} />
 
       {tab === "orgs" && (

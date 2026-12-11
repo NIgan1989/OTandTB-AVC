@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Users } from "lucide-react";
+import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Stethoscope, Users, type LucideIcon } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
-import { CardHead, Empty, PageHeader, Pager, pagerLabels, Stat } from "@/components/ui";
+import { CardHead, Empty, PageHeader, Pager, pagerLabels, Stat, TabBody } from "@/components/ui";
 import { pageOf } from "@/lib/paging";
 import { CertPill, nameOf } from "@/components/Workers";
 import { requireUser } from "@/lib/auth";
@@ -44,11 +44,11 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
     const str = s.toString();
     return str ? `/workers?${str}` : "/workers";
   };
-  const tabs: [string, string][] = [
-    ["all", t(L, "all")],
-    ["bad", t(L, "wkProblems")],
-    ["soon", t(L, "wkSoonTab")],
-    ["para", t(L, "wkParamedics")],
+  const tabs: [string, string, LucideIcon][] = [
+    ["all", t(L, "all"), Users],
+    ["bad", t(L, "wkProblems"), ShieldAlert],
+    ["soon", t(L, "wkSoonTab"), AlarmClock],
+    ["para", t(L, "wkParamedics"), Stethoscope],
   ];
   const typeName = (id: number) => nameOf(L, types.find((x) => x.id === id) ?? { nameRu: "", nameKk: "" });
   const profName = (id: number) => {
@@ -63,7 +63,8 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         <Link href="/workers/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "wkAdd")}</Link>
       </PageHeader>
 
-      <div className="stats">
+      {/* На телефоне показатели повторяют вкладки ниже, поэтому там остаются только вкладки. */}
+      <div className="stats dup">
         <Stat icon={Users} label={t(L, "wkTotal")} value={inOrg.length} href={qs({ f: "all" })} />
         <Stat icon={ShieldAlert} tone="red" label={t(L, "wkProblems")} value={inOrg.filter(test("bad")).length} href={qs({ f: "bad" })} />
         <Stat icon={AlarmClock} tone="orange" label={t(L, "wkSoonTab")} value={inOrg.filter(test("soon")).length} href={qs({ f: "soon" })} />
@@ -77,19 +78,17 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         />
       </div>
 
-      <div className="tabs" role="tablist">
-        {tabs.map(([v, label]) => {
+      <div className="tabs ico" role="tablist">
+        {tabs.map(([v, label, icon]) => {
           const n = inOrg.filter(test(v)).length;
           return (
-            <Link key={v} href={qs({ f: v })} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined}>
-              {label}
-              <span className={`count ${v === "bad" && n > 0 && f !== v ? "red" : ""}`}>{n}</span>
+            <Link key={v} href={qs({ f: v })} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined} title={label}>
+              <TabBody icon={icon} label={label} count={n} red={v === "bad" && n > 0 && f !== v} />
             </Link>
           );
         })}
-        <Link href={qs({ f: "cover", q: undefined })} className={cov ? "on" : ""} aria-current={cov ? "page" : undefined}>
-          {t(L, "wkParaTitle")}
-          <span className={`count ${noPara.length > 0 && !cov ? "red" : ""}`}>{noPara.length}</span>
+        <Link href={qs({ f: "cover", q: undefined })} className={cov ? "on" : ""} aria-current={cov ? "page" : undefined} title={t(L, "wkParaTitle")}>
+          <TabBody icon={HeartPulse} label={t(L, "wkParaTitle")} count={noPara.length} red={noPara.length > 0 && !cov} />
         </Link>
       </div>
       {!cov && (<>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Building2, Check, ChevronLeft, ChevronRight, Minus, SearchX, UserRound } from "lucide-react";
+import { Building2, Check, ShieldCheck, Users, ChevronLeft, ChevronRight, Minus, SearchX, UserRound } from "lucide-react";
 import { setAccessAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { CardHead, Empty, PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
@@ -126,9 +126,9 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
       </PageHeader>
 
       <SubTabs active={tab} label={t(L, "accTitle")} tabs={[
-        { key: "orgs", href: urlWith("/access", {}), label: t(L, "accTabOrgs"), count: orgs.length },
-        { key: "users", href: urlWith("/access", { tab: "users" }), label: t(L, "users"), count: users.length },
-        { key: "roles", href: urlWith("/access", { tab: "roles" }), label: t(L, "accTabRoles") },
+        { key: "orgs", href: urlWith("/access", {}), label: t(L, "accTabOrgs"), count: orgs.length, icon: Building2 },
+        { key: "users", href: urlWith("/access", { tab: "users" }), label: t(L, "users"), count: users.length, icon: Users },
+        { key: "roles", href: urlWith("/access", { tab: "roles" }), label: t(L, "accTabRoles"), icon: ShieldCheck },
       ]} />
 
       {editor}

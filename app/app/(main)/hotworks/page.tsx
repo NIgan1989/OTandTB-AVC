@@ -1,5 +1,6 @@
 import { PageHeader, SubTabs } from "@/components/ui";
 import Link from "next/link";
+import { CalendarDays, Plus } from "lucide-react";
 import { notFound } from "next/navigation";
 import { addHotworkAction, cancelHotworkAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -36,8 +37,8 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
       <PageHeader className="noprint" title={t(L, "hotTitle")} sub={t(L, "hotSub")} />
       <div className="noprint">
         <SubTabs active={tab} label={t(L, "hotTitle")} tabs={[
-          { key: "day", href: date === today ? "/hotworks" : `/hotworks?date=${date}`, label: t(L, "hotTabDay"), count: list.length },
-          ...(orgs.length > 0 ? [{ key: "new", href: `/hotworks?tab=new&date=${formDate}`, label: t(L, "hotNew") }] : []),
+          { key: "day", href: date === today ? "/hotworks" : `/hotworks?date=${date}`, label: t(L, "hotTabDay"), count: list.length, icon: CalendarDays },
+          ...(orgs.length > 0 ? [{ key: "new", href: `/hotworks?tab=new&date=${formDate}`, label: t(L, "hotNew"), icon: Plus }] : []),
         ]} />
       </div>
 

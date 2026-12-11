@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Bell, ChevronLeft, EllipsisVertical, X } from "lucide-react";
 
 // Номер текущей записи истории внутри приложения. Хранится в самой записи истории,
 // поэтому переход назад возвращает прежний номер. Ноль: дальше назад только чужая страница.
@@ -24,13 +25,41 @@ function historyIndex(): number {
  * В разделах: логотип и аватар. Во вложенных страницах: кнопка «назад».
  * Когда крупный заголовок страницы уходит вверх при прокрутке, его текст появляется в строке.
  */
+interface PageAction { el: HTMLElement; label: string; svg: string }
+
+/**
+ * Второстепенные действия страницы (ссылки-кнопки в шапке и всё, что помечено data-more)
+ * на телефоне уходят в меню «⋯» верхней строки. Главное действие занимает центральную кнопку.
+ */
+function collectActions(): PageAction[] {
+  const els = Array.from(document.querySelectorAll<HTMLElement>(
+    "main .ph-actions > a, main .ph-actions > button, main .ph-actions > form, main [data-more]",
+  ));
+  const out: PageAction[] = [];
+  for (const el of els) {
+    if (el.hasAttribute("data-fab-src")) continue;
+    const target = el.tagName === "FORM" ? el.querySelector<HTMLElement>("button, a") : el;
+    const label = target?.textContent?.trim();
+    if (!target || !label) continue;
+    el.setAttribute("data-more-src", "");
+    out.push({ el: target, label, svg: target.querySelector("svg")?.outerHTML ?? "" });
+  }
+  document.querySelectorAll<HTMLElement>("[data-more-src]").forEach((el) => {
+    if (!els.includes(el) || el.hasAttribute("data-fab-src")) el.removeAttribute("data-more-src");
+  });
+  return out;
+}
+
 export function MobileTop({
-  roots, appName, backLabel, user,
+  roots, appName, backLabel, user, mine, labels,
 }: {
   roots: string[];
   appName: string;
   backLabel: string;
   user: { name: string; initials: string };
+  /** Сколько дел ждут действия пользователя: число на колокольчике. */
+  mine: number;
+  labels: { mine: string; more: string; close: string };
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -71,6 +100,28 @@ export function MobileTop({
     };
   }, [path]);
 
+  // Меню «⋯»: пересобирается, когда меняется страница или её содержимое.
+  const [actions, setActions] = useState<PageAction[]>([]);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    setMenu(false);
+    const main = document.querySelector("main");
+    if (!main) return;
+    let raf = 0;
+    const run = () => {
+      cancelAnimationFrame(raf);
+      // После выбора центральной кнопки, чтобы не взять её в меню.
+      raf = requestAnimationFrame(() => requestAnimationFrame(() => setActions(collectActions())));
+    };
+    run();
+    const mo = new MutationObserver(run);
+    mo.observe(main, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      mo.disconnect();
+    };
+  }, [path]);
+
   const goBack = (e: React.MouseEvent) => {
     if (idx > 0) {
       e.preventDefault();
@@ -79,7 +130,7 @@ export function MobileTop({
   };
 
   return (
-    <header className={`mtop ${scrolled ? "scrolled" : ""} ${shown ? "titled" : ""}`}>
+    <header className={`mtop ${isRoot ? "root" : ""} ${scrolled ? "scrolled" : ""} ${shown ? "titled" : ""}`}>
       {isRoot ? (
         <Link href="/" className="mtop-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -92,7 +143,49 @@ export function MobileTop({
         </Link>
       )}
       <div className="mtop-title" aria-hidden={!shown}>{title}</div>
-      <Link href="/profile" className="avatar" aria-label={user.name}>{user.initials}</Link>
+      <div className="mtop-end">
+        {actions.length > 0 && (
+          <button type="button" className="mtop-ib" aria-label={labels.more} title={labels.more} aria-expanded={menu} onClick={() => setMenu(true)}>
+            <EllipsisVertical size={22} aria-hidden />
+          </button>
+        )}
+        {isRoot && (
+          <>
+            <Link href="/items?f=mine" className="mtop-ib" aria-label={`${labels.mine}: ${mine}`} title={labels.mine}>
+              <Bell size={21} aria-hidden />
+              {mine > 0 && <span className="mtop-badge" aria-hidden>{mine > 99 ? "99+" : mine}</span>}
+            </Link>
+            <Link href="/profile" className="avatar" aria-label={user.name}>{user.initials}</Link>
+          </>
+        )}
+      </div>
+      {menu && createPortal(
+        <div className="sheet-wrap" onClick={() => setMenu(false)}>
+          <div className="sheet" role="dialog" aria-label={labels.more} onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <b>{labels.more}</b>
+              <button type="button" className="icon-btn" aria-label={labels.close} onClick={() => setMenu(false)}>
+                <X size={20} aria-hidden />
+              </button>
+            </div>
+            {actions.map((a, i) => (
+              <button
+                key={i}
+                type="button"
+                className="sheet-link"
+                onClick={() => {
+                  setMenu(false);
+                  a.el.click();
+                }}
+              >
+                <span className="sheet-ico" aria-hidden dangerouslySetInnerHTML={{ __html: a.svg }} />
+                <span>{a.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
     </header>
   );
 }

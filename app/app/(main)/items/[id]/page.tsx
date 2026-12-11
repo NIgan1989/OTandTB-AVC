@@ -78,7 +78,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         </dl>
         {(act || canMakeAct(u, it)) && (
           <p className="mt">
-            <Link className="btn ghost small" href={`/items/${it.id}/act`}>{t(L, act ? "actOpen" : "actMake")}</Link>
+            <Link className="btn ghost small" data-more href={`/items/${it.id}/act`}>{t(L, act ? "actOpen" : "actMake")}</Link>
           </p>
         )}
       </section>
@@ -102,7 +102,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <ActionForm action={issueAction}>
             <input type="hidden" name="id" value={it.id} />
             <IssueFields lang={L} today={todayKz()} />
-            <button className="btn wide">{t(L, "issue")}</button>
+            <button className="btn wide" data-fab>{t(L, "issue")}</button>
           </ActionForm>
           <details className="mt">
             <summary>{t(L, "reject")}</summary>
@@ -124,7 +124,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <ActionForm action={acknowledgeAction}>
             <input type="hidden" name="id" value={it.id} />
             <SignaturePad saved={u.signature} labels={sig} />
-            <button className="btn wide mt">{t(L, "acknowledge")}</button>
+            <button className="btn wide mt" data-fab>{t(L, "acknowledge")}</button>
           </ActionForm>
         </section>
       )}
@@ -142,7 +142,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               <span>{t(L, "fixComment")}</span>
               <textarea name="comment" rows={3} required />
             </label>
-            <button className="btn wide">{t(L, "submitFix")}</button>
+            <button className="btn wide" data-fab>{t(L, "submitFix")}</button>
           </ActionForm>
         </section>
       )}

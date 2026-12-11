@@ -116,16 +116,28 @@ export interface SubTab {
   count?: number;
   /** Подсветить счётчик красным, когда вкладка не открыта. */
   warn?: boolean;
+  /** Значок: на телефоне вкладка показывается значком вместо подписи. */
+  icon?: LucideIcon;
+}
+
+/** Содержимое вкладки: значок, подпись (на телефоне скрыта, если есть значок) и счётчик. */
+export function TabBody({ icon: Icon, label, count, red }: { icon?: LucideIcon; label: string; count?: number; red?: boolean }) {
+  return (
+    <>
+      {Icon && <Icon className="tab-ico" size={18} strokeWidth={2} aria-hidden />}
+      <span className="tab-label">{label}</span>
+      {count !== undefined && <span className={`count ${red ? "red" : ""}`}>{count}</span>}
+    </>
+  );
 }
 
 /** Подстраницы раздела вкладками: одна строка, на телефоне прокручивается вбок. */
 export function SubTabs({ tabs, active, label }: { tabs: SubTab[]; active: string; label?: string }) {
   return (
-    <nav className="tabs" aria-label={label}>
+    <nav className={`tabs ${tabs.every((x) => x.icon) ? "ico" : ""}`} aria-label={label}>
       {tabs.map((x) => (
-        <Link key={x.key} href={x.href} className={active === x.key ? "on" : ""} aria-current={active === x.key ? "page" : undefined}>
-          {x.label}
-          {x.count !== undefined && <span className={`count ${x.warn && x.count > 0 && active !== x.key ? "red" : ""}`}>{x.count}</span>}
+        <Link key={x.key} href={x.href} className={active === x.key ? "on" : ""} aria-current={active === x.key ? "page" : undefined} title={x.label}>
+          <TabBody icon={x.icon} label={x.label} count={x.count} red={Boolean(x.warn && x.count && active !== x.key)} />
         </Link>
       ))}
     </nav>

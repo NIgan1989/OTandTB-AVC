@@ -1,7 +1,7 @@
 import { Empty, PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { FilterSelect } from "@/components/FilterSelect";
 import { pageOf, urlWith } from "@/lib/paging";
-import { GraduationCap, Plus } from "lucide-react";
+import { CalendarClock, GraduationCap, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -28,8 +28,8 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
       </PageHeader>
 
       <SubTabs active={tab} label={t(L, "navBriefings")} tabs={[
-        { key: "journal", href: "/briefings", label: t(L, "brJournal"), count: all.length },
-        { key: "repeat", href: "/briefings?tab=repeat", label: t(L, "brRepeat"), count: late, warn: true },
+        { key: "journal", href: "/briefings", label: t(L, "brJournal"), count: all.length, icon: ListChecks },
+        { key: "repeat", href: "/briefings?tab=repeat", label: t(L, "brRepeat"), count: late, warn: true, icon: CalendarClock },
       ]} />
 
       {tab === "repeat" && (schedule.length === 0 ? (
