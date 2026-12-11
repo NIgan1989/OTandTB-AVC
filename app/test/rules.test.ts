@@ -255,3 +255,70 @@ test("срок пересмотра документа", () => {
   assert.equal(isReviewDue({ reviewOn: "2026-12-01", archived: true }, "2026-12-11"), false);
   assert.equal(isReviewDue({ reviewOn: null, archived: false }, "2026-12-11"), false);
 });
+
+// ---------- Наряды-допуски ----------
+import {
+  canWritePermit, canWritePermitFor, canSeePermit, canCancelPermit, canWorkOnPermit, canSignPermitStep, canAddPermitMember, canAddPermitShift,
+  type PermitRef, type PermitStep,
+} from "../lib/rules.ts";
+
+const permit = (p: Partial<PermitRef>): PermitRef => ({ orgId: 10, companyId: 1, createdBy: 6, status: "OPEN", ...p });
+
+test("наряд оформляют руководители и ТБ, но не рядовой работник и не механик", () => {
+  assert.equal(canWritePermit(tbAvc), true);
+  assert.equal(canWritePermit(subMgr), true);
+  assert.equal(canWritePermit(staffAvc), false);
+  assert.equal(canWritePermit(actor({ role: "MECHANIC" })), false);
+});
+
+test("наряд на организацию: своя, а компания группы и на своих субподрядчиков", () => {
+  const gidtek = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const eonSub = { id: 20, kind: "SUBCONTRACTOR" as const, parentId: 2 };
+  assert.equal(canWritePermitFor(tbAvc, gidtek), true);
+  assert.equal(canWritePermitFor(tbAvc, eonSub), false);
+  assert.equal(canWritePermitFor(tbGroup, eonSub), true);
+  assert.equal(canWritePermitFor(subMgr, gidtek), true);
+  assert.equal(canWritePermitFor(subMgr, { id: 11, kind: "SUBCONTRACTOR", parentId: 1 }), false);
+});
+
+test("видимость нарядов", () => {
+  assert.equal(canSeePermit(subMgr, permit({})), true);
+  assert.equal(canSeePermit(otherSub, permit({})), false);
+  assert.equal(canSeePermit(tbAvc, permit({})), true);
+  assert.equal(canSeePermit(tbEon, permit({})), false);
+  assert.equal(canSeePermit(tbGroup, permit({})), true);
+  assert.equal(canSeePermit(subWorker, permit({})), false);
+});
+
+test("аннулирование наряда", () => {
+  assert.equal(canCancelPermit(tbAvc, permit({})), true);
+  assert.equal(canCancelPermit(subMgr, permit({})), false);
+  assert.equal(canCancelPermit(subMgr, permit({ status: "DRAFT" })), true);
+  assert.equal(canCancelPermit(tbAvc, permit({ status: "CLOSED" })), false);
+  assert.equal(canCancelPermit(admin, permit({ status: "CANCELLED" })), false);
+});
+
+test("наряд ведут только пока он не закрыт", () => {
+  assert.equal(canWorkOnPermit(subMgr, permit({})), true);
+  assert.equal(canWorkOnPermit(subMgr, permit({ status: "CLOSED" })), false);
+  assert.equal(canWorkOnPermit(subWorker, permit({})), false);
+});
+
+test("порядок подписей в наряде как в бланке", () => {
+  const s = (...x: PermitStep[]) => new Set<PermitStep>(x);
+  assert.equal(canSignPermitStep("ISSUER", "DRAFT", s(), 0), false);
+  assert.equal(canSignPermitStep("ADMIT", "DRAFT", s("ISSUER"), 0), true);
+  assert.equal(canSignPermitStep("ADMIT", "DRAFT", s("ISSUER", "ADMIT"), 0), false);
+  assert.equal(canSignPermitStep("PRODUCER", "DRAFT", s("ISSUER"), 0), false);
+  assert.equal(canSignPermitStep("PRODUCER", "OPEN", s("ISSUER", "ADMIT"), 0), true);
+  assert.equal(canSignPermitStep("START", "OPEN", s("ISSUER", "ADMIT", "PRODUCER"), 0), false);
+  assert.equal(canSignPermitStep("START", "OPEN", s("ISSUER", "ADMIT", "PRODUCER"), 3), true);
+  assert.equal(canSignPermitStep("ACCEPT", "OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START"), 3), false);
+  assert.equal(canSignPermitStep("ACCEPT", "OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START", "HANDOVER"), 3), true);
+  assert.equal(canSignPermitStep("AGREE2", "DRAFT", s("ISSUER"), 0), false);
+  assert.equal(canSignPermitStep("MANAGER", "CLOSED", s("ISSUER"), 0), false);
+  assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT")), false);
+  assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT", "PRODUCER")), true);
+  assert.equal(canAddPermitShift("OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START")), true);
+  assert.equal(canAddPermitShift("OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START", "HANDOVER")), false);
+});

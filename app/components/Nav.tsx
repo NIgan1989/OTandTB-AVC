@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { MobileTop } from "@/components/MobileTop";
 import { MobileEnhance } from "@/components/MobileEnhance";
 import {
-  BookOpen, ChevronRight, Ellipsis, Flame, GraduationCap, HardHat, LayoutDashboard, Library, MessageSquareText, Plus, TriangleAlert, User, Users, X,
+  BookOpen, ChevronRight, Ellipsis, FileCheck2, Flame, GraduationCap, HardHat, LayoutDashboard, Library, MessageSquareText, Plus, TriangleAlert, User, Users, X,
 } from "lucide-react";
 
 const ICONS = {
@@ -16,6 +16,7 @@ const ICONS = {
   briefings: GraduationCap,
   ppe: HardHat,
   hot: Flame,
+  permits: FileCheck2,
   lists: BookOpen,
   feedback: MessageSquareText,
   docs: Library,

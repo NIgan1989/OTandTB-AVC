@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import {
   endSession, loginAllowed, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getWorker, listCertTypes, listOrgs, listProfessions, listPpe } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, listCertTypes, listOrgs, listProfessions, listPpe, PERMIT_TEXT_FIELDS } from "@/lib/data";
 import { nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, type Key } from "@/lib/i18n";
 import {
@@ -21,18 +21,20 @@ import {
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
   ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
   canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
+  canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit, canWritePermitFor,
+  PERMIT_FREE_STEPS, PERMIT_READY, PERMIT_STEPS, type PermitKind, type PermitStep,
   canUseFeedback,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
-import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
+import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableScheme, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: string } | null;
 
 const str = (fd: FormData, k: string, max = 4000) => String(fd.get(k) ?? "").trim().slice(0, max);
 const err = (u: SessionUser, k: Key): FormState => ({ error: t(u.lang, k) });
 
-function signatureFrom(fd: FormData): string | null {
-  const s = String(fd.get("signature") ?? "");
+function signatureFrom(fd: FormData, name = "signature"): string | null {
+  const s = String(fd.get(name) ?? "");
   return s.startsWith("data:image/png;base64,") && s.length > 200 && s.length < 400_000 ? s : null;
 }
 
@@ -1146,4 +1148,185 @@ export async function addDocSectionAction(_: FormState, fd: FormData): Promise<F
   await q("INSERT INTO doc_section (name_ru, name_kk) VALUES (?,?)", [nameRu, str(fd, "nameKk", 200)]);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "saved") };
+}
+
+// ---------- Наряды-допуски ----------
+
+const DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const dtFrom = (fd: FormData, k: string) => {
+  const v = str(fd, k, 20);
+  return DT.test(v) ? v.replace("T", " ") : null;
+};
+
+/** Единый сквозной номер наряда для всех видов: НД-год-порядковый. Под блокировкой, чтобы номера не повторялись. */
+async function nextPermitNumber(query: Q): Promise<string> {
+  await query("SELECT pg_advisory_xact_lock(7304)");
+  const year = todayKz().slice(0, 4);
+  const [row] = await query<{ n: number }>("SELECT COUNT(*)::int AS n FROM permit WHERE number LIKE ?", [`НД-${year}-%`]);
+  return `НД-${year}-${String(row.n + 1).padStart(4, "0")}`;
+}
+
+function schemeFrom(fd: FormData): File | null | "bad" {
+  const f = fd.get("scheme");
+  if (!(f instanceof File) || f.size === 0) return null;
+  return isAcceptableScheme(f) ? f : "bad";
+}
+
+export async function createPermitAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const kind = str(fd, "kind") as PermitKind;
+  if (!PERMIT_READY.includes(kind)) return err(u, "permTemplateMissing");
+  const org = await getOrg(Number(fd.get("orgId")));
+  if (!org || !org.active) return err(u, "required");
+  if (!canWritePermitFor(u, org)) return err(u, "noAccess");
+  const people = {
+    producerName: str(fd, "producerName", 200), producerInfo: str(fd, "producerInfo", 400),
+    admitterName: str(fd, "admitterName", 200), admitterPosition: str(fd, "admitterPosition", 200),
+    managerName: str(fd, "managerName", 200), managerPosition: str(fd, "managerPosition", 200),
+    issuerName: str(fd, "issuerName", 200), issuerPosition: str(fd, "issuerPosition", 200),
+  };
+  const data: Record<string, string> = {};
+  for (const k of PERMIT_TEXT_FIELDS) data[k] = str(fd, k, 6000);
+  if (!people.producerName || !people.admitterName || !people.managerName || !people.issuerName || !data.place) {
+    return err(u, "required");
+  }
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  const scheme = schemeFrom(fd);
+  if (scheme === "bad") return err(u, "permSchemeBad");
+  const stored = scheme ? await saveUpload(scheme) : null;
+  const companyId = responsibleCompanyId(u, org);
+  if (!companyId) return err(u, "noAccess");
+  const now = nowKz();
+  const id = await tx(async (query) => {
+    const number = await nextPermitNumber(query);
+    const [row] = await query<{ id: number }>(
+      `INSERT INTO permit (kind, number, org_id, company_id, producer_name, producer_info, admitter_name, admitter_position,
+         manager_name, manager_position, issuer_name, issuer_position, data, scheme_id, scheme_mime, created_by, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+      [kind, number, org.id, companyId, people.producerName, people.producerInfo, people.admitterName, people.admitterPosition,
+        people.managerName, people.managerPosition, people.issuerName, people.issuerPosition, JSON.stringify(data),
+        stored?.id ?? null, stored?.mime ?? null, u.id, now]
+    );
+    await query(
+      "INSERT INTO permit_sign (permit_id, step, full_name, position, signature, user_id, signed_at) VALUES (?,?,?,?,?,?,?)",
+      [row.id, "ISSUER", people.issuerName, people.issuerPosition, signature, u.id, now]
+    );
+    return row.id;
+  });
+  redirect(`/permits/${id}`);
+}
+
+async function permitForWork(u: SessionUser, fd: FormData) {
+  const p = await getPermit(u, Number(fd.get("id")));
+  return p && canWorkOnPermit(u, p) ? p : null;
+}
+
+export async function signPermitAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const p = await permitForWork(u, fd);
+  if (!p) return err(u, "noAccess");
+  const step = str(fd, "step") as PermitStep;
+  if (!PERMIT_STEPS.includes(step)) return err(u, "noAccess");
+  const parts = await getPermitParts(p.id);
+  if (!canSignPermitStep(step, p.status, new Set(parts.sign.keys()), parts.members.length)) return err(u, "permStepNotNow");
+  const signature = signatureFrom(fd);
+  if (!signature) return err(u, "needSignature");
+  // Участники наряда указаны один раз при оформлении и подставляются в подписи без перепечатывания.
+  let fullName = "", position = "";
+  if (PERMIT_FREE_STEPS.includes(step)) {
+    fullName = str(fd, "fullName", 200);
+    position = str(fd, "position", 200);
+  } else if (step === "MANAGER") {
+    [fullName, position] = [p.managerName, p.managerPosition];
+  } else if (step === "ADMIT" || step === "ACCEPT") {
+    [fullName, position] = [p.admitterName, p.admitterPosition];
+  } else {
+    [fullName, position] = [p.producerName, p.producerInfo];
+  }
+  if (!fullName) return err(u, "required");
+  const note = step === "MEASURES" ? str(fd, "note", 500) : "";
+  const at = step === "START" || step === "HANDOVER" ? dtFrom(fd, "at") : null;
+  if ((step === "START" || step === "HANDOVER") && !at) return err(u, "required");
+  const now = nowKz();
+  const ok = await tx(async (query) => {
+    const ins = await query(
+      `INSERT INTO permit_sign (permit_id, step, full_name, position, note, signature, user_id, signed_at)
+       VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (permit_id, step) DO NOTHING RETURNING id`,
+      [p.id, step, fullName, position, note, signature, u.id, now]
+    );
+    if (!ins.length) return false;
+    if (step === "ADMIT") await query("UPDATE permit SET status = 'OPEN', opened_at = ? WHERE id = ? AND status = 'DRAFT'", [now, p.id]);
+    if (step === "START") await query("UPDATE permit SET started_at = ? WHERE id = ?", [at, p.id]);
+    if (step === "HANDOVER") await query("UPDATE permit SET finished_at = ? WHERE id = ?", [at, p.id]);
+    if (step === "ACCEPT") await query("UPDATE permit SET status = 'CLOSED', closed_at = ? WHERE id = ? AND status = 'OPEN'", [now, p.id]);
+    return true;
+  });
+  if (!ok) return err(u, "actSignedAlready");
+  revalidatePath(`/permits/${p.id}`);
+  return { ok: t(u.lang, "actSignOk") };
+}
+
+export async function addPermitMemberAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const p = await permitForWork(u, fd);
+  if (!p) return err(u, "noAccess");
+  const parts = await getPermitParts(p.id);
+  if (!canAddPermitMember(p.status, new Set(parts.sign.keys()))) return err(u, "permStepNotNow");
+  const workAt = dtFrom(fd, "workAt");
+  const fullName = str(fd, "fullName", 200);
+  const worker = signatureFrom(fd, "signature");
+  const admitter = signatureFrom(fd, "admitterSignature");
+  if (!workAt || !fullName) return err(u, "required");
+  if (!worker || !admitter) return err(u, "needSignature");
+  await q(
+    `INSERT INTO permit_member (permit_id, work_at, full_name, profession, signature, admitter_signature, signed_at)
+     VALUES (?,?,?,?,?,?,?)`,
+    [p.id, workAt, fullName, str(fd, "profession", 200), worker, admitter, nowKz()]
+  );
+  revalidatePath(`/permits/${p.id}`);
+  return { ok: t(u.lang, "brSigned") };
+}
+
+export async function addPermitShiftAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const p = await permitForWork(u, fd);
+  if (!p) return err(u, "noAccess");
+  const parts = await getPermitParts(p.id);
+  if (!canAddPermitShift(p.status, new Set(parts.sign.keys()))) return err(u, "permStepNotNow");
+  const at = dtFrom(fd, "shiftAt");
+  const crew = Number(fd.get("crew"));
+  const names = [str(fd, "outName", 200), str(fd, "inName", 200), str(fd, "admitName", 200)];
+  const sigs = [signatureFrom(fd, "outSignature"), signatureFrom(fd, "inSignature"), signatureFrom(fd, "admitSignature")];
+  if (!at || !Number.isInteger(crew) || crew < 1 || crew > 500 || names.some((n) => !n)) return err(u, "required");
+  if (sigs.some((x) => !x)) return err(u, "needSignature");
+  await q(
+    `INSERT INTO permit_shift (permit_id, shift_at, out_name, out_signature, crew, in_name, in_signature, admit_name, admit_signature, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    [p.id, at, names[0], sigs[0], crew, names[1], sigs[1], names[2], sigs[2], nowKz()]
+  );
+  revalidatePath(`/permits/${p.id}`);
+  return { ok: t(u.lang, "permShiftAdded") };
+}
+
+export async function uploadPermitSchemeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const p = await permitForWork(u, fd);
+  if (!p) return err(u, "noAccess");
+  const scheme = schemeFrom(fd);
+  if (!scheme) return err(u, "required");
+  if (scheme === "bad") return err(u, "permSchemeBad");
+  const stored = await saveUpload(scheme);
+  await q("UPDATE permit SET scheme_id = ?, scheme_mime = ? WHERE id = ?", [stored.id, stored.mime, p.id]);
+  revalidatePath(`/permits/${p.id}`);
+  return { ok: t(u.lang, "permSchemeSaved") };
+}
+
+export async function cancelPermitAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const p = await getPermit(u, Number(fd.get("id")));
+  if (!p || !canCancelPermit(u, p)) return err(u, "noAccess");
+  await q("UPDATE permit SET status = 'CANCELLED', cancelled_at = ? WHERE id = ? AND status IN ('DRAFT','OPEN')", [nowKz(), p.id]);
+  revalidatePath(`/permits/${p.id}`);
+  return { ok: t(u.lang, "permCancelled") };
 }

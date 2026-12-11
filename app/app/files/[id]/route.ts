@@ -1,10 +1,10 @@
 import { getUser } from "@/lib/auth";
-import { getBriefing, getItem, getWorker } from "@/lib/data";
+import { getBriefing, getItem, getPermit, getWorker } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
 import { canUseFeedback } from "@/lib/rules";
 
-// Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу.
+// Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу, схема к наряду-допуску.
 // Документы базы инструкций видят все вошедшие пользователи.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const u = await getUser();
@@ -35,6 +35,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           if (kb) {
             mime = kb.file_mime;
             fileName = kb.file_name;
+          } else {
+            const [scheme] = await q<{ id: number; scheme_mime: string }>("SELECT id, scheme_mime FROM permit WHERE scheme_id = ?", [id]);
+            if (scheme && (await getPermit(u, scheme.id))) mime = scheme.scheme_mime;
           }
         }
       }
