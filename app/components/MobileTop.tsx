@@ -5,8 +5,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
-// Сколько переходов было внутри приложения: если ноль, «назад» ведёт в раздел, а не из приложения.
-let inAppSteps = -1;
+// Номер текущей записи истории внутри приложения. Хранится в самой записи истории,
+// поэтому переход назад возвращает прежний номер. Ноль: дальше назад только чужая страница.
+let lastIdx = -1;
+function historyIndex(): number {
+  const st = window.history.state ?? {};
+  if (typeof st.otIdx === "number") {
+    lastIdx = st.otIdx;
+    return st.otIdx;
+  }
+  lastIdx += 1;
+  window.history.replaceState({ ...st, otIdx: lastIdx }, "");
+  return lastIdx;
+}
 
 /**
  * Верхняя строка на телефоне, как в приложениях iOS и Android.
@@ -32,8 +43,9 @@ export function MobileTop({
   const section = "/" + (path.split("/")[1] ?? "");
   const fallback = roots.includes(section) && section !== path ? section : "/";
 
+  const [idx, setIdx] = useState(0);
   useEffect(() => {
-    inAppSteps += 1;
+    setIdx(historyIndex());
   }, [path]);
 
   useEffect(() => {
@@ -60,7 +72,7 @@ export function MobileTop({
   }, [path]);
 
   const goBack = (e: React.MouseEvent) => {
-    if (inAppSteps > 0 && window.history.length > 1) {
+    if (idx > 0) {
       e.preventDefault();
       router.back();
     }
