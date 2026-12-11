@@ -21,6 +21,7 @@ import {
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
   ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
   canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
+  canUseFeedback,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
@@ -1004,6 +1005,29 @@ export async function removeKorgauAction(fd: FormData) {
   revalidatePath("/", "layout");
   redirect(`/workers/${k.worker_id}`);
 }
+
+// ---------- Замечания по проекту ----------
+
+export async function addFeedbackAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canUseFeedback(u)) return err(u, "noAccess");
+  const description = str(fd, "description");
+  const page = str(fd, "page", 200);
+  if (!description) return err(u, "required");
+  const shots = imagesFrom(fd);
+  const now = nowKz();
+  const [{ id }] = await q<{ id: number }>(
+    "INSERT INTO feedback (user_id, page, description, created_at, updated_at) VALUES (?,?,?,?,?) RETURNING id",
+    [u.id, page, description, now, now]
+  );
+  for (const f of shots) {
+    const saved = await saveUpload(f);
+    await q("INSERT INTO feedback_file (id, feedback_id, mime) VALUES (?,?,?)", [saved.id, id, saved.mime]);
+  }
+  revalidatePath("/feedback");
+  return { ok: t(u.lang, "fbSent") };
+}
+
 // ---------- База инструкций заказчика ----------
 
 const dateOrNull = (fd: FormData, k: string) => {

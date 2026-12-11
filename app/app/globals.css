@@ -578,6 +578,15 @@ details[open] > summary ~ * { animation: page-in .22s var(--ease) both; }
 .wk-prob { font-size: 13px; color: var(--red); margin-top: 4px; line-height: 1.35; }
 .wk-prob.soon { color: var(--orange); }
 
+/* Замечания по платформе */
+.list li.fb { padding: 16px 0; }
+.fb-text { margin: 6px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb .gallery { margin-bottom: 8px; }
+.fb .gallery a { width: 96px; height: 72px; border-radius: 10px; }
+.fb-reply { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border-left: 3px solid var(--brand); }
+.fb-reply b { font: 600 12px/1.2 var(--head); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.fb-reply p { margin: 6px 0; white-space: pre-wrap; }
+
 /* ---------- База инструкций ---------- */
 .grid3 { display: grid; gap: 0 12px; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

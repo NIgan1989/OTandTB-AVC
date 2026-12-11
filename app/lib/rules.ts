@@ -393,6 +393,15 @@ export function parseCsv(text: string): string[][] {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((r) => r.some((x) => x.trim()));
 }
+
+// ---------- Замечания по проекту ----------
+
+export type FeedbackStatus = "NEW" | "IN_WORK" | "DONE" | "DECLINED";
+export const FEEDBACK_STATUSES: FeedbackStatus[] = ["NEW", "IN_WORK", "DONE", "DECLINED"];
+
+/** Замечания по работе платформы пишут и читают специалисты ТБ (свои и подрядчиков) и администратор. */
+export const canUseFeedback = (a: Actor) => a.role === "ADMIN" || a.role === "TB" || a.role === "SUB_TB";
+
 // ---------- База инструкций заказчика ----------
 
 /** Читают базу все пользователи платформы; пополняют и правят инженеры ТБ компаний группы и администратор. */
