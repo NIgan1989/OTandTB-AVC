@@ -26,6 +26,8 @@ import {
   canUseFeedback, canReviewSignup, BASE_ROLE,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
+import { SECTIONS, sectionAllowed } from "@/lib/access";
+import { addDays, EDIT_BACK_DAYS, isDay } from "@/lib/attendance";
 import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableScheme, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: string } | null;
@@ -381,6 +383,7 @@ export async function reviewAction(_: FormState, fd: FormData): Promise<FormStat
 
 export async function createBriefingAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "briefings"))) return err(u, "noAccess");
   const type = str(fd, "type") as BriefingType;
   const org = await getOrg(Number(fd.get("orgId")));
   const topic = str(fd, "topic");
@@ -404,6 +407,7 @@ export async function createBriefingAction(_: FormState, fd: FormData): Promise<
 /** Видео к инструктажу: файл или ссылка. Прикрепляет проводящий, пока запись открыта. */
 export async function setBriefingVideoAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "briefings"))) return err(u, "noAccess");
   const b = await getBriefing(u, Number(fd.get("id")));
   if (!b || !canEditBriefing(u, b)) return err(u, "noAccess");
   const file = fd.get("video");
@@ -424,6 +428,7 @@ export async function setBriefingVideoAction(_: FormState, fd: FormData): Promis
 /** Работник расписывается пальцем на устройстве проводящего инструктаж. */
 export async function addAttendeeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "briefings"))) return err(u, "noAccess");
   const b = await getBriefing(u, Number(fd.get("id")));
   if (!b || !canEditBriefing(u, b)) return err(u, "noAccess");
   const fullName = str(fd, "fullName", 200);
@@ -439,6 +444,7 @@ export async function addAttendeeAction(_: FormState, fd: FormData): Promise<For
 
 export async function closeBriefingAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "briefings"))) return err(u, "noAccess");
   const b = await getBriefing(u, Number(fd.get("id")));
   if (!b || !canEditBriefing(u, b)) return err(u, "noAccess");
   if (b.attendees === 0) return err(u, "brNeedAttendee");
@@ -469,6 +475,7 @@ const qtyFrom = (fd: FormData) => {
 /** Новая позиция склада СИЗ, сразу с начальным остатком. */
 export async function addPpeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
   const org = await getOrg(Number(fd.get("orgId")));
   const name = str(fd, "name", 200);
   const unit = str(fd, "unit", 20) || "шт";
@@ -488,6 +495,7 @@ export async function addPpeAction(_: FormState, fd: FormData): Promise<FormStat
 
 export async function receivePpeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
   const p = (await listPpe(u)).find((x) => x.id === Number(fd.get("ppeId")));
   if (!p) return err(u, "noAccess");
   const qty = qtyFrom(fd);
@@ -502,6 +510,7 @@ export async function receivePpeAction(_: FormState, fd: FormData): Promise<Form
 /** Выдача СИЗ работнику под его подпись пальцем. Больше остатка выдать нельзя. */
 export async function issuePpeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
   const ppeId = Number(fd.get("ppeId"));
   const qty = qtyFrom(fd);
   const name = str(fd, "recipientName", 200);
@@ -703,6 +712,7 @@ export async function signActAction(_: FormState, fd: FormData): Promise<FormSta
 
 export async function addHotworkAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "hotworks"))) return err(u, "noAccess");
   const org = await getOrg(Number(fd.get("orgId")));
   const kind = str(fd, "kind") as HotworkKind;
   const workDate = str(fd, "workDate");
@@ -726,6 +736,7 @@ export async function addHotworkAction(_: FormState, fd: FormData): Promise<Form
 
 export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "hotworks"))) return err(u, "noAccess");
   const h = await getHotwork(u, Number(fd.get("id")));
   if (!h || !canCancelHotwork(u, h)) return err(u, "noAccess");
   await q("UPDATE hotwork SET cancelled = 1 WHERE id = ?", [h.id]);
@@ -812,6 +823,7 @@ async function findWorker(query: Q, orgId: number, iin: string, name: string): P
 
 export async function createWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
   const org = await getOrg(Number(fd.get("orgId")));
   const name = str(fd, "fullName", 200);
   const iin = str(fd, "iin", 20).replace(/\s/g, "");
@@ -836,6 +848,7 @@ export async function createWorkerAction(_: FormState, fd: FormData): Promise<Fo
 
 export async function updateWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
   const w = await getWorker(u, Number(fd.get("id")));
   if (!w) return err(u, "noAccess");
   const name = str(fd, "fullName", 200);
@@ -861,6 +874,7 @@ export async function updateWorkerAction(_: FormState, fd: FormData): Promise<Fo
 /** Уволен или вернулся: запись не удаляется, чтобы сохранилась история документов. */
 export async function toggleWorkerAction(fd: FormData) {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return;
   const w = await getWorker(u, Number(fd.get("id")));
   if (!w) return;
   await q("UPDATE worker SET active = 1 - active WHERE id = ?", [w.id]);
@@ -869,6 +883,7 @@ export async function toggleWorkerAction(fd: FormData) {
 
 export async function addCertAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
   const w = await getWorker(u, Number(fd.get("workerId")));
   if (!w) return err(u, "noAccess");
   const type = (await listCertTypes()).find((x) => x.id === Number(fd.get("typeId")));
@@ -897,6 +912,7 @@ export async function addCertAction(_: FormState, fd: FormData): Promise<FormSta
 /** Ошибочно внесённый документ скрывается, но остаётся в базе. */
 export async function removeCertAction(fd: FormData) {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return;
   const [c] = await q<{ worker_id: number }>("SELECT worker_id FROM worker_cert WHERE id = ?", [Number(fd.get("id"))]);
   if (!c || !(await getWorker(u, c.worker_id))) return;
   await q("UPDATE worker_cert SET removed = 1 WHERE id = ?", [Number(fd.get("id"))]);
@@ -913,6 +929,7 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/[^a-z�
  */
 export async function importWorkersAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
   const L = u.lang;
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return err(u, "required");
@@ -958,7 +975,7 @@ export async function importWorkersAction(_: FormState, fd: FormData): Promise<F
     const r = rows[n];
     const line = String(n + 1);
     const name = cell(r, cName).replace(/\s+/g, " ").slice(0, 200);
-    if (!name) continue;
+    if (!name || /\(пример/i.test(name)) continue;
     const iinRaw = cell(r, cIin).replace(/\D/g, "");
     const iin = iinRaw.length === 11 ? "0" + iinRaw : iinRaw; // Excel теряет ведущий ноль
     if (iin && !isIin(iin)) { bad.push(`${line}: ${t(L, "wkBadIin")}`); continue; }
@@ -1097,6 +1114,7 @@ const idxFrom = (fd: FormData, k: string, max: number) =>
 /** Новая карта в личное дело: заполненная в системе, или скан бумажной карты, или и то и другое. */
 export async function createKorgauAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
   const w = await getWorker(u, Number(fd.get("workerId")));
   if (!w) return err(u, "noAccess");
   const date = str(fd, "date");
@@ -1129,6 +1147,7 @@ export async function createKorgauAction(_: FormState, fd: FormData): Promise<Fo
 /** Раздел ответственного лица ПБ, ОТиООС и регистрация в ЭБД заполняются после подачи карты. */
 export async function reviewKorgauAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
   const [k] = await q<{ worker_id: number }>("SELECT worker_id FROM korgau WHERE id = ? AND removed = 0", [Number(fd.get("id"))]);
   if (!k || !(await getWorker(u, k.worker_id))) return err(u, "noAccess");
   const respDate = str(fd, "respDate");
@@ -1142,6 +1161,7 @@ export async function reviewKorgauAction(_: FormState, fd: FormData): Promise<Fo
 
 export async function removeKorgauAction(fd: FormData) {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return;
   const [k] = await q<{ worker_id: number }>("SELECT worker_id FROM korgau WHERE id = ?", [Number(fd.get("id"))]);
   if (!k || !(await getWorker(u, k.worker_id))) return;
   await q("UPDATE korgau SET removed = 1 WHERE id = ?", [Number(fd.get("id"))]);
@@ -1315,6 +1335,7 @@ function schemeFrom(fd: FormData): File | null | "bad" {
 
 export async function createPermitAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
   const kind = str(fd, "kind") as PermitKind;
   if (!PERMIT_READY.includes(kind)) return err(u, "permTemplateMissing");
   const org = await getOrg(Number(fd.get("orgId")));
@@ -1365,6 +1386,7 @@ async function permitForWork(u: SessionUser, fd: FormData) {
 
 export async function signPermitAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
   const p = await permitForWork(u, fd);
   if (!p) return err(u, "noAccess");
   const step = str(fd, "step") as PermitStep;
@@ -1410,6 +1432,7 @@ export async function signPermitAction(_: FormState, fd: FormData): Promise<Form
 
 export async function addPermitMemberAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
   const p = await permitForWork(u, fd);
   if (!p) return err(u, "noAccess");
   const parts = await getPermitParts(p.id);
@@ -1431,6 +1454,7 @@ export async function addPermitMemberAction(_: FormState, fd: FormData): Promise
 
 export async function addPermitShiftAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
   const p = await permitForWork(u, fd);
   if (!p) return err(u, "noAccess");
   const parts = await getPermitParts(p.id);
@@ -1452,6 +1476,7 @@ export async function addPermitShiftAction(_: FormState, fd: FormData): Promise<
 
 export async function uploadPermitSchemeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
   const p = await permitForWork(u, fd);
   if (!p) return err(u, "noAccess");
   const scheme = schemeFrom(fd);
@@ -1465,9 +1490,83 @@ export async function uploadPermitSchemeAction(_: FormState, fd: FormData): Prom
 
 export async function cancelPermitAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
   const p = await getPermit(u, Number(fd.get("id")));
   if (!p || !canCancelPermit(u, p)) return err(u, "noAccess");
   await q("UPDATE permit SET status = 'CANCELLED', cancelled_at = ? WHERE id = ? AND status IN ('DRAFT','OPEN')", [nowKz(), p.id]);
   revalidatePath(`/permits/${p.id}`);
   return { ok: t(u.lang, "permCancelled") };
+}
+
+// ---------- Выход на работу ----------
+
+/** Сохраняет список вышедших на работу за день: отмеченные добавляются, снятые убираются. */
+export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const org = await getOrg(Number(fd.get("orgId")));
+  if (!org || !canManageWorkers(u, org)) return err(u, "noAccess");
+  const day = str(fd, "day", 10);
+  const today = todayKz();
+  if (!isDay(day) || day > today) return err(u, "calBadDay");
+  if (!canManageLists(u) && day < addDays(today, -EDIT_BACK_DAYS)) return err(u, "calTooOld");
+  const ids = [...new Set(fd.getAll("w").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const own = await q<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND active = 1 AND id = ANY(?::int[])", [org.id, ids]);
+  const ok = own.map((r) => r.id);
+  await tx(async (query) => {
+    await query("DELETE FROM attendance WHERE org_id = ? AND day = ? AND NOT (worker_id = ANY(?::int[]))", [org.id, day, ok]);
+    const now = nowKz();
+    for (const id of ok) {
+      // Если сотрудника в этот день уже отметила другая организация, отметка переходит к этой.
+      await query(
+        `INSERT INTO attendance (day, worker_id, org_id, marked_by, marked_at) VALUES (?,?,?,?,?)
+         ON CONFLICT (day, worker_id) DO UPDATE SET org_id = excluded.org_id, marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
+        [day, id, org.id, u.id, now]
+      );
+    }
+  });
+  revalidatePath("/calendar");
+  return { ok: t(u.lang, "calSaved").replace("{n}", String(ok.length)) };
+}
+
+// ---------- Доступ к разделам ----------
+
+/**
+ * Инженер ТБ открывает или закрывает разделы организации или пользователю своей компании.
+ * Значение «role» убирает правило, и снова действует настройка роли.
+ */
+export async function setAccessAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const kind = str(fd, "kind") === "USER" ? "USER" : "ORG";
+  const id = Number(fd.get("id"));
+  let companyId: number | null = null;
+  if (kind === "ORG") {
+    const org = await getOrg(id);
+    if (!org) return err(u, "noAccess");
+    companyId = org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
+  } else {
+    const [row] = await q<{ org_id: number; role: string }>("SELECT org_id, role FROM users WHERE id = ? AND removed = 0", [id]);
+    if (!row || row.role === "ADMIN" || id === u.id) return err(u, "noAccess");
+    const org = await getOrg(row.org_id);
+    companyId = org ? (org.kind === "GROUP_COMPANY" ? org.id : org.parentId) : null;
+  }
+  if (companyId === null || !canReviewSignup(u, companyId)) return err(u, "noAccess");
+  const scope = u.role === "ADMIN" || u.groupWide ? null : u.orgId;
+  await tx(async (query) => {
+    for (const s of SECTIONS) {
+      const v = str(fd, `s_${s}`);
+      if (v === "on" || v === "off") {
+        await query(
+          `INSERT INTO access_rule (kind, subject_id, section, allowed, scope_company_id, set_by, set_at) VALUES (?,?,?,?,?,?,?)
+           ON CONFLICT (kind, subject_id, section) DO UPDATE SET allowed = excluded.allowed, scope_company_id = excluded.scope_company_id,
+           set_by = excluded.set_by, set_at = excluded.set_at`,
+          [kind, id, s, v === "on" ? 1 : 0, scope, u.id, nowKz()]
+        );
+      } else if (v === "role") {
+        await query("DELETE FROM access_rule WHERE kind = ? AND subject_id = ? AND section = ?", [kind, id, s]);
+      }
+    }
+  });
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
 }

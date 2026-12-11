@@ -443,6 +443,27 @@ CREATE TABLE IF NOT EXISTS korgau (
   removed INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS korgau_worker ON korgau(worker_id);
+-- Выход на работу: кого руководитель организации отметил вышедшим в этот день. Организация запоминается на день отметки.
+CREATE TABLE IF NOT EXISTS attendance (
+  day TEXT NOT NULL,
+  worker_id INTEGER NOT NULL REFERENCES worker(id),
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  marked_by INTEGER NOT NULL REFERENCES users(id),
+  marked_at TEXT NOT NULL,
+  PRIMARY KEY (day, worker_id)
+);
+CREATE INDEX IF NOT EXISTS attendance_org_day ON attendance(org_id, day);
+-- Доступ к разделам: открыть или закрыть раздел организации (ORG) или пользователю (USER).
+CREATE TABLE IF NOT EXISTS access_rule (
+  kind TEXT NOT NULL CHECK (kind IN ('ORG','USER')),
+  subject_id INTEGER NOT NULL,
+  section TEXT NOT NULL,
+  allowed INTEGER NOT NULL,
+  scope_company_id INTEGER REFERENCES org(id),
+  set_by INTEGER NOT NULL REFERENCES users(id),
+  set_at TEXT NOT NULL,
+  PRIMARY KEY (kind, subject_id, section)
+);
 CREATE INDEX IF NOT EXISTS worker_org ON worker(org_id);
 CREATE INDEX IF NOT EXISTS worker_cert_worker ON worker_cert(worker_id);
 CREATE INDEX IF NOT EXISTS briefing_org ON briefing(org_id);
