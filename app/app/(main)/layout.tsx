@@ -18,9 +18,11 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     { href: "/items", label: t(L, "navItems"), icon: "items" },
   ];
   if (u.role !== "STAFF") {
+    items.push({ href: "/workers", label: t(L, "navWorkers"), icon: "workers" });
     items.push({ href: "/briefings", label: t(L, "navBriefings"), icon: "briefings" });
     items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
   }
+  items.push({ href: "/docs", label: t(L, "navDocs"), icon: "docs" });
   if (canSubmitHotwork(u)) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
   if (canWritePermit(u)) items.push({ href: "/permits", label: t(L, "navPermits"), icon: "permits" });
   if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });

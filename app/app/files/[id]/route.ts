@@ -1,23 +1,45 @@
 import { getUser } from "@/lib/auth";
-import { getBriefing, getItem, getPermit } from "@/lib/data";
+import { getBriefing, getItem, getPermit, getWorker } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
 
 // Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу, схема к наряду-допуску.
+// Документы базы инструкций видят все вошедшие пользователи.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const u = await getUser();
   if (!u) return new Response(null, { status: 401 });
   const { id } = await params;
   let mime: string | null = null;
+  let fileName: string | null = null;
   const [photo] = await q<{ item_id: number; mime: string }>("SELECT item_id, mime FROM photo WHERE id = ?", [id]);
   if (photo) {
     if (await getItem(u, photo.item_id)) mime = photo.mime;
   } else {
     const [video] = await q<{ id: number; video_mime: string }>("SELECT id, video_mime FROM briefing WHERE video_id = ?", [id]);
     if (video && (await getBriefing(u, video.id))) mime = video.video_mime;
-    else {
-      const [scheme] = await q<{ id: number; scheme_mime: string }>("SELECT id, scheme_mime FROM permit WHERE scheme_id = ?", [id]);
-      if (scheme && (await getPermit(u, scheme.id))) mime = scheme.scheme_mime;
+    else if (!video) {
+      // Скан удостоверения видят те, кто вправе вести карточку сотрудника.
+      const [doc] = await q<{ worker_id: number; file_mime: string }>("SELECT worker_id, file_mime FROM worker_cert WHERE file_id = ?", [id]);
+      if (doc && (await getWorker(u, doc.worker_id))) mime = doc.file_mime;
+      if (!doc) {
+        const [card] = await q<{ worker_id: number; scan_mime: string }>("SELECT worker_id, scan_mime FROM korgau WHERE scan_id = ?", [id]);
+        if (card && (await getWorker(u, card.worker_id))) mime = card.scan_mime;
+        if (!card) {
+          // Документ базы инструкций или его прежняя редакция: база открыта всем пользователям платформы.
+          const [kb] = await q<{ file_mime: string; file_name: string }>(
+            `SELECT file_mime, file_name FROM doc WHERE file_id = ?
+             UNION ALL SELECT file_mime, file_name FROM doc_version WHERE file_id = ?`,
+            [id, id]
+          );
+          if (kb) {
+            mime = kb.file_mime;
+            fileName = kb.file_name;
+          } else {
+            const [scheme] = await q<{ id: number; scheme_mime: string }>("SELECT id, scheme_mime FROM permit WHERE scheme_id = ?", [id]);
+            if (scheme && (await getPermit(u, scheme.id))) mime = scheme.scheme_mime;
+          }
+        }
+      }
     }
   }
   if (!mime) return new Response(null, { status: 404 });
@@ -29,6 +51,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
   };
+  if (fileName) {
+    // PDF и картинки открываются в браузере, Word и Excel скачиваются с исходным именем.
+    const inline = mime === "application/pdf" || mime.startsWith("image/");
+    headers["Content-Disposition"] = `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  }
   // Видеоплееры, особенно на iPhone, запрашивают файл частями.
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (range && (range[1] || range[2])) {

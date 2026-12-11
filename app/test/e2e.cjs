@@ -198,17 +198,19 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal((await mech.goto(brUrl)).status(), 404);
   assert.equal((await pto.goto(BASE + "/briefings")).status(), 404);
 
-  // 10. СИЗ: позиция с остатком, выдача под подпись, больше остатка выдать нельзя
-  await subtb.goto(BASE + "/ppe");
-  await subtb.locator("summary", { hasText: "Новая позиция" }).click();
+  // 10. СИЗ: подстраницы Склад / Выдать / Журнал / Приход; позиция с остатком, выдача под подпись, больше остатка выдать нельзя
+  await subtb.goto(BASE + "/ppe/receive");
   const addForm = subtb.locator("form", { has: subtb.locator('input[name="minQty"]') });
   await addForm.locator('input[name="name"]').fill("Каска защитная");
   await addForm.locator('input[name="qty"]').fill("10");
   await addForm.locator('input[name="minQty"]').fill("8");
   await addForm.locator("button.btn").click();
-  await subtb.waitForSelector("td:has-text('Каска защитная')");
+  await subtb.waitForSelector("text=Сохранено");
+  await subtb.goto(BASE + "/ppe");
+  await subtb.locator(".stock-list li", { hasText: "Каска защитная" }).locator("a", { hasText: "Выдать" }).click();
+  await subtb.waitForURL(/\/ppe\/issue\?ppe=\d+/);
   const issueForm = subtb.locator("form", { has: subtb.locator('input[name="recipientName"]') });
-  await issueForm.locator("select").selectOption({ index: 1 });
+  assert.notEqual(await issueForm.locator("select").inputValue(), "");
   await issueForm.locator('input[name="qty"]').fill("50");
   await issueForm.locator('input[name="recipientName"]').fill("Работник Первый");
   await sign(subtb);
@@ -216,7 +218,10 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await subtb.waitForSelector("text=На складе меньше, чем вы выдаёте");
   await issueForm.locator('input[name="qty"]').fill("3");
   await issueForm.locator("button.btn.wide").click();
-  await subtb.waitForSelector("section:has-text('Кому выдано') td:has-text('Работник Первый')");
+  await subtb.waitForSelector(".mini-list :text('Работник Первый')");
+  await subtb.goto(BASE + "/ppe/journal");
+  await subtb.waitForSelector(".stock-list li:has-text('Работник Первый')");
+  await subtb.goto(BASE + "/ppe");
   const row = await subtb.locator("tr", { hasText: "Каска защитная" }).first().textContent();
   assert.match(row, /10\s*3\s*7/);
   assert.match(row, /Мало/);
@@ -225,7 +230,8 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.match(await tb.textContent("main"), /Каска защитная/);
   await mech.goto(BASE + "/ppe");
   assert.doesNotMatch(await mech.textContent("main"), /Каска защитная/);
-  assert.equal((await pto.goto(BASE + "/ppe")).status(), 404);
+  for (const sub of ["", "/issue", "/journal", "/receive"])
+    assert.equal((await pto.goto(BASE + "/ppe" + sub)).status(), 404);
 
   // 11. Акт о нарушении: составляет ТБ, работник и представитель расписываются, чужие не видят
   await tb.goto(url + "/act");
@@ -291,6 +297,73 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal((await submaster.goto(BASE + "/lists")).status(), 404);
   await pto.goto(BASE + "/profile");
   assert.doesNotMatch(await pto.textContent("main"), /Сотрудники моей организации/);
+
+  // 14. База инструкций заказчика: ТБ добавляет документ, все читают, новая редакция уходит в историю
+  const pdf = path.join(SHOTS, "iot.pdf");
+  fs.writeFileSync(pdf, "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+  const tbDesk = await session("tb", { width: 1440, height: 900 });
+  await tbDesk.goto(BASE + "/docs");
+  await tbDesk.waitForSelector("text=В базе пока нет документов");
+  await tbDesk.screenshot({ path: path.join(SHOTS, "11-docs-empty.png"), fullPage: true });
+  await tbDesk.goto(BASE + "/docs/new");
+  await tbDesk.locator(".chip", { hasText: "Пожарная безопасность" }).click();
+  await tbDesk.fill('input[name="code"]', "ИПБ-007-2025");
+  await tbDesk.fill('input[name="title"]', "Инструкция о мерах пожарной безопасности на установках");
+  await tbDesk.fill('input[name="edition"]', "ред. 2");
+  await tbDesk.fill('input[name="effectiveOn"]', "2025-03-01");
+  await tbDesk.fill('input[name="reviewOn"]', "2026-01-01");
+  await tbDesk.fill('textarea[name="summary"]', "огнетушители, огневые работы, курение");
+  await tbDesk.screenshot({ path: path.join(SHOTS, "12-doc-new.png"), fullPage: true });
+  await tbDesk.click("button.btn.wide");
+  await tbDesk.click("button.btn.wide"); // без файла и ссылки не сохраняется
+  await tbDesk.waitForSelector("text=Приложите файл документа");
+  await tbDesk.setInputFiles('input[name="file"]', pdf);
+  await tbDesk.click("button.btn.wide");
+  await tbDesk.waitForURL(/\/docs\/\d+$/);
+  const docUrl = tbDesk.url();
+  assert.match(await tbDesk.textContent("main"), /Пора пересмотреть/);
+  const fileHref = await tbDesk.getAttribute("a.doc-open", "href");
+  const fileRes = await tbDesk.request.get(BASE + fileHref);
+  assert.equal(fileRes.status(), 200);
+  assert.equal(fileRes.headers()["content-type"], "application/pdf");
+  // Новая редакция: прежний файл в истории
+  await tbDesk.click("details summary");
+  await tbDesk.fill('input[name="edition"]', "ред. 3");
+  await tbDesk.fill('input[name="reviewOn"]', "2029-01-01");
+  await tbDesk.setInputFiles('input[name="file"]', pdf);
+  await tbDesk.locator("details button.btn").click();
+  await tbDesk.waitForSelector("text=Прежняя редакция перенесена в историю");
+  await tbDesk.reload();
+  assert.match(await tbDesk.textContent(".timeline"), /ред\. 2/);
+  assert.doesNotMatch(await tbDesk.textContent("main"), /Пора пересмотреть/);
+  await tbDesk.screenshot({ path: path.join(SHOTS, "13-doc.png"), fullPage: true });
+  // Второй документ ссылкой, в другом разделе
+  await tbDesk.goto(BASE + "/docs/new");
+  await tbDesk.locator(".chip", { hasText: "Охрана труда" }).click();
+  await tbDesk.fill('input[name="code"]', "ИОТ-015-2024");
+  await tbDesk.fill('input[name="title"]', "Инструкция по охране труда при работах на высоте");
+  await tbDesk.fill('input[name="link"]', "https://example.com/iot-015.pdf");
+  await tbDesk.click("button.btn.wide");
+  await tbDesk.waitForURL(/\/docs\/\d+$/);
+  await tbDesk.goto(BASE + "/docs");
+  assert.equal(await tbDesk.locator(".list li").count(), 2);
+  await tbDesk.screenshot({ path: path.join(SHOTS, "14-docs.png"), fullPage: true });
+  await tbDesk.goto(BASE + "/docs?q=огнетушители");
+  assert.equal(await tbDesk.locator(".list li").count(), 1);
+  // Основание предписания выбирается из базы
+  await tbDesk.goto(BASE + "/items/new");
+  await tbDesk.locator(".chip", { hasText: "Пожарная безопасность" }).first().click();
+  await tbDesk.locator("details summary").first().click();
+  await tbDesk.locator(".basis-pick select").selectOption("ИОТ-015-2024 «Инструкция по охране труда при работах на высоте»");
+  assert.equal(await tbDesk.inputValue('textarea[name="basis"]'), "ИОТ-015-2024 «Инструкция по охране труда при работах на высоте»");
+  // Читают все, пополняет только ТБ
+  await pto.goto(docUrl);
+  assert.match(await pto.textContent("main"), /ИПБ-007-2025/);
+  assert.equal(await pto.locator("details").count(), 0);
+  assert.equal((await pto.goto(BASE + "/docs/new")).status(), 404);
+  await submaster.goto(BASE + "/docs");
+  assert.equal(await submaster.locator(".list li").count(), 2);
+  await submaster.screenshot({ path: path.join(SHOTS, "15-docs-phone.png"), fullPage: true });
 
   await browser.close();
   console.log("e2e ok");
