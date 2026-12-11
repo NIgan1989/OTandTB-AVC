@@ -4,6 +4,7 @@ import {
   addPermitMemberAction, addPermitShiftAction, cancelPermitAction, signPermitAction, uploadPermitSchemeAction,
 } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { PdfPages } from "@/components/PdfPages";
 import { PrintButton } from "@/components/PrintButton";
 import { SignaturePad } from "@/components/SignaturePad";
 import { PageHeader } from "@/components/ui";
@@ -177,7 +178,7 @@ function Blank({ p, sign, members, shifts }: {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`/files/${p.schemeId}`} alt="Схема" />
           ) : p.schemeId ? (
-            <a className="noprint" href={`/files/${p.schemeId}`} target="_blank" rel="noreferrer">Схема (PDF)</a>
+            <PdfPages src={`/files/${p.schemeId}`} alt="Схема" />
           ) : null}
         </div>
       </article>

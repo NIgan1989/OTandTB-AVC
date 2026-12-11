@@ -17,17 +17,34 @@ export function SignaturePad({
   const drawing = useRef(false);
   const [value, setValue] = useState("");
 
-  useEffect(() => {
-    const c = canvasRef.current!;
+  /** Подгоняет холст под его размер на экране. Поле может быть в свёрнутом блоке, где его размер сначала нулевой. */
+  const fit = () => {
+    const c = canvasRef.current;
+    if (!c || !c.clientWidth) return;
     const ratio = window.devicePixelRatio || 1;
-    c.width = c.clientWidth * ratio;
-    c.height = c.clientHeight * ratio;
+    const w = Math.round(c.clientWidth * ratio);
+    const h = Math.round(c.clientHeight * ratio);
+    if (c.width === w && c.height === h) return;
+    c.width = w;
+    c.height = h;
     const ctx = c.getContext("2d")!;
     ctx.scale(ratio, ratio);
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#2D2E2B";
+    setValue("");
+  };
+
+  useEffect(() => {
+    fit();
+    const ro = new ResizeObserver(() => {
+      // После подписи размер не трогаем, чтобы не стереть её.
+      if (!drawing.current && !canvasRef.current?.classList.contains("signed")) fit();
+    });
+    ro.observe(canvasRef.current!);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pos = (e: React.PointerEvent) => {
@@ -37,6 +54,7 @@ export function SignaturePad({
 
   const start = (e: React.PointerEvent) => {
     e.preventDefault();
+    fit();
     canvasRef.current!.setPointerCapture(e.pointerId);
     drawing.current = true;
     const ctx = canvasRef.current!.getContext("2d")!;
