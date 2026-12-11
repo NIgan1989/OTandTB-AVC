@@ -26,13 +26,12 @@ export interface DayOrgInfo {
   markedAt: string;
 }
 
-/** Кто и когда последним отмечал организацию в этот день. */
+/** Организации, отметившие этот день (в том числе с нулём вышедших): сколько людей, кто и когда сохранил. */
 export async function dayInfo(day: string): Promise<DayOrgInfo[]> {
   const rows = await q(
-    `SELECT a.org_id, COUNT(*)::int AS n, MAX(a.marked_at) AS at,
-            (SELECT u.name FROM attendance b JOIN users u ON u.id = b.marked_by
-             WHERE b.day = a.day AND b.org_id = a.org_id ORDER BY b.marked_at DESC LIMIT 1) AS who
-     FROM attendance a WHERE a.day = ? GROUP BY a.day, a.org_id`,
+    `SELECT d.org_id, d.marked_at AS at, u.name AS who,
+            (SELECT COUNT(*)::int FROM attendance a WHERE a.day = d.day AND a.org_id = d.org_id) AS n
+     FROM attendance_day d JOIN users u ON u.id = d.marked_by WHERE d.day = ?`,
     [day]
   );
   return rows.map((r) => ({ orgId: r.org_id as number, count: r.n as number, markedBy: (r.who as string) ?? "", markedAt: r.at as string }));
@@ -46,7 +45,7 @@ export async function markedIds(orgId: number, day: string): Promise<number[]> {
 
 /** Последний день до указанного, когда организация отмечала выход: для кнопки «как в прошлый раз». */
 export async function lastMarkedDay(orgId: number, before: string): Promise<string | null> {
-  const [r] = await q<{ day: string }>("SELECT MAX(day) AS day FROM attendance WHERE org_id = ? AND day < ?", [orgId, before]);
+  const [r] = await q<{ day: string }>("SELECT MAX(day) AS day FROM attendance_day WHERE org_id = ? AND day < ?", [orgId, before]);
   return r?.day ?? null;
 }
 

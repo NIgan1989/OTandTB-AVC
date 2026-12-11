@@ -10,6 +10,7 @@ import { listOrgs } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
+import { reportOrgs } from "@/lib/reports";
 import { canManageWorkers } from "@/lib/rules";
 
 // Календарь выхода на работу: виден всем пользователям. В клетке дня число вышедших людей,
@@ -49,8 +50,11 @@ export default async function CalendarPage({
   const dayMax = Math.max(1, ...info.map((i) => i.count));
 
   const markable = orgs.filter((o) => canManageWorkers(u, o));
-  const reports = !!(await reportActor(u));
-  const canNames = (orgId: number) => reports || markable.some((o) => o.id === orgId);
+  // Фамилии: своя организация или организации в пределах выданных отчётов.
+  const ra = await reportActor(u);
+  const reports = !!ra;
+  const reportIds = new Set(ra ? (await reportOrgs(ra)).map((o) => o.id) : []);
+  const canNames = (orgId: number) => reportIds.has(orgId) || markable.some((o) => o.id === orgId);
   const notMarkedMine = day === today ? markable.filter((o) => !info.some((i) => i.orgId === o.id) && (totals.get(o.id) ?? 0) > 0) : [];
   const workersOpen = await sectionAllowed(u, "workers");
 

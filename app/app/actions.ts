@@ -1513,8 +1513,18 @@ export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<
   const own = await q<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND active = 1 AND id = ANY(?::int[])", [org.id, ids]);
   const ok = own.map((r) => r.id);
   await tx(async (query) => {
-    await query("DELETE FROM attendance WHERE org_id = ? AND day = ? AND NOT (worker_id = ANY(?::int[]))", [org.id, day, ok]);
+    // Снимаются только отметки действующих сотрудников: уволенные в списке не показываются, их прошлые отметки остаются.
+    await query(
+      `DELETE FROM attendance WHERE org_id = ? AND day = ? AND NOT (worker_id = ANY(?::int[]))
+       AND worker_id IN (SELECT id FROM worker WHERE active = 1)`,
+      [org.id, day, ok]
+    );
     const now = nowKz();
+    await query(
+      `INSERT INTO attendance_day (org_id, day, marked_by, marked_at) VALUES (?,?,?,?)
+       ON CONFLICT (org_id, day) DO UPDATE SET marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
+      [org.id, day, u.id, now]
+    );
     for (const id of ok) {
       // Если сотрудника в этот день уже отметила другая организация, отметка переходит к этой.
       await query(

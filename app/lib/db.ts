@@ -453,6 +453,14 @@ CREATE TABLE IF NOT EXISTS attendance (
   PRIMARY KEY (day, worker_id)
 );
 CREATE INDEX IF NOT EXISTS attendance_org_day ON attendance(org_id, day);
+-- Факт отметки организации за день, даже если не вышел никто: так «0 человек» отличается от «не отметили».
+CREATE TABLE IF NOT EXISTS attendance_day (
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  day TEXT NOT NULL,
+  marked_by INTEGER NOT NULL REFERENCES users(id),
+  marked_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, day)
+);
 -- Доступ к разделам: открыть или закрыть раздел организации (ORG) или пользователю (USER).
 CREATE TABLE IF NOT EXISTS access_rule (
   kind TEXT NOT NULL CHECK (kind IN ('ORG','USER')),
