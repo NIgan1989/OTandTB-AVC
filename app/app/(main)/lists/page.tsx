@@ -2,19 +2,19 @@ import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
 import { notFound } from "next/navigation";
 import {
-  addCategoryAction, addCertTypeAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
+  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
   toggleActiveAction, updateCertTypeAction, updateProfessionAction,
 } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
-import { listCategories, listCertTypes, listOrgs, listProfessions, listUsers } from "@/lib/data";
+import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listUsers } from "@/lib/data";
 import { nameOf as docName } from "@/components/Workers";
 import { t, tk } from "@/lib/i18n";
 import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
 
-const TABS = ["orgs", "users", "categories", "certs", "profs", "settings"] as const;
+const TABS = ["orgs", "users", "categories", "docs", "certs", "profs", "settings"] as const;
 
 export default async function ListsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; p?: string }> }) {
   const u = await requireUser();
@@ -42,6 +42,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const escalate = await escalateAfterDays();
   const certTypes = await listCertTypes(true);
   const profs = await listProfessions(true);
+  const docSections = await listDocSections(true);
   const CertChecks = ({ selected }: { selected: number[] }) => (
     <div className="chips" style={{ marginBottom: 12 }}>
       {certTypes.filter((c) => c.active).map((c) => (
@@ -86,6 +87,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         { key: "orgs", href: "/lists", label: t(L, "orgs"), count: orgs.length },
         { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: users.length },
         { key: "categories", href: "/lists?tab=categories", label: t(L, "categories"), count: categories.length },
+        { key: "docs", href: "/lists?tab=docs", label: t(L, "docSections"), count: docSections.length },
         { key: "certs", href: "/lists?tab=certs", label: t(L, "listsTabCerts"), count: certTypes.length },
         { key: "profs", href: "/lists?tab=profs", label: t(L, "listsTabProfs"), count: profs.length },
         { key: "settings", href: "/lists?tab=settings", label: t(L, "settings") },
@@ -212,6 +214,36 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <details className="mt">
           <summary>{t(L, "add")}</summary>
           <ActionForm action={addCategoryAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+      )}
+
+      {tab === "docs" && (
+      <section className="card" id="doc-sections">
+        <h2>{t(L, "docSections")}</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
+            <tbody>
+              {docSections.map((c) => (
+                <tr key={c.id} className={c.active ? "" : "off"}>
+                  <td>{c.nameRu}</td>
+                  <td>{c.nameKk}</td>
+                  <td><Toggle table="docSection" id={c.id} active={c.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>{t(L, "docSectionAdd")}</summary>
+          <ActionForm action={addDocSectionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
               <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
