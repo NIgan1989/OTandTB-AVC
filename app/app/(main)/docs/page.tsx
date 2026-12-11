@@ -66,7 +66,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
       <div className="toolbar">
         <form method="get" className="search" role="search">
           {s && <input type="hidden" name="s" value={s} />}
-          <input type="search" name="q" defaultValue={query} placeholder={t(L, "docSearch")} aria-label={t(L, "docSearch")} />
+          <input type="search" enterKeyHint="search" name="q" defaultValue={query} placeholder={t(L, "docSearch")} aria-label={t(L, "docSearch")} />
           <button className="btn ghost small">{t(L, "docFind")}</button>
         </form>
       </div>

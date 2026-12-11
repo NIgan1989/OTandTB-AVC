@@ -107,7 +107,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         <form className="row" style={{ flex: 1, minWidth: 220 }}>
           {f !== "all" && <input type="hidden" name="f" value={f} />}
           {orgId > 0 && <input type="hidden" name="org" value={orgId} />}
-          <input type="search" name="q" defaultValue={query} placeholder={t(L, "wkSearch")} style={{ flex: 1, minHeight: 40 }} />
+          <input type="search" enterKeyHint="search" name="q" defaultValue={query} placeholder={t(L, "wkSearch")} style={{ flex: 1, minHeight: 40 }} />
           <button className="btn ghost small">{t(L, "find")}</button>
         </form>
       </div>

@@ -74,7 +74,7 @@ export default async function NewItemPage() {
           </section>
         )}
         <div>
-          <button className="btn wide">{t(L, "send")}</button>
+          <button className="btn wide submit">{t(L, "send")}</button>
         </div>
       </ActionForm>
     </div>

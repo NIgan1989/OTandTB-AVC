@@ -38,7 +38,7 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <Link href="/workers" className="link" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{t(L, "navWorkers")}</Link>
+      <Link href="/workers" className="link back-m" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{t(L, "navWorkers")}</Link>
       <PageHeader
         title={w.fullName}
         sub={[w.position, w.orgName, w.iin && `${t(L, "wkIin")} ${w.iin}`, w.phone].filter(Boolean).join(" · ")}

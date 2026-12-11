@@ -66,7 +66,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const search = rowsOf[tab] ? (
     <form className="search-row">
       <input type="hidden" name="tab" value={tab} />
-      <input type="search" name="q" defaultValue={q} placeholder={t(L, "listsSearch")} />
+      <input type="search" enterKeyHint="search" name="q" defaultValue={q} placeholder={t(L, "listsSearch")} />
       <button className="btn ghost small">{t(L, "find")}</button>
     </form>
   ) : null;
