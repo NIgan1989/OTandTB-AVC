@@ -238,6 +238,43 @@ export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
   return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
 }
 
+// ---------- Уведомления ----------
+
+export type NotifyEvent = "REPORTED" | "ISSUED" | "REJECTED" | "FIX_SUBMITTED" | "RETURNED" | "ACCEPTED";
+
+/**
+ * Кому сообщить о шаге по записи. Администратор не получает поток уведомлений,
+ * автор действия не получает сообщение о собственном шаге.
+ */
+export function shouldNotify(a: Actor, it: ItemRef, event: NotifyEvent, actorId: number): boolean {
+  if (a.id === actorId || a.role === "ADMIN") return false;
+  switch (event) {
+    case "REPORTED":
+    case "FIX_SUBMITTED":
+      return isInspector(a, it);
+    case "ISSUED":
+    case "RETURNED":
+      return isResponder(a, it);
+    case "ACCEPTED":
+      return isResponder(a, it) || a.id === it.reporterId;
+    case "REJECTED":
+      return a.id === it.reporterId;
+  }
+}
+
+/**
+ * Кому напомнить о просроченном предписании: ответственным подрядчика и инженерам ТБ компании;
+ * после порога эскалации ещё и руководителям компании группы.
+ */
+export function shouldRemindOverdue(a: Actor, it: ItemRef, daysOverdue: number, escalateAfter: number): boolean {
+  if (a.role === "ADMIN") return false;
+  if (isResponder(a, it) || isInspector(a, it)) return true;
+  return (
+    daysOverdue >= escalateAfter && a.role === "MANAGER" && a.orgKind === "GROUP_COMPANY" &&
+    (a.orgId === it.companyId || a.groupWide)
+  );
+}
+
 // ---------- Реестр сотрудников и удостоверения ----------
 
 /** Список сотрудников организации ведут её руководители и ТБ, а также ТБ и руководители компании группы над ней. */

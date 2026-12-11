@@ -545,6 +545,46 @@ export async function listMyPpe(u: { name: string; orgId: number }): Promise<MyP
     }));
 }
 
+// ---------- Для уведомлений (без проверки доступа, только для серверной рассылки) ----------
+
+/** Запись по номеру без проверки доступа: нужна рассылке, которая сама решает, кому писать. */
+export async function itemForNotify(id: number): Promise<Item | null> {
+  const [r] = await q(`${ITEM_SQL} WHERE i.id = ?`, [id]);
+  return r ? toItem(r, todayKz()) : null;
+}
+
+/** Все просроченные предписания на сегодня. */
+export async function overdueItems(): Promise<Item[]> {
+  const today = todayKz();
+  const rows = await q(`${ITEM_SQL} WHERE i.due IS NOT NULL AND i.due < ? AND i.status IN ('ISSUED','IN_WORK','ON_REVIEW','RETURNED')`, [today]);
+  return rows.map((r) => toItem(r, today));
+}
+
+export interface TgUser extends Actor {
+  name: string;
+  lang: "ru" | "kk";
+  chatId: string;
+}
+
+/** Активные пользователи, подключившие Telegram. */
+export async function telegramUsers(): Promise<TgUser[]> {
+  const rows = await q(
+    `SELECT u.id, u.name, u.role, u.org_id, u.lang, u.group_wide, u.tg_chat_id, o.kind AS org_kind, o.parent_id AS org_parent_id
+     FROM users u JOIN org o ON o.id = u.org_id
+     WHERE u.active = 1 AND o.active = 1 AND u.tg_chat_id IS NOT NULL`
+  );
+  return rows.map((r) => ({
+    id: r.id as number,
+    name: r.name as string,
+    role: r.role as Actor["role"],
+    orgId: r.org_id as number,
+    orgKind: r.org_kind as Actor["orgKind"],
+    orgParentId: (r.org_parent_id as number | null) ?? null,
+    groupWide: !!r.group_wide,
+    lang: r.lang === "kk" ? "kk" : "ru",
+    chatId: r.tg_chat_id as string,
+  }));
+}
 // ---------- Реестр сотрудников ----------
 
 export interface CertType {

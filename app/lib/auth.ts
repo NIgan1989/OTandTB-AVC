@@ -17,6 +17,7 @@ export interface SessionUser extends Actor {
   orgName: string;
   lang: Lang;
   signature: string | null;
+  telegram: boolean;
 }
 
 let cachedSecret: string | undefined;
@@ -60,7 +61,7 @@ export async function getUser(): Promise<SessionUser | null> {
   if (mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
   if (Number(exp) < Date.now() / 1000) return null;
   const [row] = await q(
-    `SELECT u.id, u.login, u.name, u.position, u.role, u.org_id, u.lang, u.group_wide, u.signature,
+    `SELECT u.id, u.login, u.name, u.position, u.role, u.org_id, u.lang, u.group_wide, u.signature, u.tg_chat_id,
             o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
      FROM users u JOIN org o ON o.id = u.org_id
      WHERE u.id = ? AND u.active = 1 AND o.active = 1`,
@@ -80,6 +81,7 @@ export async function getUser(): Promise<SessionUser | null> {
     groupWide: !!row.group_wide,
     lang: row.lang === "kk" ? "kk" : "ru",
     signature: (row.signature as string | null) ?? null,
+    telegram: !!row.tg_chat_id,
   };
 }
 

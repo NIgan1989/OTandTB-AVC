@@ -2,10 +2,11 @@ import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
 import { notFound } from "next/navigation";
 import {
-  addCategoryAction, addCertTypeAction, addOrgAction, addProfessionAction, addUserAction, setRepeatMonthsAction, toggleActiveAction,
-  updateCertTypeAction, updateProfessionAction,
+  addCategoryAction, addCertTypeAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
+  toggleActiveAction, updateCertTypeAction, updateProfessionAction,
 } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
+import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
 import { listCategories, listCertTypes, listOrgs, listProfessions, listUsers } from "@/lib/data";
@@ -38,6 +39,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
   const categories = await listCategories(true);
   const months = await repeatMonths();
+  const escalate = await escalateAfterDays();
   const certTypes = await listCertTypes(true);
   const profs = await listProfessions(true);
   const CertChecks = ({ selected }: { selected: number[] }) => (
@@ -312,7 +314,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       </section>
       )}
 
-      {tab === "settings" && (
+      {tab === "settings" && (<>
       <section className="card">
         <h2>{t(L, "navBriefings")}</h2>
         <ActionForm action={setRepeatMonthsAction}>
@@ -323,7 +325,31 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           <button className="btn">{t(L, "save")}</button>
         </ActionForm>
       </section>
-      )}
+
+      <section className="card">
+        <h2>{t(L, "notifTitle")}</h2>
+        <ActionForm action={setEscalationAction}>
+          <label className="field">
+            <span>{t(L, "escalateDays")}</span>
+            <input type="text" inputMode="numeric" name="days" defaultValue={escalate} required style={{ maxWidth: 120 }} />
+          </label>
+          <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>{t(L, "escalateHint")}</p>
+          <button className="btn">{t(L, "save")}</button>
+        </ActionForm>
+        {isAdmin && (
+          <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+            {telegramEnabled() ? (
+              <ActionForm action={setupTelegramAction}>
+                <p className="hint">{t(L, "tgSetupHint")}</p>
+                <button className="btn ghost small">{t(L, "tgSetup")}</button>
+              </ActionForm>
+            ) : (
+              <p className="hint">{t(L, "tgOff")}</p>
+            )}
+          </div>
+        )}
+      </section>
+      </>)}
     </>
   );
 }
