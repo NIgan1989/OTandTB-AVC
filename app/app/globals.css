@@ -814,24 +814,24 @@ textarea { min-height: 96px; line-height: 1.45; }
 .opt:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 /* Зона загрузки файла. */
-.drop {
+.fdrop {
   position: relative; display: flex; align-items: center; gap: 14px; padding: 16px; min-height: 76px;
   border: 1.5px dashed var(--field); border-radius: 14px; background: #fafaf8;
   transition: border-color .15s, background .15s, transform .15s var(--spring);
 }
-.drop:hover, .drop.over, .drop:focus-within { border-color: var(--brand); background: var(--brand-soft); }
-.drop.over { transform: scale(1.01); }
-.drop.has { border-style: solid; border-color: var(--green); background: var(--green-bg); }
-.drop input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; z-index: 1; }
-.drop-ico { width: 44px; height: 44px; flex: none; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--brand); box-shadow: var(--shadow); }
-.drop.has .drop-ico { color: var(--green); animation: pop-in .3s var(--spring) both; }
+.fdrop:hover, .fdrop.over, .fdrop:focus-within { border-color: var(--brand); background: var(--brand-soft); }
+.fdrop.over { transform: scale(1.01); }
+.fdrop.has { border-style: solid; border-color: var(--green); background: var(--green-bg); }
+.fdrop input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; z-index: 1; }
+.fdrop-ico { width: 44px; height: 44px; flex: none; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--brand); box-shadow: var(--shadow); }
+.fdrop.has .fdrop-ico { color: var(--green); animation: pop-in .3s var(--spring) both; }
 @keyframes pop-in { from { transform: scale(.6); opacity: 0; } }
-.drop-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.drop-text b { font: 600 14.5px/1.3 var(--head); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drop-text small { color: var(--muted); font-size: 13px; }
-.drop-clear { position: relative; z-index: 2; margin-left: auto; width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: #fff; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.drop-clear:hover { color: var(--red); }
-.field > .drop + .hint { margin-top: 6px; display: block; }
+.fdrop-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fdrop-text b { font: 600 14.5px/1.3 var(--head); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fdrop-text small { color: var(--muted); font-size: 13px; }
+.fdrop-clear { position: relative; z-index: 2; margin-left: auto; width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: #fff; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.fdrop-clear:hover { color: var(--red); }
+.field > .fdrop + .hint { margin-top: 6px; display: block; }
 
 /* ---------- Всплывающее подтверждение ---------- */
 .toast {
@@ -850,38 +850,38 @@ textarea { min-height: 96px; line-height: 1.45; }
 @keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 
 /* ---------- Ход исполнения предписания ---------- */
-.steps {
+.isteps {
   --k: 0; position: relative; list-style: none; margin: 0 0 14px; padding: 16px 12px 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
 }
-@media (min-width: 900px) { .steps { margin-bottom: 18px; padding: 18px 24px 16px; } }
-.steps::before, .steps::after {
+@media (min-width: 900px) { .isteps { margin-bottom: 18px; padding: 18px 24px 16px; } }
+.isteps::before, .isteps::after {
   content: ""; position: absolute; top: 30px; left: calc(12px + (100% - 24px) / 10); height: 3px; border-radius: 3px;
 }
-@media (min-width: 900px) { .steps::before, .steps::after { top: 32px; left: calc(24px + (100% - 48px) / 10); } }
-.steps::before { right: calc(12px + (100% - 24px) / 10); background: var(--line); }
-@media (min-width: 900px) { .steps::before { right: calc(24px + (100% - 48px) / 10); } }
-.steps::after { width: calc((100% - 24px) * .8 * var(--k)); background: var(--brand); transform-origin: 0 50%; animation: grow .8s var(--ease) .15s backwards; }
-@media (min-width: 900px) { .steps::after { width: calc((100% - 48px) * .8 * var(--k)); } }
-.step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; min-width: 0; }
-.step-dot {
+@media (min-width: 900px) { .isteps::before, .isteps::after { top: 32px; left: calc(24px + (100% - 48px) / 10); } }
+.isteps::before { right: calc(12px + (100% - 24px) / 10); background: var(--line); }
+@media (min-width: 900px) { .isteps::before { right: calc(24px + (100% - 48px) / 10); } }
+.isteps::after { width: calc((100% - 24px) * .8 * var(--k)); background: var(--brand); transform-origin: 0 50%; animation: grow .8s var(--ease) .15s backwards; }
+@media (min-width: 900px) { .isteps::after { width: calc((100% - 48px) * .8 * var(--k)); } }
+.istep { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; min-width: 0; }
+.istep-dot {
   width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none;
   background: #fff; border: 2px solid var(--field); color: var(--muted); font: 700 12px/1 var(--head);
   transition: background .2s, border-color .2s;
 }
-.step-label { font: 600 11.5px/1.2 var(--head); color: var(--muted); overflow-wrap: anywhere; }
-@media (min-width: 700px) { .step-label { font-size: 13px; } }
-.step.done .step-dot { background: var(--brand); border-color: var(--brand); color: #fff; animation: pop-in .3s var(--spring) backwards; }
-.step.done .step-label { color: var(--ink); }
-.step.cur .step-dot { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 0 var(--brand-ring); animation: ring 1.8s ease-out infinite; }
-.step.cur .step-label { color: var(--brand); }
-.step.warn .step-dot { border-color: var(--orange); color: var(--orange); background: var(--orange-bg); animation: ring-o 1.8s ease-out infinite; }
-.step.warn .step-label { color: var(--orange); }
+.istep-label { font: 600 11.5px/1.2 var(--head); color: var(--muted); overflow-wrap: anywhere; }
+@media (min-width: 700px) { .istep-label { font-size: 13px; } }
+.istep.done .istep-dot { background: var(--brand); border-color: var(--brand); color: #fff; animation: pop-in .3s var(--spring) backwards; }
+.istep.done .istep-label { color: var(--ink); }
+.istep.cur .istep-dot { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 0 var(--brand-ring); animation: ring 1.8s ease-out infinite; }
+.istep.cur .istep-label { color: var(--brand); }
+.istep.warn .istep-dot { border-color: var(--orange); color: var(--orange); background: var(--orange-bg); animation: ring-o 1.8s ease-out infinite; }
+.istep.warn .istep-label { color: var(--orange); }
 @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(142, 22, 56, .35); } 100% { box-shadow: 0 0 0 10px rgba(142, 22, 56, 0); } }
 @keyframes ring-o { 0% { box-shadow: 0 0 0 0 rgba(194, 65, 12, .35); } 100% { box-shadow: 0 0 0 10px rgba(194, 65, 12, 0); } }
-.steps.rejected { display: flex; align-items: center; gap: 12px; font: 600 14px/1.3 var(--head); color: var(--muted); }
-.steps.rejected::before, .steps.rejected::after { display: none; }
-.step-dot.bad { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+.isteps.rejected { display: flex; align-items: center; gap: 12px; font: 600 14px/1.3 var(--head); color: var(--muted); }
+.isteps.rejected::before, .isteps.rejected::after { display: none; }
+.istep-dot.bad { background: var(--red-bg); border-color: var(--red); color: var(--red); }
 
 /* История: свежая запись выделена, точки пройденных шагов залиты. */
 .timeline li::before { transition: transform .2s var(--spring); }
@@ -909,8 +909,8 @@ textarea { min-height: 96px; line-height: 1.45; }
 }
 /* На узком экране подписан только текущий шаг, остальные понятны по точкам. */
 @media (max-width: 559px) {
-  .step:not(.cur):not(.warn) .step-label { visibility: hidden; }
-  .step.cur .step-label, .step.warn .step-label { white-space: nowrap; overflow-wrap: normal; }
-  .steps { padding-bottom: 12px; }
+  .istep:not(.cur):not(.warn) .istep-label { visibility: hidden; }
+  .istep.cur .istep-label, .istep.warn .istep-label { white-space: nowrap; overflow-wrap: normal; }
+  .isteps { padding-bottom: 12px; }
 }
-@media (min-width: 560px) { .step-label { overflow-wrap: normal; } }
+@media (min-width: 560px) { .istep-label { overflow-wrap: normal; } }

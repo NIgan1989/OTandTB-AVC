@@ -33,7 +33,7 @@ export function FileDrop({
   }, []);
   const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
   return (
-    <div className={`drop ${over ? "over" : ""} ${file ? "has" : ""}`}>
+    <div className={`fdrop ${over ? "over" : ""} ${file ? "has" : ""}`}>
       <input
         ref={ref}
         type="file"
@@ -48,15 +48,15 @@ export function FileDrop({
         onDragEnter={() => setOver(true)}
         onDragLeave={() => setOver(false)}
       />
-      <span className="drop-ico" aria-hidden>{file ? <FileCheck2 size={22} /> : <UploadCloud size={22} />}</span>
-      <span className="drop-text">
+      <span className="fdrop-ico" aria-hidden>{file ? <FileCheck2 size={22} /> : <UploadCloud size={22} />}</span>
+      <span className="fdrop-text">
         <b>{file ? file.name : label}</b>
         <small>{file ? file.size : hint}</small>
       </span>
       {file && (
         <button
           type="button"
-          className="drop-clear"
+          className="fdrop-clear"
           aria-label="×"
           onClick={() => {
             if (ref.current) ref.current.value = "";

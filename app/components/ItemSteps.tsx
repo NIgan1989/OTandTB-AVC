@@ -34,8 +34,8 @@ export function dueCountdown(due: string | null, status: Status, today: string, 
 export function ItemSteps({ status, overdue, L }: { status: Status; overdue: boolean; L: Lang }) {
   if (status === "REJECTED") {
     return (
-      <div className="steps rejected" role="status">
-        <span className="step-dot bad"><X size={14} strokeWidth={3} /></span>
+      <div className="isteps rejected" role="status">
+        <span className="istep-dot bad"><X size={14} strokeWidth={3} /></span>
         <span>{t(L, "stpRejected")}</span>
       </div>
     );
@@ -43,13 +43,13 @@ export function ItemSteps({ status, overdue, L }: { status: Status; overdue: boo
   const cur = stepOf(status);
   const k = Math.min(cur, 4) / 4;
   return (
-    <ol className="steps" aria-label={t(L, "stepsLabel")} style={{ "--k": k } as React.CSSProperties}>
+    <ol className="isteps" aria-label={t(L, "stepsLabel")} style={{ "--k": k } as React.CSSProperties}>
       {STEPS.map((k, i) => {
         const state = i < cur ? "done" : i === cur ? (overdue || status === "RETURNED" ? "warn" : "cur") : "";
         return (
-          <li key={k} className={`step ${state}`} aria-current={i === cur ? "step" : undefined}>
-            <span className="step-dot">{i < cur ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
-            <span className="step-label">{t(L, k)}</span>
+          <li key={k} className={`istep ${state}`} aria-current={i === cur ? "step" : undefined}>
+            <span className="istep-dot">{i < cur ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
+            <span className="istep-label">{t(L, k)}</span>
           </li>
         );
       })}
