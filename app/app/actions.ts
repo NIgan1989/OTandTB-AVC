@@ -585,10 +585,17 @@ async function setProfessions(query: Q, workerId: number, ids: number[]) {
 
 /** Тот же человек в организации: по ИИН, а если его нет, по ФИО без учёта регистра. */
 async function findWorker(query: Q, orgId: number, iin: string, name: string): Promise<number | null> {
-  const r = iin
-    ? await query<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND iin = ?", [orgId, iin])
-    : await query<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND lower(full_name) = lower(?)", [orgId, name]);
-  return r[0]?.id ?? null;
+  if (iin) {
+    const r = await query<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND iin = ?", [orgId, iin]);
+    if (r[0]) return r[0].id;
+  }
+  // Запись без ИИН с тем же ФИО считается тем же человеком, если такая запись одна.
+  // Записи с другим известным ИИН — это другие люди.
+  const r = await query<{ id: number }>(
+    `SELECT id FROM worker WHERE org_id = ? AND lower(full_name) = lower(?) ${iin ? "AND iin = ''" : ""}`,
+    [orgId, name]
+  );
+  return r.length === 1 || (!iin && r.length > 0) ? r[0].id : null;
 }
 
 export async function createWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -745,7 +752,13 @@ export async function importWorkersAction(_: FormState, fd: FormData): Promise<F
     if (iin && !isIin(iin)) { bad.push(`${line}: ${t(L, "wkBadIin")}`); continue; }
     let org = defOrg;
     const orgName = cell(r, cOrg);
-    if (orgName) org = orgs.find((o) => norm(o.name).includes(norm(orgName)) || norm(orgName).includes(norm(o.name).replace(/^тоо |^ип /, "")));
+    if (orgName) {
+      // Сначала точное совпадение названия, затем сокращённое, но только если оно указывает на одну организацию.
+      const bare = (x: string) => norm(x).replace(/^(тоо|ип|ао) /, "");
+      const exact = orgs.filter((o) => norm(o.name) === norm(orgName) || bare(o.name) === bare(orgName));
+      const loose = orgs.filter((o) => bare(o.name).includes(bare(orgName)) || bare(orgName).includes(bare(o.name)));
+      org = exact.length === 1 ? exact[0] : exact.length === 0 && loose.length === 1 ? loose[0] : undefined;
+    }
     if (!org) { bad.push(`${line}: ${t(L, "wkNoOrg")}${orgName ? ` «${orgName}»` : ""}`); continue; }
     const profIds = cell(r, cProf).split(/[,;\n]/).map((x) => norm(x)).filter(Boolean)
       .map((x) => profs.find((p) => norm(p.nameRu) === x || norm(p.nameKk) === x)?.id)
