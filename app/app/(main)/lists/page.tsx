@@ -1,14 +1,14 @@
 import { Empty, PageHeader } from "@/components/ui";
 import { notFound } from "next/navigation";
 import {
-  addCategoryAction, addCertTypeAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
+  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
   toggleActiveAction, updateCertTypeAction, updateProfessionAction,
 } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
-import { listCategories, listCertTypes, listOrgs, listProfessions, listUsers } from "@/lib/data";
+import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listUsers } from "@/lib/data";
 import { nameOf as docName } from "@/components/Workers";
 import { t, tk } from "@/lib/i18n";
 import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
@@ -34,6 +34,7 @@ export default async function ListsPage() {
   const escalate = await escalateAfterDays();
   const certTypes = await listCertTypes(true);
   const profs = await listProfessions(true);
+  const docSections = await listDocSections(true);
   const CertChecks = ({ selected }: { selected: number[] }) => (
     <div className="chips" style={{ marginBottom: 12 }}>
       {certTypes.filter((c) => c.active).map((c) => (
@@ -171,6 +172,34 @@ export default async function ListsPage() {
         <details className="mt">
           <summary>{t(L, "add")}</summary>
           <ActionForm action={addCategoryAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
+      <section className="card" id="doc-sections">
+        <h2>{t(L, "docSections")}</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
+            <tbody>
+              {docSections.map((c) => (
+                <tr key={c.id} className={c.active ? "" : "off"}>
+                  <td>{c.nameRu}</td>
+                  <td>{c.nameKk}</td>
+                  <td><Toggle table="docSection" id={c.id} active={c.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>{t(L, "docSectionAdd")}</summary>
+          <ActionForm action={addDocSectionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
               <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>

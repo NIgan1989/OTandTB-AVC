@@ -393,3 +393,11 @@ export function parseCsv(text: string): string[][] {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((r) => r.some((x) => x.trim()));
 }
+// ---------- База инструкций заказчика ----------
+
+/** Читают базу все пользователи платформы; пополняют и правят инженеры ТБ компаний группы и администратор. */
+export const canManageDocs = (a: Actor) => canManageLists(a);
+
+/** Срок пересмотра документа прошёл. */
+export const isReviewDue = (d: { reviewOn: string | null; archived: boolean }, today: string) =>
+  !d.archived && !!d.reviewOn && d.reviewOn < today;
