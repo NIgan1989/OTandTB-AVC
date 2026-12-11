@@ -1,10 +1,10 @@
 import { Empty, PageHeader } from "@/components/ui";
 import { notFound } from "next/navigation";
-import { addCategoryAction, addOrgAction, addUserAction, setRepeatMonthsAction, toggleActiveAction } from "@/app/actions";
+import { addCategoryAction, addDocSectionAction, addOrgAction, addUserAction, setRepeatMonthsAction, toggleActiveAction } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
-import { listCategories, listOrgs, listUsers } from "@/lib/data";
+import { listCategories, listDocSections, listOrgs, listUsers } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
 import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
 
@@ -25,6 +25,7 @@ export default async function ListsPage() {
   const userOrgs = orgs.filter((o) => o.active && canCreateUser(u, o, "STAFF", false));
   const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
   const categories = await listCategories(true);
+  const docSections = await listDocSections(true);
   const months = await repeatMonths();
   const nameOf = (id: number | null) => allOrgs.find((o) => o.id === id)?.name ?? "";
 
@@ -153,6 +154,34 @@ export default async function ListsPage() {
         <details className="mt">
           <summary>{t(L, "add")}</summary>
           <ActionForm action={addCategoryAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
+      <section className="card" id="doc-sections">
+        <h2>{t(L, "docSections")}</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
+            <tbody>
+              {docSections.map((c) => (
+                <tr key={c.id} className={c.active ? "" : "off"}>
+                  <td>{c.nameRu}</td>
+                  <td>{c.nameKk}</td>
+                  <td><Toggle table="docSection" id={c.id} active={c.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>{t(L, "docSectionAdd")}</summary>
+          <ActionForm action={addDocSectionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
               <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>

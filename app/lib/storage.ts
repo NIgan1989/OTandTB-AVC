@@ -47,3 +47,28 @@ export async function readUpload(id: string): Promise<Buffer | null> {
     return null;
   }
 }
+
+// Документы базы инструкций: PDF, Word, Excel, картинки (сканы).
+export const DOC_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+};
+export const MAX_DOC_BYTES = 20 * 1024 * 1024;
+
+/** Тип файла определяется по расширению: телефоны и Windows часто присылают пустой или общий тип. */
+export function docMime(f: File): string | null {
+  if (f.size <= 0 || f.size > MAX_DOC_BYTES) return null;
+  const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+  return DOC_MIME[ext] ?? null;
+}
+
+export async function saveDocFile(f: File, mime: string): Promise<{ id: string; mime: string; name: string; size: number }> {
+  const saved = await saveUpload(f);
+  return { id: saved.id, mime, name: f.name.slice(0, 200), size: f.size };
+}

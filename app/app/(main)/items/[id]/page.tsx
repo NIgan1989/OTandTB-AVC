@@ -7,7 +7,7 @@ import { dueText, StatusPill } from "@/components/ItemList";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
-import { getAct, getItem, listEvents, listPhotos } from "@/lib/data";
+import { docsMentionedIn, getAct, getItem, listEvents, listPhotos } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { canAcknowledge, canIssue, canMakeAct, canReview, canSubmitFix } from "@/lib/rules";
@@ -20,6 +20,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const photos = await listPhotos(it.id);
   const events = await listEvents(it.id);
   const act = await getAct(it.id);
+  const basisDocs = await docsMentionedIn(it.basis);
   const before = photos.filter((p) => p.kind === "BEFORE");
   const after = photos.filter((p) => p.kind === "AFTER");
   const sig = { hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: t(L, "useSaved") };
@@ -51,7 +52,19 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <div><dt>{t(L, "place")}</dt><dd>{it.place}</dd></div>
           <div><dt>{t(L, "due")}</dt><dd>{dueText(it, L) || "—"}</dd></div>
           <div className="full"><dt>{t(L, "description")}</dt><dd>{it.description}</dd></div>
-          {it.basis && <div className="full"><dt>{t(L, "basis")}</dt><dd>{it.basis}</dd></div>}
+          {it.basis && (
+            <div className="full">
+              <dt>{t(L, "basis")}</dt>
+              <dd>{it.basis}</dd>
+              {basisDocs.length > 0 && (
+                <div className="doc-links" aria-label={t(L, "docMentioned")}>
+                  {basisDocs.map((d) => (
+                    <Link key={d.id} href={`/docs/${d.id}`} className="pill blue">{d.code}</Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {it.measures && <div className="full"><dt>{t(L, "measures")}</dt><dd>{it.measures}</dd></div>}
           <div><dt>{t(L, "reporter")}</dt><dd>{it.reporterName}, {fmtDate(it.createdAt)}</dd></div>
           {it.issuedByName && <div><dt>{t(L, "issuedBy")}</dt><dd>{it.issuedByName}, {fmtDate(it.issuedAt)}</dd></div>}

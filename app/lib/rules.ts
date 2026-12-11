@@ -237,3 +237,12 @@ export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
   if (a.role === "ADMIN" || h.createdBy === a.id) return true;
   return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
 }
+
+// ---------- База инструкций заказчика ----------
+
+/** Читают базу все пользователи платформы; пополняют и правят инженеры ТБ компаний группы и администратор. */
+export const canManageDocs = (a: Actor) => canManageLists(a);
+
+/** Срок пересмотра документа прошёл. */
+export const isReviewDue = (d: { reviewOn: string | null; archived: boolean }, today: string) =>
+  !d.archived && !!d.reviewOn && d.reviewOn < today;

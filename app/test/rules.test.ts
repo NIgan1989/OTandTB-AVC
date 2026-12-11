@@ -4,6 +4,7 @@ import {
   canSeeItem, canIssue, canAcknowledge, canSubmitFix, canReview, isOverdue,
   canReportOn, responsibleCompanyId, canCreateOrg, canCreateUser, canExport,
   canConductBriefing, canSeeBriefing, canEditBriefing, nextRepeatDue,
+  canManageDocs, isReviewDue,
   type Actor, type ItemRef,
 } from "../lib/rules.ts";
 
@@ -164,4 +165,19 @@ test("заявки на огневые: подаёт на свою органи�
   assert.equal(canCancelHotwork(subMgr, h), true);
   assert.equal(canCancelHotwork(otherSub, h), false);
   assert.equal(canCancelHotwork(tbAvc, h), true);
+});
+
+test("базу инструкций пополняют только ТБ компаний группы и администратор", () => {
+  assert.equal(canManageDocs(admin), true);
+  assert.equal(canManageDocs(tbAvc), true);
+  assert.equal(canManageDocs(otherSub), false);
+  assert.equal(canManageDocs(subMgr), false);
+  assert.equal(canManageDocs(staffAvc), false);
+});
+
+test("срок пересмотра документа", () => {
+  assert.equal(isReviewDue({ reviewOn: "2026-12-01", archived: false }, "2026-12-11"), true);
+  assert.equal(isReviewDue({ reviewOn: "2026-12-11", archived: false }, "2026-12-11"), false);
+  assert.equal(isReviewDue({ reviewOn: "2026-12-01", archived: true }, "2026-12-11"), false);
+  assert.equal(isReviewDue({ reviewOn: null, archived: false }, "2026-12-11"), false);
 });

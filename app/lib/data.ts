@@ -542,3 +542,125 @@ export async function listMyPpe(u: { name: string; orgId: number }): Promise<MyP
       id: r.id as number, name: r.name as string, qty: r.qty as number, unit: r.unit as string, createdAt: r.created_at as string,
     }));
 }
+
+// ---------- База инструкций заказчика ----------
+
+export interface DocSection {
+  id: number;
+  nameRu: string;
+  nameKk: string;
+  active: boolean;
+}
+
+export interface DocFile {
+  fileId: string | null;
+  fileMime: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  link: string | null;
+}
+
+export interface Doc extends DocFile {
+  id: number;
+  sectionId: number;
+  sectionRu: string;
+  sectionKk: string;
+  code: string;
+  title: string;
+  issuer: string;
+  edition: string;
+  effectiveOn: string | null;
+  reviewOn: string | null;
+  summary: string;
+  archived: boolean;
+  createdByName: string;
+  createdAt: string;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+export interface DocVersion extends DocFile {
+  id: number;
+  edition: string;
+  effectiveOn: string | null;
+  replacedByName: string;
+  replacedAt: string;
+}
+
+const fileOf = (r: Row): DocFile => ({
+  fileId: (r.file_id as string | null) ?? null,
+  fileMime: (r.file_mime as string | null) ?? null,
+  fileName: (r.file_name as string | null) ?? null,
+  fileSize: (r.file_size as number | null) ?? null,
+  link: (r.link as string | null) ?? null,
+});
+
+export async function listDocSections(includeInactive = false): Promise<DocSection[]> {
+  const rows = await q(`SELECT * FROM doc_section ${includeInactive ? "" : "WHERE active = 1"} ORDER BY id`);
+  return rows.map((r) => ({ id: r.id as number, nameRu: r.name_ru as string, nameKk: r.name_kk as string, active: !!r.active }));
+}
+
+const DOC_SQL = `
+  SELECT d.*, s.name_ru AS section_ru, s.name_kk AS section_kk, c.name AS created_by_name, e.name AS updated_by_name
+  FROM doc d JOIN doc_section s ON s.id = d.section_id
+  JOIN users c ON c.id = d.created_by LEFT JOIN users e ON e.id = d.updated_by`;
+
+function toDoc(r: Row): Doc {
+  return {
+    ...fileOf(r),
+    id: r.id as number,
+    sectionId: r.section_id as number,
+    sectionRu: r.section_ru as string,
+    sectionKk: r.section_kk as string,
+    code: r.code as string,
+    title: r.title as string,
+    issuer: r.issuer as string,
+    edition: r.edition as string,
+    effectiveOn: (r.effective_on as string | null) ?? null,
+    reviewOn: (r.review_on as string | null) ?? null,
+    summary: r.summary as string,
+    archived: !!r.archived,
+    createdByName: r.created_by_name as string,
+    createdAt: r.created_at as string,
+    updatedByName: (r.updated_by_name as string | null) ?? null,
+    updatedAt: (r.updated_at as string | null) ?? null,
+  };
+}
+
+/** База открыта всем пользователям платформы, поэтому отбора по доступу здесь нет. */
+export async function listDocs(): Promise<Doc[]> {
+  const rows = await q(`${DOC_SQL} ORDER BY d.archived, s.id, d.code, d.title`);
+  return rows.map(toDoc);
+}
+
+export async function getDoc(id: number): Promise<Doc | null> {
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q(`${DOC_SQL} WHERE d.id = ?`, [id]);
+  return r ? toDoc(r) : null;
+}
+
+export async function listDocVersions(docId: number): Promise<DocVersion[]> {
+  const rows = await q(
+    `SELECT v.*, u.name AS replaced_by_name FROM doc_version v JOIN users u ON u.id = v.replaced_by
+     WHERE v.doc_id = ? ORDER BY v.id DESC`,
+    [docId]
+  );
+  return rows.map((r) => ({
+    ...fileOf(r),
+    id: r.id as number,
+    edition: r.edition as string,
+    effectiveOn: (r.effective_on as string | null) ?? null,
+    replacedByName: r.replaced_by_name as string,
+    replacedAt: r.replaced_at as string,
+  }));
+}
+
+/** Короткая ссылка на документ для поля «Основание»: номер и название. */
+export const docRef = (d: Pick<Doc, "code" | "title">) => (d.code ? `${d.code} «${d.title}»` : `«${d.title}»`);
+
+/** Действующие документы базы, номер которых упомянут в тексте (например, в основании предписания). */
+export async function docsMentionedIn(text: string): Promise<Doc[]> {
+  const low = text.toLowerCase();
+  if (!low.trim()) return [];
+  return (await listDocs()).filter((d) => !d.archived && d.code.length >= 3 && low.includes(d.code.toLowerCase()));
+}

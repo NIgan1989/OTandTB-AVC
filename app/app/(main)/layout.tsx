@@ -21,6 +21,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     items.push({ href: "/briefings", label: t(L, "navBriefings"), icon: "briefings" });
     items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
   }
+  items.push({ href: "/docs", label: t(L, "navDocs"), icon: "docs" });
   if (canSubmitHotwork(u)) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
   if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });
   items.push({ href: "/profile", label: t(L, "navProfile"), icon: "profile" });
