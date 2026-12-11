@@ -2,6 +2,7 @@ import { getUser } from "@/lib/auth";
 import { getBriefing, getItem, getWorker } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
+import { canUseFeedback } from "@/lib/rules";
 
 // Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,6 +25,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         if (card && (await getWorker(u, card.worker_id))) mime = card.scan_mime;
       }
     }
+  }
+  if (!mime && canUseFeedback(u)) {
+    // Скриншоты к замечаниям по проекту видят все, кто работает с замечаниями.
+    const [shot] = await q<{ mime: string }>("SELECT mime FROM feedback_file WHERE id = ?", [id]);
+    if (shot) mime = shot.mime;
   }
   if (!mime) return new Response(null, { status: 404 });
   const data = await readUpload(id);
