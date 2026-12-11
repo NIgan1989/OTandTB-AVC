@@ -47,17 +47,48 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
   await reg.waitForSelector(".msg.err:has-text('не совпадают')");
   await reg.fill('input[name="password2"]', "secret123");
   await reg.locator("button.btn.wide").click();
-  // Регистрация сразу открывает систему.
+  // Регистрация сразу открывает систему с правами сотрудника; запрошенная роль ждёт ТБ.
   await reg.waitForURL(BASE + "/");
+  await reg.waitForSelector(".banner-link:has-text('ТБ подрядчика')");
   await reg.screenshot({ path: path.join(SHOTS, "2-home.png"), fullPage: true });
+  assert.equal((await reg.goto(BASE + "/lists")).status(), 404);
 
   // Почта из списка администраторов сразу получает роль администратора.
-  const adm = await page();
+  const adm = await page({ width: 1280, height: 900 });
   await register(adm, { name: "Граков Андрей", position: "Руководитель", org: "ТОО «AVC Group»", role: "Сотрудник", email: "andrei.grakov@avc.kz", password: "admin1234" });
   await adm.waitForURL(BASE + "/");
+
+  // Инженер ТБ регистрируется, администратор выдаёт ему роль.
+  const tbp = await page({ width: 1280, height: 900 });
+  await register(tbp, { name: "Сейтов Арман", position: "Инженер ТБ", org: "ТОО «AVC Production»", role: "Инженер ТБ", email: "arman@example.kz", password: "secret123" });
+  await tbp.waitForURL(BASE + "/");
+  assert.equal((await tbp.goto(BASE + "/lists")).status(), 404);
+  await adm.goto(BASE + "/");
+  await adm.waitForSelector(".banner-link:has-text('2')");
   await adm.goto(BASE + "/lists?tab=users");
-  assert.equal(await adm.locator("h1").first().textContent(), "Справочники");
-  assert.ok(await adm.locator("td", { hasText: "petr@example.kz" }).count());
+  await adm.screenshot({ path: path.join(SHOTS, "3-requests.png"), fullPage: true });
+  const tbReq = adm.locator(".signups li.signup", { hasText: "Сейтов" });
+  await tbReq.locator("button", { hasText: "Выдать роль" }).click();
+  await adm.waitForFunction(() => document.querySelectorAll(".signups li.signup").length === 1);
+
+  // Новый инженер ТБ сам выдаёт роль работнику подрядчика своей компании.
+  await tbp.goto(BASE + "/lists?tab=users");
+  const petrReq = tbp.locator(".signups li.signup", { hasText: "Иванов" });
+  assert.match(await petrReq.textContent(), /ТБ подрядчика/);
+  await petrReq.locator("button", { hasText: "Выдать роль" }).click();
+  await tbp.waitForSelector(".signups", { state: "detached" });
+  await reg.goto(BASE + "/profile");
+  assert.match(await reg.locator(".profile-head").textContent(), /ТБ подрядчика/);
+
+  // Изменить роль можно и в общем списке; администратора ТБ поменять не может.
+  const row = tbp.locator("tr", { hasText: "petr@example.kz" });
+  await row.locator("summary", { hasText: "Изменить роль" }).click();
+  await row.locator('select[name="role"]').selectOption({ label: "Руководитель подрядчика" });
+  await row.locator("button", { hasText: "Сохранить" }).click();
+  await tbp.waitForSelector(".msg.ok");
+  await reg.goto(BASE + "/profile");
+  assert.match(await reg.locator(".profile-head").textContent(), /Руководитель подрядчика/);
+  assert.equal(await tbp.locator("tr", { hasText: "andrei.grakov@avc.kz" }).locator("summary").count(), 0);
 
   // Вход по почте в любом регистре.
   const again = await page();

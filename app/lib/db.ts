@@ -345,7 +345,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS session_ver INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS removed INTEGER NOT NULL DEFAULT 0;
-UPDATE users SET active = 1, pending = 0 WHERE pending = 1;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_role TEXT;
+UPDATE users SET requested_role = CASE WHEN role = 'STAFF' THEN NULL ELSE role END, role = 'STAFF', active = 1, pending = 0 WHERE pending = 1;
 CREATE TABLE IF NOT EXISTS feedback (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id),

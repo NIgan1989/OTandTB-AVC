@@ -104,15 +104,16 @@ export async function listUsers(): Promise<UserRow[]> {
 }
 
 export interface SignupRow {
-  id: number; email: string; name: string; position: string; phone: string; role: Role;
+  id: number; email: string; name: string; position: string; phone: string; role: Role; requestedRole: Role;
   orgId: number; orgName: string; companyId: number; createdAt: string;
 }
 
-/** Заявки на регистрацию, ждущие подтверждения. companyId: компания группы, к которой относится организация. */
+/** Запросы роли от зарегистрировавшихся. companyId: компания группы, к которой относится организация. */
 export async function listSignups(): Promise<SignupRow[]> {
   const rows = await q(
     `SELECT u.*, o.name AS org_name, CASE WHEN o.kind = 'GROUP_COMPANY' THEN o.id ELSE o.parent_id END AS company_id
-     FROM users u JOIN org o ON o.id = u.org_id WHERE u.pending = 1 ORDER BY u.created_at`
+     FROM users u JOIN org o ON o.id = u.org_id
+     WHERE u.requested_role IS NOT NULL AND u.active = 1 AND u.removed = 0 ORDER BY u.created_at`
   );
   return rows.map((r) => ({
     id: r.id as number,
@@ -121,6 +122,7 @@ export async function listSignups(): Promise<SignupRow[]> {
     position: r.position as string,
     phone: r.phone as string,
     role: r.role as Role,
+    requestedRole: r.requested_role as Role,
     orgId: r.org_id as number,
     orgName: r.org_name as string,
     companyId: r.company_id as number,

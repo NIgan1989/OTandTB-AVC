@@ -42,6 +42,7 @@ export default async function ProfilePage() {
             <div className="muted">{u.position}</div>
             <div className="row" style={{ marginTop: 6 }}>
               <span className="pill">{tk(L, "role", u.role)}</span>
+              {u.requestedRole && <span className="pill orange">{t(L, "roleAsked")}: {tk(L, "role", u.requestedRole)}</span>}
               <span className="pill">{u.orgName}</span>
             </div>
           </div>

@@ -659,3 +659,6 @@ td.clip { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-spa
 .signups .signup form { margin: 0; }
 .signout .btn svg { margin-right: 6px; }
 .banner-link { display: block; background: #fff4e5; color: inherit; text-decoration: none; margin-bottom: 16px; }
+.role-edit { margin-top: 4px; }
+.role-edit > summary { min-height: 32px; padding: 4px 0; font-size: 13px; color: var(--brand); }
+.role-edit form { min-width: 240px; padding-top: 6px; }

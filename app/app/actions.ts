@@ -23,7 +23,7 @@ import {
   canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
   canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit, canWritePermitFor,
   PERMIT_FREE_STEPS, PERMIT_READY, PERMIT_STEPS, type PermitKind, type PermitStep,
-  canUseFeedback, canReviewSignup,
+  canUseFeedback, canReviewSignup, BASE_ROLE,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableScheme, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
@@ -125,8 +125,9 @@ const companyOf = (org: { id: number; kind: OrgKind; parentId: number | null }) 
   org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
 
 /**
- * Регистрация. Пользователь сам указывает почту, организацию и роль и сразу входит в систему.
- * Администраторам и ТБ компании приходит уведомление о новом пользователе.
+ * Регистрация. Пользователь указывает почту, организацию и нужную роль и сразу входит в систему
+ * с базовыми правами сотрудника. Запрошенную роль выдаёт инженер ТБ его компании или администратор;
+ * им приходит уведомление. Почты администраторов получают роль администратора сразу.
  */
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
   const lang = fd.get("lang") === "kk" ? "kk" : "ru";
@@ -153,19 +154,21 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
   if (!registerAllowed(ip)) return { error: t(lang, "tooMany") };
   if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [email])).length) return { error: t(lang, "emailTaken") };
+  const granted: Role = isAdmin ? "ADMIN" : BASE_ROLE;
+  const requested = role === granted ? null : role;
   const [created] = await q<{ id: number }>(
-    `INSERT INTO users (login, password_hash, name, position, phone, role, org_id, group_wide, lang, active, pending, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,1,0,?) RETURNING id`,
-    [email, await bcrypt.hash(password, 10), name, position, phone, role, org.id, isAdmin ? 1 : 0, lang, nowKz()]
+    `INSERT INTO users (login, password_hash, name, position, phone, role, requested_role, org_id, group_wide, lang, active, pending, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,1,0,?) RETURNING id`,
+    [email, await bcrypt.hash(password, 10), name, position, phone, granted, requested, org.id, isAdmin ? 1 : 0, lang, nowKz()]
   );
   const company = companyOf(org);
-  if (company) after(() => notifySignup(company, name, org.name, role).catch((e) => console.warn("[notify]", e)));
+  if (company && requested) after(() => notifySignup(company, name, org.name, requested).catch((e) => console.warn("[notify]", e)));
   await q("UPDATE users SET last_login_at = ? WHERE id = ?", [nowKz(), created.id]);
   await startSession(created.id);
   redirect("/");
 }
 
-/** Сообщить в Telegram администраторам и ТБ компании о новом пользователе. */
+/** Сообщить в Telegram администраторам и ТБ компании о запросе роли. */
 async function notifySignup(companyId: number, name: string, orgName: string, role: Role) {
   if (!telegramEnabled()) return;
   const rows = await q<{ tg_chat_id: string; lang: string }>(
@@ -178,43 +181,47 @@ async function notifySignup(companyId: number, name: string, orgName: string, ro
   const link = appUrl() ? `\n${appUrl()}/lists?tab=users` : "";
   for (const r of rows) {
     const L = r.lang === "kk" ? "kk" : "ru";
-    await sendMessage(r.tg_chat_id, `<b>${t(L, "signupNew")}</b>\n${esc(name)}\n${esc(orgName)} · ${tk(L, "role", role)}${link}`);
+    await sendMessage(r.tg_chat_id, `<b>${t(L, "roleRequestNew")}</b>\n${esc(name)}\n${esc(orgName)} · ${tk(L, "role", role)}${link}`);
   }
 }
 
-/** Подтверждение или отклонение заявки на регистрацию. */
+/** Компания группы пользователя, если смотрящий вправе выдавать ему роли. */
+async function reviewableUser(u: SessionUser, id: number) {
+  const [row] = await q<{ org_id: number; role: Role }>("SELECT org_id, role FROM users WHERE id = ? AND removed = 0", [id]);
+  const org = row && (await getOrg(row.org_id));
+  const company = org && companyOf(org);
+  if (!row || !company || !canReviewSignup(u, company)) return null;
+  // Администратора меняет только администратор.
+  if (row.role === "ADMIN" && u.role !== "ADMIN") return null;
+  return { company, role: row.role };
+}
+
+/** Выдать роль (по запросу или по своему решению) либо отклонить запрос. */
 export async function reviewSignupAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   const id = Number(fd.get("id"));
-  if (fd.get("decision") === "reject") return rejectSignup(u, id);
-  const [req] = await q<{ org_id: number }>("SELECT org_id FROM users WHERE id = ? AND pending = 1", [id]);
-  const asked = req && (await getOrg(req.org_id));
-  const company = asked && companyOf(asked);
-  if (!company) return err(u, "notFound");
-  if (!canReviewSignup(u, company)) return err(u, "noAccess");
+  if (id === u.id) return err(u, "noAccess");
+  const target = await reviewableUser(u, id);
+  if (!target) return err(u, "noAccess");
+  if (fd.get("decision") === "reject") {
+    await q("UPDATE users SET requested_role = NULL WHERE id = ?", [id]);
+    revalidatePath("/", "layout");
+    return { ok: t(u.lang, "saved") };
+  }
   const org = await getOrg(Number(fd.get("orgId")));
   const role = str(fd, "role") as Role;
   if (!org || !org.active || !ROLES.includes(role)) return err(u, "required");
-  // Проверяющий может поправить организацию и роль, но в пределах той же компании группы.
-  if (companyOf(org) !== company) return err(u, "noAccess");
+  // Организацию можно поправить, но в пределах той же компании группы.
+  if (companyOf(org) !== target.company) return err(u, "noAccess");
   if (!rolesForOrgKind(org.kind).includes(role)) return err(u, "roleMismatch");
   const wide = role === "ADMIN";
   if (!canCreateUser(u, org, role, wide)) return err(u, "noAccess");
-  await q("UPDATE users SET pending = 0, active = 1, org_id = ?, role = ?, group_wide = ? WHERE id = ?", [org.id, role, wide ? 1 : 0, id]);
+  await q(
+    "UPDATE users SET org_id = ?, role = ?, group_wide = CASE WHEN ? = 1 THEN 1 WHEN role = 'ADMIN' THEN 0 ELSE group_wide END, requested_role = NULL, pending = 0, active = 1 WHERE id = ?",
+    [org.id, role, wide ? 1 : 0, id]
+  );
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "signupApproved") };
-}
-
-async function rejectSignup(u: SessionUser, id: number): Promise<FormState> {
-  const [req] = await q<{ org_id: number }>("SELECT org_id FROM users WHERE id = ? AND pending = 1", [id]);
-  const asked = req && (await getOrg(req.org_id));
-  const company = asked && companyOf(asked);
-  if (!company) return err(u, "notFound");
-  if (!canReviewSignup(u, company)) return err(u, "noAccess");
-  // Заявитель ещё ничего не делал в системе, ссылок на него нет, поэтому заявка удаляется целиком.
-  await q("DELETE FROM users WHERE id = ? AND pending = 1", [id]);
-  revalidatePath("/", "layout");
-  return { ok: t(u.lang, "saved") };
 }
 
 export async function logoutAction() {
