@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BookOpen, ChevronRight, Ellipsis, Flame, GraduationCap, HardHat, LayoutDashboard, Plus, TriangleAlert, User, X,
+  BookOpen, ChevronRight, Ellipsis, FileCheck2, Flame, GraduationCap, HardHat, LayoutDashboard, Plus, TriangleAlert, User, X,
 } from "lucide-react";
 
 const ICONS = {
@@ -13,6 +13,7 @@ const ICONS = {
   briefings: GraduationCap,
   ppe: HardHat,
   hot: Flame,
+  permits: FileCheck2,
   lists: BookOpen,
   profile: User,
 } as const;

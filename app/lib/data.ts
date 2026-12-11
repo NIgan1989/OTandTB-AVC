@@ -1,7 +1,7 @@
 import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
-  canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
-  type Actor, type BriefingType, type HotworkKind, type OrgKind, type Role, type Status,
+  canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canSeePermit, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
+  type Actor, type BriefingType, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type Role, type Status,
 } from "./rules";
 
 export interface Org {
@@ -495,6 +495,97 @@ export async function getHotwork(a: Actor, id: number): Promise<Hotwork | null> 
   if (!r) return null;
   const h = toHotwork(r);
   return canSeeHotwork(a, h) ? h : null;
+}
+
+// ---------- Наряды-допуски ----------
+
+export interface Permit {
+  id: number;
+  kind: PermitKind;
+  number: string | null;
+  status: PermitStatus;
+  orgId: number;
+  orgName: string;
+  companyId: number;
+  companyName: string;
+  /** Поля бланка по шаблону компании. */
+  data: Record<string, unknown>;
+  createdBy: number;
+  createdByName: string;
+  createdAt: string;
+  openedAt: string | null;
+  closedAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface PermitSign {
+  id: number;
+  step: string;
+  fullName: string;
+  position: string;
+  signature: string;
+  signedAt: string;
+}
+
+function parseData(v: unknown): Record<string, unknown> {
+  try {
+    const d = JSON.parse(String(v ?? "{}"));
+    return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+  } catch {
+    return {};
+  }
+}
+
+function toPermit(r: Row): Permit {
+  return {
+    id: r.id as number,
+    kind: r.kind as PermitKind,
+    number: (r.number as string | null) ?? null,
+    status: r.status as PermitStatus,
+    orgId: r.org_id as number,
+    orgName: r.org_name as string,
+    companyId: r.company_id as number,
+    companyName: r.company_name as string,
+    data: parseData(r.data),
+    createdBy: r.created_by as number,
+    createdByName: r.created_by_name as string,
+    createdAt: r.created_at as string,
+    openedAt: (r.opened_at as string | null) ?? null,
+    closedAt: (r.closed_at as string | null) ?? null,
+    cancelledAt: (r.cancelled_at as string | null) ?? null,
+  };
+}
+
+const PERMIT_SQL = `
+  SELECT p.*, o.name AS org_name, c.name AS company_name, u.name AS created_by_name
+  FROM permit p JOIN org o ON o.id = p.org_id JOIN org c ON c.id = p.company_id JOIN users u ON u.id = p.created_by`;
+
+/** Наряды, которые пользователь вправе видеть, новые сверху. */
+export async function listPermits(a: Actor, kind?: PermitKind): Promise<Permit[]> {
+  const rows = kind
+    ? await q(`${PERMIT_SQL} WHERE p.kind = ? ORDER BY p.id DESC`, [kind])
+    : await q(`${PERMIT_SQL} ORDER BY p.id DESC`);
+  return rows.map(toPermit).filter((p) => canSeePermit(a, p));
+}
+
+export async function getPermit(a: Actor, id: number): Promise<Permit | null> {
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q(`${PERMIT_SQL} WHERE p.id = ?`, [id]);
+  if (!r) return null;
+  const p = toPermit(r);
+  return canSeePermit(a, p) ? p : null;
+}
+
+export async function listPermitSigns(permitId: number): Promise<PermitSign[]> {
+  const rows = await q("SELECT * FROM permit_sign WHERE permit_id = ? ORDER BY id", [permitId]);
+  return rows.map((r) => ({
+    id: r.id as number,
+    step: r.step as string,
+    fullName: r.full_name as string,
+    position: r.position as string,
+    signature: r.signature as string,
+    signedAt: r.signed_at as string,
+  }));
 }
 
 // ---------- Личная карточка ----------

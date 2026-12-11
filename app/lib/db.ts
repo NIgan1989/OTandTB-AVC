@@ -216,6 +216,35 @@ CREATE TABLE IF NOT EXISTS hotwork (
   cancelled INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS hotwork_date ON hotwork(work_date);
+-- Наряды-допуски. Общие сведения хранятся в столбцах, поля бланка по шаблону компании в data (JSON),
+-- подписи участников (выдающий, допускающий, производитель работ и т. д.) в permit_sign.
+CREATE TABLE IF NOT EXISTS permit (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('REPAIR','GAS')),
+  number TEXT,
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','OPEN','CLOSED','CANCELLED')),
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  company_id INTEGER NOT NULL REFERENCES org(id),
+  data TEXT NOT NULL DEFAULT '{}',
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  opened_at TEXT,
+  closed_at TEXT,
+  cancelled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS permit_org ON permit(org_id);
+CREATE INDEX IF NOT EXISTS permit_company ON permit(company_id);
+CREATE TABLE IF NOT EXISTS permit_sign (
+  id SERIAL PRIMARY KEY,
+  permit_id INTEGER NOT NULL REFERENCES permit(id),
+  step TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  position TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL,
+  user_id INTEGER REFERENCES users(id),
+  signed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS permit_sign_permit ON permit_sign(permit_id);
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;

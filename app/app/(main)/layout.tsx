@@ -3,7 +3,7 @@ import { Nav, type NavItem } from "@/components/Nav";
 import { NavProgress } from "@/components/NavProgress";
 import { requireUser } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { canManageLists, canSubmitHotwork } from "@/lib/rules";
+import { canManageLists, canSubmitHotwork, canWritePermit } from "@/lib/rules";
 
 function initials(name: string): string {
   const parts = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
@@ -22,6 +22,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
   }
   if (canSubmitHotwork(u)) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
+  if (canWritePermit(u)) items.push({ href: "/permits", label: t(L, "navPermits"), icon: "permits" });
   if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });
   items.push({ href: "/profile", label: t(L, "navProfile"), icon: "profile" });
   return (

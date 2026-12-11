@@ -165,3 +165,42 @@ test("заявки на огневые: подаёт на свою органи�
   assert.equal(canCancelHotwork(otherSub, h), false);
   assert.equal(canCancelHotwork(tbAvc, h), true);
 });
+
+// ---------- Наряды-допуски ----------
+import { canWritePermit, canWritePermitFor, canSeePermit, canCancelPermit, type PermitRef } from "../lib/rules.ts";
+
+const permit = (p: Partial<PermitRef>): PermitRef => ({ orgId: 10, companyId: 1, createdBy: 6, status: "OPEN", ...p });
+
+test("наряд оформляют руководители и ТБ, но не рядовой работник и не механик", () => {
+  assert.equal(canWritePermit(tbAvc), true);
+  assert.equal(canWritePermit(subMgr), true);
+  assert.equal(canWritePermit(staffAvc), false);
+  assert.equal(canWritePermit(actor({ role: "MECHANIC" })), false);
+});
+
+test("наряд на организацию: своя, а компания группы и на своих субподрядчиков", () => {
+  const gidtek = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  const eonSub = { id: 20, kind: "SUBCONTRACTOR" as const, parentId: 2 };
+  assert.equal(canWritePermitFor(tbAvc, gidtek), true);
+  assert.equal(canWritePermitFor(tbAvc, eonSub), false);
+  assert.equal(canWritePermitFor(tbGroup, eonSub), true);
+  assert.equal(canWritePermitFor(subMgr, gidtek), true);
+  assert.equal(canWritePermitFor(subMgr, { id: 11, kind: "SUBCONTRACTOR", parentId: 1 }), false);
+});
+
+test("видимость нарядов", () => {
+  assert.equal(canSeePermit(subMgr, permit({})), true);
+  assert.equal(canSeePermit(otherSub, permit({})), false);
+  assert.equal(canSeePermit(tbAvc, permit({})), true);
+  assert.equal(canSeePermit(tbEon, permit({})), false);
+  assert.equal(canSeePermit(tbGroup, permit({})), true);
+  assert.equal(canSeePermit(subWorker, permit({})), false);
+});
+
+test("аннулирование наряда", () => {
+  assert.equal(canCancelPermit(tbAvc, permit({})), true);
+  assert.equal(canCancelPermit(subMgr, permit({})), false);
+  assert.equal(canCancelPermit(subMgr, permit({ status: "DRAFT" })), true);
+  assert.equal(canCancelPermit(tbAvc, permit({ status: "CLOSED" })), false);
+  assert.equal(canCancelPermit(admin, permit({ status: "CANCELLED" })), false);
+});

@@ -237,3 +237,52 @@ export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
   if (a.role === "ADMIN" || h.createdBy === a.id) return true;
   return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
 }
+
+// ---------- Наряды-допуски на ремонтные и газоопасные работы ----------
+// Каркас раздела. Поля бланка, подписи и печатная форма добавляются строго по шаблонам компании,
+// поэтому здесь только вид наряда, жизненный цикл и права доступа.
+
+export const PERMIT_KINDS = ["REPAIR", "GAS"] as const;
+export type PermitKind = (typeof PERMIT_KINDS)[number];
+
+/** Черновик → открыт (работы идут) → закрыт; черновик или открытый наряд можно аннулировать. */
+export const PERMIT_STATUSES = ["DRAFT", "OPEN", "CLOSED", "CANCELLED"] as const;
+export type PermitStatus = (typeof PERMIT_STATUSES)[number];
+
+export interface PermitRef {
+  orgId: number;
+  companyId: number;
+  createdBy: number;
+  status: PermitStatus;
+}
+
+/** Наряд оформляют руководители, ТБ и линейные руководители; рядовой работник наряд не выдаёт. */
+export const canWritePermit = (a: Actor) => a.role !== "STAFF" && a.role !== "MECHANIC";
+
+/** На какую организацию можно оформить наряд: на свою, а компания группы ещё и на своих субподрядчиков. */
+export function canWritePermitFor(a: Actor, org: OrgRef): boolean {
+  if (!canWritePermit(a)) return false;
+  if (a.role === "ADMIN" || org.id === a.orgId) return true;
+  if (a.orgKind !== "GROUP_COMPANY") return false;
+  return a.groupWide || org.parentId === a.orgId;
+}
+
+export function canSeePermit(a: Actor, p: PermitRef): boolean {
+  if (a.role === "ADMIN" || p.createdBy === a.id) return true;
+  if (a.role === "STAFF") return false;
+  if (p.orgId === a.orgId) return p.status !== "DRAFT" || canWritePermit(a);
+  return a.orgKind === "GROUP_COMPANY" && (a.groupWide || p.companyId === a.orgId);
+}
+
+/** Инженер ТБ компании группы, отвечающей за работы (или администратор). */
+function isPermitInspector(a: Actor, p: PermitRef): boolean {
+  if (a.role === "ADMIN") return true;
+  return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || p.companyId === a.orgId);
+}
+
+/** Аннулировать наряд может оформивший его (пока работы не начаты) и инженер ТБ компании группы. */
+export function canCancelPermit(a: Actor, p: PermitRef): boolean {
+  if (p.status === "CLOSED" || p.status === "CANCELLED") return false;
+  if (isPermitInspector(a, p)) return true;
+  return p.status === "DRAFT" && p.createdBy === a.id;
+}
