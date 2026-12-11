@@ -16,7 +16,7 @@ export function NavProgress() {
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a");
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
@@ -25,8 +25,9 @@ export function NavProgress() {
       if (url.pathname.startsWith("/files/") || url.pathname === "/export") return;
       setOn(true);
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    // Слушаем на этапе погружения: ссылки Next.js отменяют обычный переход ещё до всплытия события.
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, []);
 
   // Страховка: если переход не состоялся, полоса не должна висеть бесконечно.
@@ -36,5 +37,28 @@ export function NavProgress() {
     return () => clearTimeout(timer);
   }, [on]);
 
-  return on ? <div className="topbar" role="progressbar" aria-label="Загрузка" /> : null;
+  if (!on) return null;
+  return (
+    <>
+      <div className="topbar" role="progressbar" aria-label="Загрузка" />
+      {/* Каркас страницы появляется, только если переход длится дольше мгновения (задержка в CSS). */}
+      <div className="nav-skel" aria-hidden>
+        <div className="sk sk-title" />
+        <div className="sk sk-sub" />
+        <div className="sk-row">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="sk sk-tile" />)}
+        </div>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="sk-card">
+            <div className="sk sk-ico" />
+            <div className="sk-lines">
+              <div className="sk sk-l1" />
+              <div className="sk sk-l2" />
+              <div className="sk sk-l3" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
 }

@@ -4,6 +4,7 @@ import { acknowledgeAction, issueAction, rejectAction, reviewAction, submitFixAc
 import { ActionForm } from "@/components/ActionForm";
 import { IssueFields } from "@/components/IssueFields";
 import { dueText, StatusPill } from "@/components/ItemList";
+import { dueCountdown, ItemSteps } from "@/components/ItemSteps";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
@@ -23,6 +24,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const basisDocs = await docsMentionedIn(it.basis);
   const before = photos.filter((p) => p.kind === "BEFORE");
   const after = photos.filter((p) => p.kind === "AFTER");
+  const countdown = dueCountdown(it.due, it.status, todayKz(), L);
   const sig = { hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: t(L, "useSaved") };
 
   const Gallery = ({ list }: { list: typeof photos }) => (
@@ -41,8 +43,12 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <p className="back"><Link href="/items">{t(L, "navItems")}</Link></p>
       <div className="ph">
         <h1 style={{ margin: 0 }}>{it.number ?? `№ ${it.id}`}</h1>
-        <span className="row"><StatusPill item={it} lang={L} /></span>
+        <span className="row">
+          {countdown && <span className={`pill dot ${countdown.tone}`}>{countdown.text}</span>}
+          <StatusPill item={it} lang={L} />
+        </span>
       </div>
+      <ItemSteps status={it.status} overdue={it.overdue} L={L} />
 
       <section className={`card ${it.overdue || it.stopWork ? "alert" : ""}`}>
         {it.stopWork && <p><span className="pill red">{t(L, "stopWork")}</span></p>}

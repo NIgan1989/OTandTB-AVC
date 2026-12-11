@@ -11,6 +11,7 @@ import { KG_TYPES } from "@/lib/korgau";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
 import { certState } from "@/lib/rules";
+import { FileDrop } from "@/components/FileDrop";
 
 export default async function WorkerPage({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
@@ -92,7 +93,7 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
             <label className="field"><span>{t(L, "wkUntil")}</span><input type="date" name="validUntil" /></label>
           </div>
           <p className="hint" style={{ marginTop: -6 }}>{t(L, "wkUntilHint")}</p>
-          <label className="field"><span>{t(L, "wkScan")}</span><input type="file" name="file" accept="image/*,application/pdf" /></label>
+          <label className="field"><span>{t(L, "wkScan")}</span><FileDrop name="file" accept="image/*,application/pdf" label={t(L, "filePick")} hint={t(L, "fileDrag")} /></label>
           <button className="btn">{t(L, "save")}</button>
         </ActionForm>
       </section>

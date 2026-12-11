@@ -1,6 +1,7 @@
 import { FileImage, FileSpreadsheet, FileText, Link2 } from "lucide-react";
 import type { Doc, DocFile, DocSection } from "@/lib/data";
 import { t, type Lang } from "@/lib/i18n";
+import { FileDrop } from "./FileDrop";
 
 /** Значок и цвет по виду файла: PDF, Word, Excel, скан или ссылка. */
 export function docKind(f: DocFile): { Icon: typeof FileText; tone: string; label: string } {
@@ -87,7 +88,7 @@ export function DocFields({
       <div className="grid2">
         <label className="field">
           <span>{t(L, editing ? "docNewEdition" : "docFile")}</span>
-          <input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
+          <FileDrop name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
           <small className="hint">{t(L, editing ? "docNewEditionHint" : "docFileHint")}</small>
         </label>
         <label className="field">

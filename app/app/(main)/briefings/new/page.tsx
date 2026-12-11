@@ -28,18 +28,19 @@ export default async function NewBriefingPage() {
       </section>
       <ActionForm action={createBriefingAction}>
         <section className="card">
-          <div className="field">
+          <div className="field" role="radiogroup" aria-label={t(L, "brType")}>
             <span>{t(L, "brType")}</span>
-            {BRIEFING_TYPES.map((bt) => (
-              <label key={bt} className="check" style={{ alignItems: "flex-start" }}>
-                <input type="radio" name="type" value={bt} required style={{ marginTop: 2, flex: "none" }} />
-                <span>
-                  <b>{tk(L, "bt", bt)}</b>
-                  <br />
-                  <span className="small muted">{tk(L, "bh", bt)}</span>
-                </span>
-              </label>
-            ))}
+            <div className="opts">
+              {BRIEFING_TYPES.map((bt) => (
+                <label key={bt} className="opt">
+                  <input type="radio" name="type" value={bt} required />
+                  <span className="opt-body">
+                    <b>{tk(L, "bt", bt)}</b>
+                    <span className="small muted">{tk(L, "bh", bt)}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </div>
           <label className="field">
             <span>{t(L, "brOrg")}</span>

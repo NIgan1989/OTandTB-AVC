@@ -150,3 +150,37 @@ a, button, label, summary, .chip span, .tab, .fab { touch-action: manipulation; 
 @media (prefers-reduced-motion: reduce) {
   .mtop-title, .tabbar, .sheet, html[data-focus] .btn.submit { transition: none; animation: none; }
 }
+
+/* ---------- Телефон: всё неподвижно, нижняя панель прижата к самому низу (просьба 2026-12-11) ----------
+   Панель вкладок стоит у нижнего края на всю ширину, не плавает, не прячется при прокрутке,
+   в формах и при открытой клавиатуре. Элементы страницы не выезжают и не подпрыгивают. */
+@media (max-width: 899px) {
+  :root { --tabbar-h: 64px; }
+  .tabbar {
+    left: 0; right: 0; bottom: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line);
+    padding: 4px max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
+    background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -1px 0 rgba(45, 46, 43, .02);
+    transition: none !important; transform: none !important; opacity: 1 !important; pointer-events: auto !important;
+  }
+  .tab { min-height: 56px; border-radius: 14px; }
+  .tab:active, .tab.on svg { transform: none; animation: none; }
+  /* Кнопка «+» в одном ряду с вкладками, не выступает над панелью. */
+  .fab { width: 48px; height: 48px; margin: 0 6px; border: 0; box-shadow: 0 4px 12px rgba(142, 22, 56, .3); transition: background .15s; }
+  .fab:active { transform: none; }
+  .shell, html[data-focus] .shell { padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+
+  /* Кнопка отправки формы стоит над панелью и тоже не выезжает. */
+  html[data-focus] .btn.submit { bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom)); animation: none; }
+  html[data-focus] .shell { padding-bottom: calc(var(--tabbar-h) + 88px + env(safe-area-inset-bottom)); }
+  html[data-focus] main::after { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); height: 72px; }
+
+  /* Без анимаций появления, сдвигов при нажатии и наведении. */
+  .page, .page > *, .page section, .stats > .stat, .list > li, .timeline li, .msg, .login, .login .logo,
+  details[open] > summary ~ *, .bar .fill, .isteps::after, .istep-dot, .fdrop-ico { animation: none !important; }
+  .btn:hover, .btn:active, .btn.ghost:hover, .btn.danger:hover, a.stat:hover, a.stat:active, .quick a:hover, .quick a:active,
+  .chip span:active, .tabs a:active, .opt:active, .list a.item:active, a.pill:active, button.pill:active, .fdrop.over,
+  .gallery a:hover, a.avatar:active, .mtop-back:active { transform: none !important; }
+  a.stat::after { transition: none; }
+  .mtop-title { transform: none; transition: opacity .15s; }
+  .toast { bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); animation: toast-out .3s ease 3.5s forwards; }
+}

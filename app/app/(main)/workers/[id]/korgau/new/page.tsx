@@ -9,6 +9,7 @@ import { getWorker } from "@/lib/data";
 import { nowKz, todayKz } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
+import { FileDrop } from "@/components/FileDrop";
 
 function YesNo({ name, label, yes, no }: { name: string; label: string; yes: string; no: string }) {
   return (
@@ -73,7 +74,7 @@ export default async function NewKorgauPage({ params }: { params: Promise<{ id: 
           <YesNo name="reported" label={t(L, "kgReported")} yes={yes} no={no} />
           <label className="field"><span>{t(L, "kgReportedTo")}</span><input type="text" name="reportedTo" maxLength={500} /></label>
           <YesNo name="fixed" label={t(L, "kgFixed")} yes={yes} no={no} />
-          <label className="field"><span>{t(L, "kgScan")}</span><input type="file" name="scan" accept="image/*,application/pdf" /></label>
+          <label className="field"><span>{t(L, "kgScan")}</span><FileDrop name="scan" accept="image/*,application/pdf" label={t(L, "filePick")} hint={t(L, "fileDrag")} /></label>
         </section>
         <button className="btn wide submit">{t(L, "kgSave")}</button>
       </ActionForm>
