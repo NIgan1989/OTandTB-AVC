@@ -37,10 +37,10 @@ const TOKEN = "test-feedback-token-0123456789";
   await tb.waitForSelector(".fb .gallery img");
   assert.match(await tb.textContent("main"), /Фильтр по статусу сбрасывается/);
 
-  // Рядовой сотрудник страницу не видит
+  // Раздел открыт всем: рядовой сотрудник тоже видит его и замечания
   const pto = await session("pto");
-  assert.equal((await pto.goto(BASE + "/feedback")).status(), 404);
-  assert.equal(await pto.locator('a[href="/feedback"]').count(), 0);
+  assert.equal((await pto.goto(BASE + "/feedback")).status(), 200);
+  assert.ok((await pto.locator('a[href="/feedback"]').count()) > 0);
 
   // Бот: без ключа нельзя, с ключом видит замечание, скриншот и может ответить
   assert.equal((await fetch(BASE + "/api/feedback")).status, 403);
