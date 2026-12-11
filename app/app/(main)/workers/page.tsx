@@ -1,0 +1,171 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Users } from "lucide-react";
+import { FilterSelect } from "@/components/FilterSelect";
+import { CardHead, Empty, PageHeader, Stat } from "@/components/ui";
+import { CertPill, nameOf } from "@/components/Workers";
+import { requireUser } from "@/lib/auth";
+import { listCertTypes, listOrgs, listProfessions, listWorkers, paramedicCoverage, type Worker } from "@/lib/data";
+import { t } from "@/lib/i18n";
+import { canManageWorkers } from "@/lib/rules";
+
+export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ f?: string; org?: string; q?: string }> }) {
+  const u = await requireUser();
+  const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
+  if (orgs.length === 0) notFound();
+  const L = u.lang;
+  const sp = await searchParams;
+  const f = sp.f ?? "all";
+  const orgId = Number(sp.org) || 0;
+  const query = (sp.q ?? "").trim().toLowerCase();
+  const all = await listWorkers(u);
+  const types = await listCertTypes();
+  const profs = await listProfessions();
+  const cover = await paramedicCoverage(u, all);
+  const noPara = cover.filter((c) => c.paramedics === 0);
+
+  const inOrg = all.filter((w) => !orgId || w.orgId === orgId);
+  const test = (v: string) => (w: Worker) => {
+    if (v === "bad") return w.state === "EXPIRED" || w.state === "MISSING";
+    if (v === "soon") return w.state === "SOON";
+    if (v === "para") return w.paramedic;
+    return true;
+  };
+  const list = inOrg
+    .filter(test(f))
+    .filter((w) => !query || `${w.fullName} ${w.iin} ${w.position}`.toLowerCase().includes(query));
+  const qs = (p: Record<string, string | number | undefined>) => {
+    const s = new URLSearchParams();
+    const merged = { f: f === "all" ? undefined : f, org: orgId || undefined, q: query || undefined, ...p };
+    for (const [k, v] of Object.entries(merged)) if (v !== undefined && v !== "" && v !== "all" && v !== 0) s.set(k, String(v));
+    const str = s.toString();
+    return str ? `/workers?${str}` : "/workers";
+  };
+  const tabs: [string, string][] = [
+    ["all", t(L, "all")],
+    ["bad", t(L, "wkProblems")],
+    ["soon", t(L, "wkSoonTab")],
+    ["para", t(L, "wkParamedics")],
+  ];
+  const typeName = (id: number) => nameOf(L, types.find((x) => x.id === id) ?? { nameRu: "", nameKk: "" });
+  const profName = (id: number) => {
+    const p = profs.find((x) => x.id === id);
+    return p ? nameOf(L, p) : "";
+  };
+
+  return (
+    <>
+      <PageHeader title={t(L, "navWorkers")} sub={t(L, "wkSub")}>
+        <Link href="/workers/import" className="btn ghost small"><FileSpreadsheet size={16} aria-hidden />{t(L, "wkImport")}</Link>
+        <Link href="/workers/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "wkAdd")}</Link>
+      </PageHeader>
+
+      <div className="stats">
+        <Stat icon={Users} label={t(L, "wkTotal")} value={inOrg.length} href={qs({ f: "all" })} />
+        <Stat icon={ShieldAlert} tone="red" label={t(L, "wkProblems")} value={inOrg.filter(test("bad")).length} href={qs({ f: "bad" })} />
+        <Stat icon={AlarmClock} tone="orange" label={t(L, "wkSoonTab")} value={inOrg.filter(test("soon")).length} href={qs({ f: "soon" })} />
+        <Stat
+          icon={HeartPulse}
+          tone={noPara.length ? "red" : "green"}
+          label={t(L, "wkParamedics")}
+          value={inOrg.filter((w) => w.paramedicOk).length}
+          note={noPara.length ? `${t(L, "wkParaNeed")}: ${noPara.length}` : undefined}
+          href="#paramedics"
+        />
+      </div>
+
+      <div className="tabs" role="tablist">
+        {tabs.map(([v, label]) => {
+          const n = inOrg.filter(test(v)).length;
+          return (
+            <Link key={v} href={qs({ f: v })} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined}>
+              {label}
+              <span className={`count ${v === "bad" && n > 0 && f !== v ? "red" : ""}`}>{n}</span>
+            </Link>
+          );
+        })}
+      </div>
+      <div className="toolbar">
+        {orgs.length > 1 && (
+          <FilterSelect
+            label={t(L, "org")}
+            value={String(orgId || "")}
+            options={[
+              { value: "", href: qs({ org: undefined }), label: t(L, "wkAllOrgs") },
+              ...orgs.map((o) => ({ value: String(o.id), href: qs({ org: o.id }), label: o.name })),
+            ]}
+          />
+        )}
+        <form className="row" style={{ flex: 1, minWidth: 220 }}>
+          {f !== "all" && <input type="hidden" name="f" value={f} />}
+          {orgId > 0 && <input type="hidden" name="org" value={orgId} />}
+          <input type="search" name="q" defaultValue={query} placeholder={t(L, "wkSearch")} style={{ flex: 1, minHeight: 40 }} />
+          <button className="btn ghost small">{t(L, "find")}</button>
+        </form>
+      </div>
+
+      <section className="card flush">
+        {list.length === 0 ? (
+          <Empty
+            icon={all.length === 0 ? Users : SearchX}
+            title={all.length === 0 ? t(L, "wkNone") : t(L, "itemsNoneFilter")}
+            text={all.length === 0 ? t(L, "wkNoneText") : undefined}
+            href={all.length === 0 ? "/workers/import" : "/workers"}
+            action={all.length === 0 ? t(L, "wkImport") : t(L, "resetFilter")}
+          />
+        ) : (
+          <ul className="list">
+            {list.map((w) => {
+              const problems = [...w.states].filter(([, s]) => s !== "OK");
+              return (
+                <li key={w.id}>
+                  <Link href={`/workers/${w.id}`} className="item wk-row">
+                    <div className="wk-main">
+                      <b>{w.fullName}</b>
+                      <div className="small muted">
+                        {[...new Set([w.position, orgs.length > 1 ? w.orgName : "", ...w.professionIds.map(profName)].filter(Boolean))].join(" · ")}
+                      </div>
+                      {(["MISSING", "EXPIRED", "SOON"] as const).map((st) => {
+                        const names = problems.filter(([, x]) => x === st).map(([id]) => typeName(id));
+                        return names.length ? (
+                          <div key={st} className={`wk-prob ${st === "SOON" ? "soon" : ""}`}>
+                            <b>{t(L, `cs_${st}` as never)}:</b> {names.join(", ")}
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                    <div className="wk-side">
+                      {w.paramedic && <span className={`pill ${w.paramedicOk ? "blue" : "red"}`}><HeartPulse size={13} aria-hidden />{t(L, "profParamedic")}</span>}
+                      <CertPill state={w.state} lang={L} />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className={`card ${noPara.length ? "alert" : ""}`} id="paramedics">
+        <CardHead title={t(L, "wkParaTitle")} />
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "wkParaHint")}</p>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>{t(L, "org")}</th><th className="num">{t(L, "wkTotal")}</th><th className="num">{t(L, "wkParamedics")}</th></tr>
+            </thead>
+            <tbody>
+              {cover.map((c) => (
+                <tr key={c.orgId}>
+                  <td><Link className="link" href={qs({ org: c.orgId, f: "para" })}>{c.orgName}</Link></td>
+                  <td className="num">{c.workers}</td>
+                  <td className="num">{c.paramedics > 0 ? <b>{c.paramedics}</b> : <span className="pill red">{t(L, "wkParaMissing")}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}
