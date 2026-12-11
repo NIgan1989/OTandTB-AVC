@@ -1,7 +1,8 @@
 import { Empty, PageHeader } from "@/components/ui";
-import { GraduationCap, HardHat } from "lucide-react";
+import { BellRing, GraduationCap, HardHat, Send } from "lucide-react";
+import { telegramEnabled } from "@/lib/telegram";
 import {
-  changePasswordAction, logoutAction, removeSignatureAction, saveSignatureAction, setLangAction,
+  changePasswordAction, connectTelegramAction, disconnectTelegramAction, logoutAction, testTelegramAction, removeSignatureAction, saveSignatureAction, setLangAction,
 } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -45,6 +46,30 @@ export default async function ProfilePage() {
           <button name="lang" value="ru" className={`pill ${L === "ru" ? "on" : ""}`} style={{ border: 0, cursor: "pointer" }}>Русский</button>
           <button name="lang" value="kk" className={`pill ${L === "kk" ? "on" : ""}`} style={{ border: 0, cursor: "pointer" }}>Қазақша</button>
         </form>
+      </section>
+
+      <section className="card tg-card">
+        <div className="card-head">
+          <h2><Send size={18} aria-hidden /> {t(L, "tgTitle")}</h2>
+          {u.telegram && <span className="pill green dot">{t(L, "tgConnected")}</span>}
+        </div>
+        <p className="hint" style={{ marginTop: -4 }}>{t(L, "tgHint")}</p>
+        {!telegramEnabled() ? (
+          <p className="msg" style={{ background: "var(--bg)" }}>{t(L, "tgOff")}</p>
+        ) : u.telegram ? (
+          <div className="row mt">
+            <ActionForm action={testTelegramAction}>
+              <button className="btn ghost small"><BellRing size={16} aria-hidden />{t(L, "tgTest")}</button>
+            </ActionForm>
+            <ActionForm action={disconnectTelegramAction}>
+              <button className="btn danger small">{t(L, "tgDisconnect")}</button>
+            </ActionForm>
+          </div>
+        ) : (
+          <ActionForm action={connectTelegramAction} className="mt">
+            <button className="btn tg"><Send size={17} aria-hidden />{t(L, "tgConnect")}</button>
+          </ActionForm>
+        )}
       </section>
 
       <section className="card">
