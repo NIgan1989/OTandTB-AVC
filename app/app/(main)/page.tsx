@@ -84,7 +84,7 @@ export default async function HomePage() {
       </div>
 
       {noPara.length > 0 && (
-        <Link href="/workers#paramedics" className="card alert banner">
+        <Link href="/workers?f=cover" className="card alert banner">
           <HeartPulse size={20} aria-hidden />
           <span><b>{t(L, "wkParaMissing")}</b>: {noPara.map((c) => c.orgName).join(", ")}</span>
           <ArrowRight size={16} aria-hidden />

@@ -5,8 +5,7 @@ import { listOrgs, listPpe, listPpeIssues, type PpeRow } from "@/lib/data";
 import { t, type Lang } from "@/lib/i18n";
 import { canManagePpe } from "@/lib/rules";
 
-/** Сколько строк показывать на одной странице таблицы, чтобы страница не росла вниз. */
-export const PAGE_SIZE = 10;
+export { PAGE_SIZE, pageOf } from "@/lib/paging";
 
 /** Общие данные раздела СИЗ. Нет доступного склада, значит раздела для пользователя нет. */
 export async function loadPpe() {
@@ -54,12 +53,4 @@ export function PpeSelect({ list, L, many, value }: { list: PpeRow[]; L: Lang; m
       ))}
     </select>
   );
-}
-
-/** Номер страницы из адреса, в пределах от 1 до последней. */
-export function pageOf(raw: string | undefined, total: number) {
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const n = Number(raw);
-  const page = Number.isInteger(n) && n >= 1 ? Math.min(n, pages) : 1;
-  return { page, pages, from: (page - 1) * PAGE_SIZE, to: page * PAGE_SIZE };
 }

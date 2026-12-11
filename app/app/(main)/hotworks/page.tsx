@@ -1,4 +1,4 @@
-import { Empty, PageHeader } from "@/components/ui";
+import { PageHeader, SubTabs } from "@/components/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addHotworkAction, cancelHotworkAction } from "@/app/actions";
@@ -17,22 +17,31 @@ function nextDay(date: string): string {
 }
 
 // Заявки на огневые и газоопасные работы и сводка на день в форме, принятой в компании.
-export default async function HotworksPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function HotworksPage({ searchParams }: { searchParams: Promise<{ date?: string; tab?: string }> }) {
   const u = await requireUser();
   if (!canSubmitHotwork(u)) notFound();
   const L = u.lang;
   const today = todayKz();
   const tomorrow = nextDay(today);
-  const asked = (await searchParams).date ?? "";
+  const sp = await searchParams;
+  const asked = sp.date ?? "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today;
   const list = await listHotworks(u, date);
   const orgs = (await listOrgs()).filter((o) => canSubmitHotworkFor(u, o));
   const formDate = date < today ? today : date;
+  const tab = sp.tab === "new" && orgs.length > 0 ? "new" : "day";
 
   return (
     <>
       <PageHeader className="noprint" title={t(L, "hotTitle")} sub={t(L, "hotSub")} />
+      <div className="noprint">
+        <SubTabs active={tab} label={t(L, "hotTitle")} tabs={[
+          { key: "day", href: date === today ? "/hotworks" : `/hotworks?date=${date}`, label: t(L, "hotTabDay"), count: list.length },
+          ...(orgs.length > 0 ? [{ key: "new", href: `/hotworks?tab=new&date=${formDate}`, label: t(L, "hotNew") }] : []),
+        ]} />
+      </div>
 
+      {tab === "day" && (<>
       <section className="card noprint">
         <form method="get" className="row">
           <input type="date" name="date" defaultValue={date} style={{ flex: 1, minWidth: 160 }} />
@@ -89,8 +98,9 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
       </article>
+      </>)}
 
-      {orgs.length > 0 && (
+      {tab === "new" && (
         <section className="card noprint">
           <h2>{t(L, "hotNew")}</h2>
           <ActionForm action={addHotworkAction}>
