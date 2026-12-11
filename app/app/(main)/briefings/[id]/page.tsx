@@ -18,8 +18,8 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
   const sig = { hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: t(L, "useSaved") };
   return (
     <>
-      <p className="small"><Link href="/briefings">← {t(L, "navBriefings")}</Link></p>
-      <div className="row between" style={{ marginBottom: 12 }}>
+      <p className="back"><Link href="/briefings">{t(L, "navBriefings")}</Link></p>
+      <div className="ph">
         <h1 style={{ margin: 0 }}>{tk(L, "bt", b.type)}</h1>
         <span className={`pill ${b.status === "CLOSED" ? "green" : "orange"}`}>{t(L, b.status === "CLOSED" ? "brClosed" : "brOpen")}</span>
       </div>

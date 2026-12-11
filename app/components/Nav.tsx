@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BookOpen, Ellipsis, Flame, GraduationCap, HardHat, LayoutDashboard, Plus, TriangleAlert, User, X,
+  BookOpen, ChevronRight, Ellipsis, Flame, GraduationCap, HardHat, LayoutDashboard, Plus, TriangleAlert, User, X,
 } from "lucide-react";
 
 const ICONS = {
@@ -41,13 +41,14 @@ function isActive(path: string, href: string): boolean {
  * на телефоне верхняя строка и плавающая нижняя панель с кнопкой «Сообщить» по центру.
  */
 export function Nav({
-  items, appName, newLabel, moreLabel, closeLabel, user,
+  items, appName, newLabel, moreLabel, closeLabel, menuLabel, user,
 }: {
   items: NavItem[];
   appName: string;
   newLabel: string;
   moreLabel: string;
   closeLabel: string;
+  menuLabel: string;
   user: { name: string; org: string; initials: string };
 }) {
   const path = usePathname();
@@ -79,13 +80,15 @@ export function Nav({
           <Plus size={18} strokeWidth={2.4} aria-hidden />
           {newLabel}
         </Link>
-        <nav className="side-nav">{items.filter((i) => i.icon !== "profile").map((it) => row(it, "side-link"))}</nav>
+        <nav className="side-nav">
+          <div className="side-cap">{menuLabel}</div>{items.filter((i) => i.icon !== "profile").map((it) => row(it, "side-link"))}</nav>
         <Link href="/profile" className={`side-user ${isActive(path, "/profile") ? "on" : ""}`}>
           <span className="avatar" aria-hidden>{user.initials}</span>
           <span className="who">
             <b>{user.name}</b>
             <small>{user.org}</small>
           </span>
+          <ChevronRight size={16} aria-hidden />
         </Link>
       </aside>
 

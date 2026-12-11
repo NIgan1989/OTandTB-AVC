@@ -1,3 +1,4 @@
+import { Empty, PageHeader } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { addCategoryAction, addOrgAction, addUserAction, setRepeatMonthsAction, toggleActiveAction } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
@@ -38,7 +39,7 @@ export default async function ListsPage() {
 
   return (
     <>
-      <h1>{t(L, "navLists")}</h1>
+      <PageHeader title={t(L, "navLists")} sub={t(L, "listsSub")} />
 
       <section className="card">
         <h2>{t(L, "orgs")}</h2>
@@ -61,7 +62,7 @@ export default async function ListsPage() {
           </table>
         </div>
         <details className="mt">
-          <summary>+ {t(L, "add")}</summary>
+          <summary>{t(L, "add")}</summary>
           <ActionForm action={addOrgAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -105,7 +106,7 @@ export default async function ListsPage() {
           </table>
         </div>
         <details className="mt">
-          <summary>+ {t(L, "add")}</summary>
+          <summary>{t(L, "add")}</summary>
           <ActionForm action={addUserAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "fullName")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -150,7 +151,7 @@ export default async function ListsPage() {
           </table>
         </div>
         <details className="mt">
-          <summary>+ {t(L, "add")}</summary>
+          <summary>{t(L, "add")}</summary>
           <ActionForm action={addCategoryAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>

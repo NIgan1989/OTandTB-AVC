@@ -1,3 +1,5 @@
+import { Empty, PageHeader } from "@/components/ui";
+import { GraduationCap, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -15,10 +17,9 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
   const schedule = await repeatSchedule(all);
   return (
     <>
-      <div className="row between" style={{ marginBottom: 12 }}>
-        <h1 style={{ margin: 0 }}>{t(L, "navBriefings")}</h1>
-        <Link href="/briefings/new" className="btn small">+ {t(L, "brNew")}</Link>
-      </div>
+      <PageHeader title={t(L, "navBriefings")} sub={t(L, "brSub")}>
+        <Link href="/briefings/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "brNew")}</Link>
+      </PageHeader>
 
       {schedule.length > 0 && (
         <section className={`card ${schedule.some((s) => s.overdue) ? "alert" : ""}`}>
@@ -44,17 +45,19 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
         </section>
       )}
 
-      <div className="pills" style={{ marginBottom: 14 }}>
-        <Link href="/briefings" className={`pill ${type === "" ? "on" : ""}`}>{t(L, "all")}</Link>
+      <div className="tabs">
+        <Link href="/briefings" className={type === "" ? "on" : ""}>{t(L, "all")}<span className="count">{all.length}</span></Link>
         {BRIEFING_TYPES.map((bt) => (
-          <Link key={bt} href={`/briefings?type=${bt}`} className={`pill ${type === bt ? "on" : ""}`}>{tk(L, "bt", bt)}</Link>
+          <Link key={bt} href={`/briefings?type=${bt}`} className={type === bt ? "on" : ""}>
+            {tk(L, "bt", bt)}<span className="count">{all.filter((b) => b.type === bt).length}</span>
+          </Link>
         ))}
       </div>
 
       <section className="card">
         <h2>{t(L, "brJournal")}</h2>
         {list.length === 0 ? (
-          <p className="muted">{t(L, "empty")}</p>
+          <Empty icon={GraduationCap} title={t(L, "brNone")} text={t(L, "brNoneText")} href="/briefings/new" action={t(L, "brNew")} />
         ) : (
           <ul className="list">
             {list.map((b) => (

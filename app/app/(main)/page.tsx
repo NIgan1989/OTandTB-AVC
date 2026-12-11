@@ -3,7 +3,11 @@ import { ItemList } from "@/components/ItemList";
 import { requireUser } from "@/lib/auth";
 import { listItems, needsMyAction } from "@/lib/data";
 import { t } from "@/lib/i18n";
-import { canExport } from "@/lib/rules";
+import { canExport, canSubmitHotwork } from "@/lib/rules";
+import {
+  AlarmClock, ArrowRight, CheckCircle2, ClipboardCheck, Download, Flame, GraduationCap, HardHat, Inbox, ShieldAlert, TriangleAlert,
+} from "lucide-react";
+import { CardHead, Empty, PageHeader, Stat } from "@/components/ui";
 
 const OPEN = ["ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED"];
 
@@ -32,76 +36,106 @@ export default async function HomePage() {
   const max = cats[0]?.[1] ?? 1;
   const orgs = [...byOrg].sort((a, b) => b[1].overdue - a[1].overdue || b[1].open - a[1].open);
 
+  const first = u.name.replace(/\(.*?\)/g, "").trim().split(/\s+/)[1] ?? u.name.replace(/\(.*?\)/g, "").trim();
+  const quick: [string, string, typeof Flame][] = [[ "/items/new", t(L, "reportViolation"), TriangleAlert ]];
+  if (u.role !== "STAFF") {
+    quick.push(["/briefings/new", t(L, "brNew"), GraduationCap]);
+    quick.push(["/ppe", t(L, "ppeTitleShort"), HardHat]);
+  }
+  if (canSubmitHotwork(u)) quick.push(["/hotworks", t(L, "hotNew"), Flame]);
+
   return (
     <>
-      <section className={`card ${overdue.length ? "alert" : ""}`}>
-        {open.length === 0 ? (
-          <div className="headline">{t(L, "headlineNone")}</div>
-        ) : (
-          <>
-            <div className={`headline ${overdue.length ? "bad" : ""}`}>{open.length}</div>
-            <div>
-              {t(L, "headlineOpen")}
-              {overdue.length > 0 && `, ${t(L, "headlineOverdue")}: ${overdue.length}`}
-            </div>
-          </>
+      <PageHeader
+        title={`${t(L, "hello")}, ${first}`}
+        sub={
+          open.length === 0
+            ? t(L, "headlineNone")
+            : `${t(L, "headlineOpen")}: ${open.length}${overdue.length ? ` · ${t(L, "headlineOverdue")}: ${overdue.length}` : ""}`
+        }
+      >
+        {canExport(u) && (
+          <a className="btn ghost small" href="/export"><Download size={16} aria-hidden />{t(L, "export")}</a>
         )}
-        <div className="pills">
-          <Link className="pill red" href="/items?f=overdue">{t(L, "overdue")}: {overdue.length}</Link>
-          <Link className="pill blue" href="/items?f=REPORTED">{t(L, "st_REPORTED")}: {count("REPORTED")}</Link>
-          <Link className="pill blue" href="/items?f=ON_REVIEW">{t(L, "st_ON_REVIEW")}: {count("ON_REVIEW")}</Link>
-          <Link className="pill green" href="/items?f=CLOSED">{t(L, "closed")}: {count("CLOSED")}</Link>
+      </PageHeader>
+
+      <div className="stats">
+        <Stat icon={ShieldAlert} tone="orange" label={t(L, "statOpen")} value={open.length} href="/items?f=open" />
+        <Stat icon={AlarmClock} tone="red" label={t(L, "overdue")} value={overdue.length} href="/items?f=overdue" />
+        <Stat icon={Inbox} tone="blue" label={t(L, "st_REPORTED")} value={count("REPORTED")} href="/items?f=REPORTED" />
+        <Stat icon={CheckCircle2} tone="green" label={t(L, "closed")} value={count("CLOSED")} href="/items?f=CLOSED" />
+      </div>
+
+      <div className="grid-main">
+        <div>
+          <section className={`card ${mine.some((i) => i.overdue) ? "alert" : ""}`}>
+            <CardHead title={<>{t(L, "mine")} <span className={`count ${mine.length ? "on" : ""}`}>{mine.length}</span></>}>
+              {mine.length > 0 && (
+                <Link className="link" href="/items?f=mine">{t(L, "showAll")}<ArrowRight size={15} aria-hidden /></Link>
+              )}
+            </CardHead>
+            <ItemList items={mine.slice(0, 6)} lang={L} emptyTitle={t(L, "mineEmpty")} emptyText={t(L, "mineEmptyText")} />
+          </section>
+
+          {canExport(u) && (
+            <section className="card">
+              <CardHead title={t(L, "byOrg")} />
+              {orgs.length === 0 ? (
+                <Empty icon={ClipboardCheck} title={t(L, "empty")} text={t(L, "byOrgEmpty")} compact />
+              ) : (
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{t(L, "org")}</th>
+                        <th className="num">{t(L, "total")}</th>
+                        <th className="num">{t(L, "open")}</th>
+                        <th className="num">{t(L, "overdue")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orgs.map(([name, o]) => (
+                        <tr key={name}>
+                          <td>{name}</td>
+                          <td className="num">{o.total}</td>
+                          <td className="num">{o.open}</td>
+                          <td className="num">{o.overdue > 0 ? <span className="pill red">{o.overdue}</span> : <span className="muted">0</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
         </div>
-      </section>
 
-      <section className="card">
-        <h2>{t(L, "mine")}: {mine.length}</h2>
-        <ItemList items={mine.slice(0, 8)} lang={L} />
-      </section>
-
-      {cats.length > 0 && (
-        <section className="card">
-          <h2>{t(L, "byCategory")}</h2>
-          {cats.map(([name, n]) => (
-            <div className="bar" key={name}>
-              <span>{name}</span>
-              <span className="n">{n}</span>
-              <div className="track"><div className="fill" style={{ width: `${(n / max) * 100}%` }} /></div>
+        <div>
+          <section className="card">
+            <CardHead title={t(L, "quickActions")} />
+            <div className="quick">
+              {quick.map(([href, label, I]) => (
+                <Link key={href} href={href}><I size={20} strokeWidth={1.9} aria-hidden />{label}</Link>
+              ))}
             </div>
-          ))}
-        </section>
-      )}
+          </section>
 
-      {canExport(u) && orgs.length > 0 && (
-        <section className="card">
-          <div className="row between">
-            <h2>{t(L, "byOrg")}</h2>
-            <a className="btn ghost small" href="/export">{t(L, "export")}</a>
-          </div>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t(L, "org")}</th>
-                  <th className="num">{t(L, "total")}</th>
-                  <th className="num">{t(L, "open")}</th>
-                  <th className="num">{t(L, "overdue")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orgs.map(([name, o]) => (
-                  <tr key={name}>
-                    <td>{name}</td>
-                    <td className="num">{o.total}</td>
-                    <td className="num">{o.open}</td>
-                    <td className="num">{o.overdue > 0 ? <span className="pill red">{o.overdue}</span> : 0}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+          <section className="card">
+            <CardHead title={t(L, "byCategory")} />
+            {cats.length === 0 ? (
+              <Empty icon={ClipboardCheck} title={t(L, "empty")} text={t(L, "byCatEmpty")} compact />
+            ) : (
+              cats.slice(0, 8).map(([name, n]) => (
+                <div className="bar" key={name}>
+                  <span>{name}</span>
+                  <span className="n">{n}</span>
+                  <div className="track"><div className="fill" style={{ width: `${(n / max) * 100}%` }} /></div>
+                </div>
+              ))
+            )}
+          </section>
+        </div>
+      </div>
     </>
   );
 }

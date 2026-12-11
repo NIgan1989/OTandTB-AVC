@@ -1,3 +1,4 @@
+import { Empty, PageHeader } from "@/components/ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addHotworkAction, cancelHotworkAction } from "@/app/actions";
@@ -30,7 +31,7 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <h1 className="noprint">{t(L, "hotTitle")}</h1>
+      <PageHeader className="noprint" title={t(L, "hotTitle")} sub={t(L, "hotSub")} />
 
       <section className="card noprint">
         <form method="get" className="row">

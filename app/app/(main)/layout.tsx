@@ -35,6 +35,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         newLabel={t(L, "navNew")}
         moreLabel={t(L, "navMore")}
         closeLabel={t(L, "close")}
+        menuLabel={t(L, "navMenu")}
         user={{ name: u.name, org: u.orgName, initials: initials(u.name) }}
       />
       <main>{children}</main>

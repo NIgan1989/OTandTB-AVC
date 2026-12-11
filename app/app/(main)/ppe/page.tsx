@@ -1,3 +1,5 @@
+import { Empty, PageHeader } from "@/components/ui";
+import { HardHat, PackageOpen } from "lucide-react";
 import { notFound } from "next/navigation";
 import { addPpeAction, issuePpeAction, receivePpeAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -32,12 +34,12 @@ export default async function PpePage({ searchParams }: { searchParams: Promise<
   );
   return (
     <>
-      <h1>{t(L, "ppeTitle")}</h1>
+      <PageHeader title={t(L, "ppeTitle")} sub={t(L, "ppeSub")} />
 
       <section className={`card ${ppe.some((p) => p.low) ? "alert" : ""}`}>
         <h2>{t(L, "ppeStock")}</h2>
         {ppe.length === 0 ? (
-          <p className="muted">{t(L, "empty")}</p>
+          <Empty icon={PackageOpen} title={t(L, "ppeEmpty")} text={t(L, "ppeEmptyText")} compact />
         ) : (
           <div className="scroll">
             <table>
@@ -67,7 +69,7 @@ export default async function PpePage({ searchParams }: { searchParams: Promise<
           </div>
         )}
         <details className="mt">
-          <summary>+ {t(L, "ppeAdd")}</summary>
+          <summary>{t(L, "ppeAdd")}</summary>
           <ActionForm action={addPpeAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "ppeItem")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -86,7 +88,7 @@ export default async function PpePage({ searchParams }: { searchParams: Promise<
         </details>
         {ppe.length > 0 && (
           <details>
-            <summary>+ {t(L, "ppeReceive")}</summary>
+            <summary>{t(L, "ppeReceive")}</summary>
             <ActionForm action={receivePpeAction}>
               <div className="grid2">
                 <label className="field"><span>{t(L, "ppeItem")}</span><PpeSelect list={ppe} /></label>
@@ -123,7 +125,7 @@ export default async function PpePage({ searchParams }: { searchParams: Promise<
           <button className="btn ghost small">{t(L, "find")}</button>
         </form>
         {issues.length === 0 ? (
-          <p className="muted">{t(L, "empty")}</p>
+          <Empty icon={HardHat} title={t(L, "empty")} compact />
         ) : (
           <div className="scroll">
             <table>
