@@ -46,6 +46,8 @@ const TOKEN = "test-feedback-token-0123456789";
   assert.equal((await fetch(BASE + "/api/feedback")).status, 403);
   assert.equal((await fetch(BASE + "/api/feedback?token=wrong")).status, 403);
   const list = await (await fetch(`${BASE}/api/feedback?token=${TOKEN}`)).json();
+  const viaHeader = await fetch(`${BASE}/api/feedback`, { headers: { "x-feedback-token": TOKEN } });
+  assert.equal(viaHeader.status, 200, "ключ заголовком тоже принимается");
   assert.equal(list.length, 1);
   assert.equal(list[0].status, "NEW");
   assert.equal(list[0].page, "Нарушения");
