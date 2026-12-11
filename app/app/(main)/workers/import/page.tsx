@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { listOrgs } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { canManageWorkers } from "@/lib/rules";
+import { FileDrop } from "@/components/FileDrop";
 
 export default async function ImportWorkersPage() {
   const u = await requireUser();
@@ -31,7 +32,7 @@ export default async function ImportWorkersPage() {
           </label>
           <label className="field">
             <span>{t(L, "wkFile")}</span>
-            <input type="file" name="file" required accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" />
+            <FileDrop name="file" required accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
           </label>
         </section>
         <button className="btn wide submit">{t(L, "wkUpload")}</button>

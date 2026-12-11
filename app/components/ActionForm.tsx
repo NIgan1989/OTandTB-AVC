@@ -1,6 +1,8 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { CheckCircle2 } from "lucide-react";
 import type { FormState } from "@/app/actions";
 
 /**
@@ -18,8 +20,13 @@ export function ActionForm({
 }) {
   const [state, dispatch, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
+  const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
-    if (state?.ok) ref.current?.reset();
+    if (!state?.ok) return;
+    ref.current?.reset();
+    setToast(state.ok);
+    const timer = setTimeout(() => setToast(null), 3800);
+    return () => clearTimeout(timer);
   }, [state]);
   return (
     <form
@@ -35,7 +42,16 @@ export function ActionForm({
     >
       {children}
       {state?.error && <p className="msg err" role="alert">{state.error}</p>}
-      {state?.ok && <p className="msg ok" role="status">{state.ok}</p>}
+      {state?.ok && <p className="msg ok sr-only" role="status">{state.ok}</p>}
+      {/* Подтверждение всплывает снизу экрана и само скрывается, как в мобильных приложениях. */}
+      {toast && typeof document !== "undefined" &&
+        createPortal(
+          <div className="toast" aria-hidden onClick={() => setToast(null)}>
+            <CheckCircle2 size={18} strokeWidth={2.2} />
+            <span>{toast}</span>
+          </div>,
+          document.body,
+        )}
     </form>
   );
 }

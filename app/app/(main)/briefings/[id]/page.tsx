@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { getBriefing, listAttendees } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { canEditBriefing } from "@/lib/rules";
+import { FileDrop } from "@/components/FileDrop";
 
 export default async function BriefingPage({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireUser();
@@ -57,7 +58,7 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
                 <input type="hidden" name="id" value={b.id} />
                 <label className="field">
                   <span>{t(L, "brVideoFile")}</span>
-                  <input type="file" name="video" accept="video/mp4,video/webm,video/quicktime" />
+                  <FileDrop name="video" accept="video/mp4,video/webm,video/quicktime" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
                 </label>
                 <label className="field">
                   <span>{t(L, "brVideoUrl")}</span>

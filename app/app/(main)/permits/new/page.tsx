@@ -10,6 +10,7 @@ import { getPermit, listOrgs, listPeopleNames, listPermits } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
 import { REPAIR_EXTRA_DEFAULT, REPAIR_MEASURES } from "@/lib/permitTemplate";
 import { canWritePermit, canWritePermitFor, PERMIT_READY, type PermitKind } from "@/lib/rules";
+import { FileDrop } from "@/components/FileDrop";
 
 // Открытие наряда-допуска по шаблону компании. Участники вводятся один раз и подставляются во все пункты бланка.
 export default async function NewPermitPage({ searchParams }: { searchParams: Promise<{ kind?: string; from?: string }> }) {
@@ -149,7 +150,7 @@ export default async function NewPermitPage({ searchParams }: { searchParams: Pr
         <section className="card">
           <h2>{t(L, "permScheme")}</h2>
           <p className="hint">{t(L, "permSchemeHint")}</p>
-          <input type="file" name="scheme" accept="image/jpeg,image/png,image/webp,application/pdf" />
+          <FileDrop name="scheme" accept="image/jpeg,image/png,image/webp,application/pdf" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
         </section>
 
         <section className="card">

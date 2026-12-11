@@ -1,0 +1,62 @@
+"use client";
+
+import { FileCheck2, UploadCloud, X } from "lucide-react";
+import { useRef, useState } from "react";
+
+/**
+ * Поле выбора файла в виде зоны «перетащите сюда или выберите» (как в HoneyBook и Upwork).
+ * Настоящий input лежит поверх зоны прозрачным слоем, поэтому работают и нажатие, и перетаскивание,
+ * а форма получает файл как обычно. После выбора видно имя и размер файла.
+ */
+export function FileDrop({
+  name, accept, required, label, hint,
+}: {
+  name: string;
+  accept?: string;
+  required?: boolean;
+  /** «Выберите файл» на языке пользователя. */
+  label: string;
+  /** Пояснение под надписью: «или перетащите сюда» и допустимые форматы. */
+  hint?: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<{ name: string; size: string } | null>(null);
+  const [over, setOver] = useState(false);
+  const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
+  return (
+    <div className={`drop ${over ? "over" : ""} ${file ? "has" : ""}`}>
+      <input
+        ref={ref}
+        type="file"
+        name={name}
+        accept={accept}
+        required={required}
+        onChange={(e) => {
+          const f = e.currentTarget.files?.[0];
+          setFile(f ? { name: f.name, size: size(f.size) } : null);
+          setOver(false);
+        }}
+        onDragEnter={() => setOver(true)}
+        onDragLeave={() => setOver(false)}
+      />
+      <span className="drop-ico" aria-hidden>{file ? <FileCheck2 size={22} /> : <UploadCloud size={22} />}</span>
+      <span className="drop-text">
+        <b>{file ? file.name : label}</b>
+        <small>{file ? file.size : hint}</small>
+      </span>
+      {file && (
+        <button
+          type="button"
+          className="drop-clear"
+          aria-label="×"
+          onClick={() => {
+            if (ref.current) ref.current.value = "";
+            setFile(null);
+          }}
+        >
+          <X size={16} />
+        </button>
+      )}
+    </div>
+  );
+}

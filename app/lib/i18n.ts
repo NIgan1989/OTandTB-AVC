@@ -619,6 +619,19 @@ const ru = {
   roleRequestNew: "Запрос роли: нужно решение ТБ",
   rolePending: "Запрошена роль «{role}». Пока вы работаете как сотрудник: роль выдаст инженер ТБ вашей компании",
   signupAdminNote: "Заявка администратора: подтверждает действующий администратор",
+  stpReported: "Сообщено",
+  stpIssued: "Предписание",
+  stpWork: "Устранение",
+  stpReview: "Проверка",
+  stpClosed: "Закрыто",
+  stpRejected: "Сообщение отклонено инженером ТБ",
+  dueLeft: "Осталось {n} дн.",
+  dueOver: "Просрочено на {n} дн.",
+  dueToday: "Срок сегодня",
+  dueTomorrow: "Срок завтра",
+  stepsLabel: "Ход исполнения",
+  filePick: "Выберите файл",
+  fileDrag: "или перетащите его сюда",
 };
 
 export type Key = keyof typeof ru;
@@ -1242,6 +1255,19 @@ const kk: Record<Key, string> = {
   roleRequestNew: "Рөл сұрауы: ҚТ шешімі керек",
   rolePending: "«{role}» рөлі сұралды. Әзірге қызметкер ретінде жұмыс істейсіз: рөлді компанияңыздың ҚТ инженері береді",
   signupAdminNote: "Әкімші өтінімі: қазіргі әкімші растайды",
+  stpReported: "Хабарланды",
+  stpIssued: "Нұсқама",
+  stpWork: "Жою",
+  stpReview: "Тексеру",
+  stpClosed: "Жабылды",
+  stpRejected: "Хабарламаны ҚТ инженері қабылдамады",
+  dueLeft: "{n} күн қалды",
+  dueOver: "{n} күнге кешікті",
+  dueToday: "Мерзімі бүгін",
+  dueTomorrow: "Мерзімі ертең",
+  stepsLabel: "Орындалу барысы",
+  filePick: "Файлды таңдаңыз",
+  fileDrag: "немесе осында сүйреп әкеліңіз",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { ru, kk };

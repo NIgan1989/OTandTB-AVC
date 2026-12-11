@@ -17,6 +17,7 @@ import {
   canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit,
   PERMIT_FREE_STEPS, PERMIT_STEPS, type PermitStep,
 } from "@/lib/rules";
+import { FileDrop } from "@/components/FileDrop";
 
 const TONE: Record<string, string> = { DRAFT: "blue", OPEN: "orange", CLOSED: "green", CANCELLED: "red" };
 const withPos = (name: string, pos: string) => [name, pos].filter(Boolean).join(", ");
@@ -330,7 +331,7 @@ export default async function PermitPage({ params }: { params: Promise<{ id: str
             <p className="hint">{t(L, "permSchemeHint")}</p>
             <ActionForm action={uploadPermitSchemeAction}>
               <input type="hidden" name="id" value={p.id} />
-              <input type="file" name="scheme" required accept="image/jpeg,image/png,image/webp,application/pdf" />
+              <FileDrop name="scheme" required accept="image/jpeg,image/png,image/webp,application/pdf" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
               <button className="btn ghost wide mt">{p.schemeId ? t(L, "permSchemeReplace") : t(L, "permSchemeUpload")}</button>
             </ActionForm>
           </details>

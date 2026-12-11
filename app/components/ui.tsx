@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
+import { CountUp } from "./CountUp";
 
 /** Шапка страницы: заголовок, пояснение и кнопки действий справа. */
 export function PageHeader({
@@ -60,7 +61,7 @@ export function Stat({
     <>
       <span className={`stat-ico ${tone}`} aria-hidden><Icon size={18} strokeWidth={2} /></span>
       <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
+      <span className="stat-value"><CountUp value={value} /></span>
       {note && <span className="stat-note">{note}</span>}
     </>
   );

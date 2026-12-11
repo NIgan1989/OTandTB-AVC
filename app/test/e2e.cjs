@@ -164,7 +164,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   // 9. Инструктаж: ТБ подрядчика проводит, работники расписываются, запись попадает в журнал
   const subtb = await session("subtb");
   await subtb.goto(BASE + "/briefings/new");
-  await subtb.locator("label.check", { hasText: "Целевой" }).click();
+  await subtb.locator("label.opt", { hasText: "Целевой" }).click();
   await subtb.fill('textarea[name="topic"]', "ИОТ при работах на высоте");
   await subtb.click("button.btn.wide");
   await subtb.waitForSelector(".msg.err"); // целевой требует вид работ
