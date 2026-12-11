@@ -508,8 +508,8 @@ export function parseCsv(text: string): string[][] {
 export type FeedbackStatus = "NEW" | "IN_WORK" | "DONE" | "DECLINED";
 export const FEEDBACK_STATUSES: FeedbackStatus[] = ["NEW", "IN_WORK", "DONE", "DECLINED"];
 
-/** Замечания по работе платформы пишут и читают специалисты ТБ (свои и подрядчиков) и администратор. */
-export const canUseFeedback = (a: Actor) => a.role === "ADMIN" || a.role === "TB" || a.role === "SUB_TB";
+/** Замечания по работе платформы может оставить и прочитать любой пользователь (решение владельца 2026-12-11). */
+export const canUseFeedback = (_a: Actor) => true;
 
 // ---------- База инструкций заказчика ----------
 
