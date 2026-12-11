@@ -39,7 +39,15 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const users = (await listUsers()).filter((x) => orgs.some((o) => o.id === x.orgId));
   const signups = (await listSignups()).filter((x) => canReviewSignup(u, x.companyId));
   const signupPick = new Map<number, Awaited<ReturnType<typeof signupOrgs>>>();
-  for (const c of new Set(signups.map((x) => x.companyId))) signupPick.set(c, await signupOrgs(L, c, isAdmin));
+  const companyOfOrg = (id: number) => {
+    const o = allOrgs.find((x) => x.id === id);
+    return o ? (o.kind === "GROUP_COMPANY" ? o.id : o.parentId ?? 0) : 0;
+  };
+  // Роль можно менять тем, чью компанию ведёт смотрящий; себе и (не администратору) администраторам нельзя.
+  const canEditRole = (x: { id: number; orgId: number; role: string }) =>
+    x.id !== u.id && (x.role !== "ADMIN" || isAdmin) && canReviewSignup(u, companyOfOrg(x.orgId));
+  const pickCompanies = new Set([...signups.map((x) => x.companyId), ...users.filter(canEditRole).map((x) => companyOfOrg(x.orgId))]);
+  for (const c of pickCompanies) signupPick.set(c, await signupOrgs(L, c, isAdmin));
   const userOrgs = orgs.filter((o) => o.active && canCreateUser(u, o, "STAFF", false));
   const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
   const categories = await listCategories(true);
@@ -156,18 +164,18 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                 <b>{x.name}</b>
                 <div className="small muted">{x.position} · {x.email} · <a href={`tel:${x.phone.replace(/[^\d+]/g, "")}`}>{x.phone}</a></div>
                 <div className="small muted">
-                  {t(L, "signupAsked")}: {x.orgName}, {tk(L, "role", x.role)} · {fmtDate(x.createdAt)}
+                  {x.orgName} · {t(L, "roleNow")}: {tk(L, "role", x.role)} · {fmtDate(x.createdAt)}
                 </div>
-                {x.role === "ADMIN" && <div className="small" style={{ color: "var(--orange, #c60)" }}>{t(L, "signupAdminNote")}</div>}
+                <div className="small"><b>{t(L, "roleAsked")}: {tk(L, "role", x.requestedRole)}</b></div>
               </div>
               <ActionForm action={reviewSignupAction}>
                 <input type="hidden" name="id" value={x.id} />
                 <div className="grid2">
                   <OrgRolePicker orgs={signupPick.get(x.companyId) ?? []} orgLabel={t(L, "org")} roleLabel={t(L, "role")}
-                    defaultOrg={x.orgId} defaultRole={x.role} />
+                    defaultOrg={x.orgId} defaultRole={x.requestedRole} />
                 </div>
                 <div className="row">
-                  <button className="btn small" name="decision" value="approve">{t(L, "signupApprove")}</button>
+                  <button className="btn small" name="decision" value="approve">{t(L, "roleGrant")}</button>
                   <button className="btn ghost small" name="decision" value="reject" formNoValidate>{t(L, "signupReject")}</button>
                 </div>
               </ActionForm>
@@ -191,7 +199,20 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                 <tr key={x.id} className={x.active ? "" : "off"}>
                   <td>{x.name}<div className="small muted">{x.position}</div></td>
                   <td>{x.login}</td>
-                  <td>{tk(L, "role", x.role)}{x.groupWide ? ` · ${t(L, "groupWide")}` : ""}</td>
+                  <td>
+                    {tk(L, "role", x.role)}{x.groupWide ? ` · ${t(L, "groupWide")}` : ""}
+                    {canEditRole(x) && x.active && (
+                      <details className="role-edit">
+                        <summary>{t(L, "roleChange")}</summary>
+                        <ActionForm action={reviewSignupAction}>
+                          <input type="hidden" name="id" value={x.id} />
+                          <OrgRolePicker orgs={signupPick.get(companyOfOrg(x.orgId)) ?? []} orgLabel={t(L, "org")} roleLabel={t(L, "role")}
+                            defaultOrg={x.orgId} defaultRole={x.role} />
+                          <button className="btn small" name="decision" value="approve">{t(L, "save")}</button>
+                        </ActionForm>
+                      </details>
+                    )}
+                  </td>
                   <td>{x.orgName}</td>
                   <td>{x.id !== u.id && <Toggle table="user" id={x.id} active={x.active} />}</td>
                 </tr>

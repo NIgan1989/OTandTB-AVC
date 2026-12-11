@@ -134,14 +134,17 @@ export function canCreateUser(a: Actor, org: OrgRef, role: Role, groupWide: bool
 }
 
 /**
- * Кто рассматривает заявку на регистрацию: администратор и ТБ компании группы,
- * которую указал заявитель (ТБ уровня группы рассматривает заявки всех компаний).
+ * Кто выдаёт запрошенную роль: администратор и инженер ТБ компании группы, к которой относится
+ * организация пользователя (ТБ с доступом ко всей группе выдаёт роли во всех компаниях).
  */
 export function canReviewSignup(a: Actor, companyId: number): boolean {
   if (a.role === "ADMIN") return true;
   if (!canManageLists(a)) return false;
   return a.groupWide || a.orgId === companyId;
 }
+
+/** Роль, с которой пользователь входит сразу после регистрации, пока ТБ не выдаст запрошенную. */
+export const BASE_ROLE: Role = "STAFF";
 
 /** Роли, допустимые для организации данного вида. */
 export function rolesForOrgKind(kind: OrgKind): Role[] {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ItemList } from "@/components/ItemList";
 import { requireUser } from "@/lib/auth";
 import { listItems, listSignups, listOrgs, listWorkers, needsMyAction, paramedicCoverage } from "@/lib/data";
-import { t } from "@/lib/i18n";
+import { t, tk } from "@/lib/i18n";
 import { canExport, canManageLists, canReviewSignup, canManageWorkers, canSubmitHotwork } from "@/lib/rules";
 import {
   AlarmClock, ArrowRight, HeartPulse, IdCard, CheckCircle2, ClipboardCheck, Download, Flame, GraduationCap, HardHat, Inbox, ShieldAlert, TriangleAlert,
@@ -68,6 +68,10 @@ export default async function HomePage() {
           <a className="btn ghost small" href="/export"><Download size={16} aria-hidden />{t(L, "export")}</a>
         )}
       </PageHeader>
+
+      {u.requestedRole && (
+        <p className="msg banner-link">{t(L, "rolePending").replace("{role}", tk(L, "role", u.requestedRole))}</p>
+      )}
 
       {signups > 0 && (
         <Link className="msg banner-link" href="/lists?tab=users">
