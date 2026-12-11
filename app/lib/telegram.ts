@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getSetting, setSetting, todayKz } from "./db";
-import { itemForNotify, overdueItems, telegramUsers, type Item, type TgUser } from "./data";
+import { itemForNotify, overdueItems, telegramUsers, type Item } from "./data";
 import { fmtDate, type Lang } from "./i18n";
 import { shouldNotify, shouldRemindOverdue, type NotifyEvent } from "./rules";
 
@@ -112,36 +112,58 @@ export async function escalateAfterDays(): Promise<number> {
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 /**
- * Ежедневная сводка просроченных предписаний: каждому получателю одно сообщение со списком.
- * Повторный запуск в тот же день ничего не шлёт.
+ * Ежедневная сводка просроченных предписаний: каждому получателю одно сообщение со списком
+ * (или несколько, если список не помещается в лимит Telegram). Кому сводка уже дошла сегодня,
+ * повторно не шлётся; кому не дошла, получит её при следующем запуске.
  */
-export async function remindOverdue(force = false): Promise<{ sent: number; items: number }> {
+export async function remindOverdue(force = false): Promise<{ sent: number; failed: number; items: number }> {
   const today = todayKz();
-  if (!telegramEnabled()) return { sent: 0, items: 0 };
-  if (!force && (await getSetting("overdue_reminded_on", "")) === today) return { sent: 0, items: 0 };
-  await setSetting("overdue_reminded_on", today);
+  if (!telegramEnabled()) return { sent: 0, failed: 0, items: 0 };
+  const saved = JSON.parse(await getSetting("overdue_reminded", "{}")) as { date?: string; users?: number[] };
+  const done = new Set(!force && saved.date === today ? saved.users ?? [] : []);
   const items = await overdueItems();
-  if (items.length === 0) return { sent: 0, items: 0 };
+  if (items.length === 0) return { sent: 0, failed: 0, items: 0 };
   const escalate = await escalateAfterDays();
   const users = await telegramUsers();
   let sent = 0;
+  let failed = 0;
   for (const u of users) {
+    if (done.has(u.id)) continue;
     const mine = items.filter((it) => shouldRemindOverdue(u, it, daysBetween(it.due!, today), escalate));
     if (mine.length === 0) continue;
-    if (await sendMessage(u.chatId, overdueText(u, mine, today))) sent++;
+    let ok = true;
+    for (const part of overdueMessages(u, mine, today)) ok = (await sendMessage(u.chatId, part)) && ok;
+    if (ok) {
+      sent++;
+      done.add(u.id);
+    } else failed++;
   }
-  return { sent, items: items.length };
+  await setSetting("overdue_reminded", JSON.stringify({ date: today, users: [...done] }));
+  return { sent, failed, items: items.length };
 }
 
-function overdueText(u: TgUser, list: Item[], today: string): string {
+/** Telegram принимает до 4096 знаков в сообщении; длинный список делится на части с запасом. */
+const LIMIT = 3800;
+
+export function overdueMessages(u: { lang: Lang }, list: Item[], today: string): string[] {
   const head = u.lang === "kk" ? `⏰ Мерзімі өткен нұсқамалар: ${list.length}` : `⏰ Просроченные предписания: ${list.length}`;
   const base = appUrl();
-  const rows = list.slice(0, 20).map((it) => {
+  const rows = list.map((it) => {
     const d = daysBetween(it.due!, today);
     const late = u.lang === "kk" ? `${d} күн кешігу` : `просрочено на ${d} дн.`;
-    const link = base ? ` ${base}/items/${it.id}` : "";
-    return `• <b>${esc(it.number ?? `№ ${it.id}`)}</b> · ${esc(it.targetOrgName)} · ${late}${link}`;
+    const org = it.targetOrgName.length > 80 ? it.targetOrgName.slice(0, 80) + "…" : it.targetOrgName;
+    const link = base ? `\n${base}/items/${it.id}` : "";
+    return `• <b>${esc(it.number ?? `№ ${it.id}`)}</b> · ${esc(org)} · ${late}${link}`;
   });
-  if (list.length > 20) rows.push(u.lang === "kk" ? `…және тағы ${list.length - 20}` : `…и ещё ${list.length - 20}`);
-  return [head, "", ...rows].join("\n");
+  const out: string[] = [];
+  let cur = head + "\n";
+  for (const r of rows) {
+    if (cur.length + r.length + 1 > LIMIT) {
+      out.push(cur.trimEnd());
+      cur = "";
+    }
+    cur += "\n" + r;
+  }
+  out.push(cur.trimEnd());
+  return out;
 }

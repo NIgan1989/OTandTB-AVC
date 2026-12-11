@@ -128,7 +128,7 @@ const waitFor = async (fn, ms = 8000) => {
   // Напоминание о просрочке запускается по секрету (просроченных пока нет)
   const cron = await fetch(BASE + "/api/cron/overdue?force=1", { headers: { authorization: "Bearer cron" } });
   assert.equal(cron.status, 200);
-  assert.deepEqual(await cron.json(), { sent: 0, items: 0 });
+  assert.deepEqual(await cron.json(), { sent: 0, failed: 0, items: 0 });
 
   await browser.close();
   mock.close();
