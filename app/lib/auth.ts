@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DATA_DIR, q } from "./db";
@@ -63,7 +64,8 @@ export async function revokeSessions(userId: number) {
   await q("UPDATE users SET session_ver = session_ver + 1 WHERE id = ?", [userId]);
 }
 
-export async function getUser(): Promise<SessionUser | null> {
+// Внутри одного запроса пользователь читается из базы один раз (макет и страница спрашивают оба).
+export const getUser = cache(async (): Promise<SessionUser | null> => {
   const raw = (await cookies()).get(COOKIE)?.value;
   if (!raw) return null;
   const [id, ver, exp, mac] = raw.split(".");
@@ -94,7 +96,7 @@ export async function getUser(): Promise<SessionUser | null> {
     signature: (row.signature as string | null) ?? null,
     telegram: !!row.tg_chat_id,
   };
-}
+});
 
 export async function requireUser(): Promise<SessionUser> {
   const u = await getUser();
