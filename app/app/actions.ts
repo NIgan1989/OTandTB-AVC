@@ -130,8 +130,8 @@ const companyOf = (org: { id: number; kind: OrgKind; parentId: number | null }) 
   org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
 
 /**
- * Регистрация. Пользователь сам указывает почту, организацию и роль. Учётная запись создаётся
- * выключенной и ждёт, пока администратор или инженер ТБ компании не подтвердит заявку.
+ * Регистрация. Пользователь сам указывает почту, организацию и роль и сразу входит в систему.
+ * Администраторам и ТБ компании приходит уведомление о новом пользователе.
  */
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
   const lang = fd.get("lang") === "kk" ? "kk" : "ru";
@@ -158,17 +158,19 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
   if (!registerAllowed(ip)) return { error: t(lang, "tooMany") };
   if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [email])).length) return { error: t(lang, "emailTaken") };
-  await q(
+  const [created] = await q<{ id: number }>(
     `INSERT INTO users (login, password_hash, name, position, phone, role, org_id, group_wide, lang, active, pending, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,0,1,?)`,
+     VALUES (?,?,?,?,?,?,?,?,?,1,0,?) RETURNING id`,
     [email, await bcrypt.hash(password, 10), name, position, phone, role, org.id, isAdmin ? 1 : 0, lang, nowKz()]
   );
   const company = companyOf(org);
   if (company) after(() => notifySignup(company, name, org.name, role).catch((e) => console.warn("[notify]", e)));
-  redirect(`/login?registered=1${lang === "kk" ? "&lang=kk" : ""}`);
+  await q("UPDATE users SET last_login_at = ? WHERE id = ?", [nowKz(), created.id]);
+  await startSession(created.id);
+  redirect("/");
 }
 
-/** Сообщить в Telegram администраторам и ТБ компании о новой заявке. */
+/** Сообщить в Telegram администраторам и ТБ компании о новом пользователе. */
 async function notifySignup(companyId: number, name: string, orgName: string, role: Role) {
   if (!telegramEnabled()) return;
   const rows = await q<{ tg_chat_id: string; lang: string }>(

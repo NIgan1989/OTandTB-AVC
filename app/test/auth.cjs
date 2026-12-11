@@ -1,4 +1,4 @@
-// Проверка регистрации, подтверждения заявки, входа по почте и выхода.
+// Проверка регистрации (вход сразу), входа по почте и выхода.
 // Запуск: собрать приложение, поднять его на BASE (по умолчанию http://localhost:3100)
 // с чистой папкой DATA_DIR, INSECURE_COOKIES=1 и без SEED_DEMO, затем `node test/auth.cjs`.
 const { chromium } = require("playwright");
@@ -47,40 +47,22 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
   await reg.waitForSelector(".msg.err:has-text('не совпадают')");
   await reg.fill('input[name="password2"]', "secret123");
   await reg.locator("button.btn.wide").click();
-  await reg.waitForURL(/\/login\?registered=1/, { timeout: 8000 }).catch(async (e) => { console.log("ERR:", await reg.locator(".msg").allTextContents()); throw e; });
-  await reg.screenshot({ path: path.join(SHOTS, "2-sent.png"), fullPage: true });
+  // Регистрация сразу открывает систему.
+  await reg.waitForURL(BASE + "/");
+  await reg.screenshot({ path: path.join(SHOTS, "2-home.png"), fullPage: true });
 
-  // До подтверждения войти нельзя, и сообщение об этом понятное.
-  await login(reg, "petr@example.kz", "secret123");
-  await reg.waitForSelector(".msg.err:has-text('рассмотрении')");
-
-  // Заявка администратора по почте из списка.
+  // Почта из списка администраторов сразу получает роль администратора.
   const adm = await page();
   await register(adm, { name: "Граков Андрей", position: "Руководитель", org: "ТОО «AVC Group»", role: "Сотрудник", email: "andrei.grakov@avc.kz", password: "admin1234" });
-  await adm.waitForURL(/registered=1/);
-
-  // Встроенный администратор подтверждает обе заявки.
-  const boot = await page({ width: 1280, height: 900 });
-  await login(boot, "admin", PASS);
-  await boot.waitForURL(BASE + "/");
-  await boot.waitForSelector(".banner-link:has-text('2')");
-  await boot.goto(BASE + "/lists?tab=users");
-  await boot.screenshot({ path: path.join(SHOTS, "3-requests.png"), fullPage: true });
-  const reqs = boot.locator(".signups li.signup");
-  assert.equal(await reqs.count(), 2);
-  assert.match(await reqs.nth(1).textContent(), /Администратор/);
-  await reqs.nth(0).locator("button", { hasText: "Подтвердить" }).click();
-  await boot.waitForFunction(() => document.querySelectorAll(".signups li.signup").length === 1);
-  await reqs.nth(0).locator("button", { hasText: "Подтвердить" }).click();
-  await boot.waitForSelector(".signups", { state: "detached" });
+  await adm.waitForURL(BASE + "/");
+  await adm.goto(BASE + "/lists?tab=users");
+  assert.equal(await adm.locator("h1").first().textContent(), "Справочники");
+  assert.ok(await adm.locator("td", { hasText: "petr@example.kz" }).count());
 
   // Вход по почте в любом регистре.
-  await login(reg, "PETR@example.kz", "secret123");
-  await reg.waitForURL(BASE + "/");
-  await login(adm, "andrei.grakov@avc.kz", "admin1234");
-  await adm.waitForURL(BASE + "/");
-  await adm.goto(BASE + "/lists");
-  assert.equal(await adm.locator("h1").first().textContent(), "Справочники");
+  const again = await page();
+  await login(again, "PETR@example.kz", "secret123");
+  await again.waitForURL(BASE + "/");
 
   // Выход через профиль.
   await reg.goto(BASE + "/profile");
