@@ -1,5 +1,5 @@
 import { getUser } from "@/lib/auth";
-import { getBriefing, getItem } from "@/lib/data";
+import { getBriefing, getItem, getWorker } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
 
@@ -15,6 +15,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   } else {
     const [video] = await q<{ id: number; video_mime: string }>("SELECT id, video_mime FROM briefing WHERE video_id = ?", [id]);
     if (video && (await getBriefing(u, video.id))) mime = video.video_mime;
+    else if (!video) {
+      // Скан удостоверения видят те, кто вправе вести карточку сотрудника.
+      const [doc] = await q<{ worker_id: number; file_mime: string }>("SELECT worker_id, file_mime FROM worker_cert WHERE file_id = ?", [id]);
+      if (doc && (await getWorker(u, doc.worker_id))) mime = doc.file_mime;
+      if (!doc) {
+        const [card] = await q<{ worker_id: number; scan_mime: string }>("SELECT worker_id, scan_mime FROM korgau WHERE scan_id = ?", [id]);
+        if (card && (await getWorker(u, card.worker_id))) mime = card.scan_mime;
+      }
+    }
   }
   if (!mime) return new Response(null, { status: 404 });
   const data = await readUpload(id);

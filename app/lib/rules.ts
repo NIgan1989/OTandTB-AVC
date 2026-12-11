@@ -237,3 +237,122 @@ export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
   if (a.role === "ADMIN" || h.createdBy === a.id) return true;
   return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
 }
+
+// ---------- Реестр сотрудников и удостоверения ----------
+
+/** Список сотрудников организации ведут её руководители и ТБ, а также ТБ и руководители компании группы над ней. */
+export const canManageWorkers = (a: Actor, org: OrgRef) => canConductBriefing(a, org);
+
+export type CertState = "OK" | "SOON" | "EXPIRED" | "MISSING";
+/** Чем хуже состояние, тем больше число. */
+export const CERT_RANK: Record<CertState, number> = { OK: 0, SOON: 1, EXPIRED: 2, MISSING: 3 };
+/** За сколько дней до окончания срока документ считается истекающим. */
+export const CERT_SOON_DAYS = 30;
+
+function addDays(date: string, days: number): string {
+  const d = new Date(date.slice(0, 10) + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Состояние документа по сроку действия. Пустой срок означает бессрочный документ. */
+export function certState(validUntil: string | null | undefined, today: string, soonDays = CERT_SOON_DAYS): Exclude<CertState, "MISSING"> {
+  if (!validUntil) return "OK";
+  if (validUntil < today) return "EXPIRED";
+  return validUntil <= addDays(today, soonDays) ? "SOON" : "OK";
+}
+
+/** Срок действия по дате выдачи и сроку в месяцах. 0 месяцев означает бессрочный документ. */
+export function certValidUntil(issuedOn: string, months: number): string | null {
+  if (!months) return null;
+  // Документ действует до дня, предшествующего той же дате через N месяцев.
+  return addDays(nextRepeatDue(issuedOn, months), -1);
+}
+
+export interface CertReq {
+  typeId: number;
+  forAll: boolean;
+}
+export interface HeldCert {
+  typeId: number;
+  validUntil: string | null;
+}
+
+/**
+ * Какие документы обязательны сотруднику: общие для всех и те, что требуют его профессии,
+ * и в каком они состоянии. По каждому виду берётся документ с самым поздним сроком.
+ */
+export function workerCertStates(
+  types: CertReq[],
+  professionTypeIds: number[],
+  held: HeldCert[],
+  today: string
+): Map<number, CertState> {
+  const need = new Set<number>(professionTypeIds);
+  for (const ct of types) if (ct.forAll) need.add(ct.typeId);
+  const out = new Map<number, CertState>();
+  for (const id of need) {
+    const mine = held.filter((h) => h.typeId === id);
+    if (mine.length === 0) {
+      out.set(id, "MISSING");
+      continue;
+    }
+    const best = mine.some((h) => !h.validUntil)
+      ? null
+      : mine.map((h) => h.validUntil as string).sort().at(-1)!;
+    out.set(id, certState(best, today));
+  }
+  return out;
+}
+
+/** Общее состояние сотрудника: худшее из состояний его обязательных документов. */
+export function worstState(states: Iterable<CertState>): CertState {
+  let w: CertState = "OK";
+  for (const s of states) if (CERT_RANK[s] > CERT_RANK[w]) w = s;
+  return w;
+}
+
+/** Дата из Excel или текста: 31.12.2026, 31/12/2026, 2026-12-31 или объект Date. */
+export function parseDate(v: unknown): string | null {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+  const s = String(v ?? "").trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return valid(+m[1], +m[2], +m[3]);
+  m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(s);
+  if (m) return valid(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  return null;
+}
+function valid(y: number, mo: number, d: number): string | null {
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return dt.toISOString().slice(0, 10);
+}
+
+/** ИИН: 12 цифр. Пустое значение допустимо. */
+export const isIin = (s: string) => /^\d{12}$/.test(s);
+
+/** Разбор CSV: разделитель «;» или «,», кавычки по правилам Excel. */
+export function parseCsv(text: string): string[][] {
+  const src = text.replace(/^﻿/, "");
+  const first = src.split(/\r?\n/, 1)[0] ?? "";
+  const sep = (first.match(/;/g)?.length ?? 0) >= (first.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim()));
+}
