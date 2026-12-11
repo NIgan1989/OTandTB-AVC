@@ -5,7 +5,7 @@ import { Empty, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { listPermits } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
-import { canWritePermit, PERMIT_KINDS, type PermitKind } from "@/lib/rules";
+import { canWritePermit, PERMIT_READY, type PermitKind } from "@/lib/rules";
 
 const TONE: Record<string, string> = { DRAFT: "", OPEN: "orange", CLOSED: "green", CANCELLED: "red" };
 
@@ -15,12 +15,12 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
   if (!canWritePermit(u)) notFound();
   const L = u.lang;
   const asked = (await searchParams).kind ?? "";
-  const kind = (PERMIT_KINDS as readonly string[]).includes(asked) ? (asked as PermitKind) : undefined;
+  const kind = (PERMIT_READY as readonly string[]).includes(asked) ? (asked as PermitKind) : undefined;
   const all = await listPermits(u);
   const list = kind ? all.filter((p) => p.kind === kind) : all;
   const tabs: [string, string, number][] = [
     ["", t(L, "permAll"), all.length],
-    ...PERMIT_KINDS.map((k): [string, string, number] => [k, tk(L, "perm", k), all.filter((p) => p.kind === k).length]),
+    ...PERMIT_READY.map((k): [string, string, number] => [k, tk(L, "perm", k), all.filter((p) => p.kind === k).length]),
   ];
   const newHref = kind ? `/permits/new?kind=${kind}` : "/permits/new";
 
@@ -29,14 +29,14 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
       <PageHeader title={t(L, "permTitle")} sub={t(L, "permSub")}>
         <Link href={newHref} className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "permNew")}</Link>
       </PageHeader>
-      <div className="tabs" role="tablist">
+      {PERMIT_READY.length > 1 && <div className="tabs" role="tablist">
         {tabs.map(([v, label, n]) => (
           <Link key={v || "all"} href={v ? `/permits?kind=${v}` : "/permits"} className={(kind ?? "") === v ? "on" : ""} aria-current={(kind ?? "") === v ? "page" : undefined}>
             {label}
             <span className="count">{n}</span>
           </Link>
         ))}
-      </div>
+      </div>}
       {list.length === 0 ? (
         <Empty icon={FileCheck2} title={t(L, "permNone")} text={t(L, "permNoneText")} href={newHref} action={t(L, "permNew")} />
       ) : (

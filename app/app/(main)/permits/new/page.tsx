@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { getPermit, listOrgs, listPeopleNames, listPermits } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
 import { REPAIR_EXTRA_DEFAULT, REPAIR_MEASURES } from "@/lib/permitTemplate";
-import { canWritePermit, canWritePermitFor, PERMIT_KINDS, PERMIT_READY, type PermitKind } from "@/lib/rules";
+import { canWritePermit, canWritePermitFor, PERMIT_READY, type PermitKind } from "@/lib/rules";
 
 // Открытие наряда-допуска по шаблону компании. Участники вводятся один раз и подставляются во все пункты бланка.
 export default async function NewPermitPage({ searchParams }: { searchParams: Promise<{ kind?: string; from?: string }> }) {
@@ -17,13 +17,13 @@ export default async function NewPermitPage({ searchParams }: { searchParams: Pr
   if (!canWritePermit(u)) notFound();
   const L = u.lang;
   const sp = await searchParams;
-  const kind: PermitKind = (PERMIT_KINDS as readonly string[]).includes(sp.kind ?? "") ? (sp.kind as PermitKind) : PERMIT_KINDS[0];
-  const kindPicker = (
+  const kind: PermitKind = (PERMIT_READY as readonly string[]).includes(sp.kind ?? "") ? (sp.kind as PermitKind) : PERMIT_READY[0];
+  const kindPicker = PERMIT_READY.length < 2 ? null : (
     <section className="card">
       <div className="field" style={{ margin: 0 }}>
         <span>{t(L, "permKind")}</span>
         <div className="pills">
-          {PERMIT_KINDS.map((k) => (
+          {PERMIT_READY.map((k) => (
             <Link key={k} href={`/permits/new?kind=${k}`} className={`pill ${k === kind ? "on" : ""}`}>{tk(L, "perm", k)}</Link>
           ))}
         </div>
