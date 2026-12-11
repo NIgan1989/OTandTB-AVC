@@ -22,6 +22,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     items.push({ href: "/briefings", label: t(L, "navBriefings"), icon: "briefings" });
     items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
   }
+  items.push({ href: "/docs", label: t(L, "navDocs"), icon: "docs" });
   if (canSubmitHotwork(u)) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
   if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });
   if (canUseFeedback(u)) items.push({ href: "/feedback", label: t(L, "navFeedback"), icon: "feedback" });
@@ -38,6 +39,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         moreLabel={t(L, "navMore")}
         closeLabel={t(L, "close")}
         menuLabel={t(L, "navMenu")}
+        backLabel={t(L, "back")}
         user={{ name: u.name, org: u.orgName, initials: initials(u.name) }}
       />
       <main>{children}</main>

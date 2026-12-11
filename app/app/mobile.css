@@ -1,0 +1,152 @@
+/* ---------- Телефон: поведение как у нативных приложений ----------
+   Подключается после globals.css. Всё, что ниже, касается только экранов уже 900px,
+   кроме общих правил касаний. */
+
+/* Появление страницы не оставляет transform после анимации: иначе position: fixed внутри страницы
+   (кнопка отправки формы) привязывается к странице, а не к экрану. */
+.page { animation-fill-mode: backwards; }
+
+/* Касания: без задержки двойного нажатия и без выделения текста на кнопках. */
+a, button, label, summary, .chip span, .tab, .fab { touch-action: manipulation; }
+.btn, .tab, .fab, .tabs a, .pill, .sheet-link { -webkit-user-select: none; user-select: none; }
+
+/* Верхняя строка: кнопка «назад» и заголовок, который появляется при прокрутке. */
+.mtop-back {
+  width: 40px; height: 40px; margin-left: -8px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; color: var(--brand); text-decoration: none; transition: background .15s, transform .15s var(--ease);
+}
+.mtop-back:active { background: var(--brand-soft); transform: scale(.92); }
+.mtop-title {
+  position: absolute; left: 64px; right: 64px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+  font: 600 15.5px/1.2 var(--head); letter-spacing: -.01em; pointer-events: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transform: translateY(6px); transition: opacity .2s var(--ease), transform .2s var(--ease);
+}
+.mtop-title { display: block; line-height: 56px; text-align: center; }
+
+@media (max-width: 899px) {
+  /* Вырез и закруглённые углы экрана: отступы безопасной зоны. */
+  .mtop {
+    position: sticky; min-height: 56px;
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    border-bottom-color: transparent; transition: border-color .2s, box-shadow .2s;
+  }
+  .mtop { background: rgba(255, 255, 255, .97); }
+  .mtop.scrolled { border-bottom-color: var(--line); }
+  .mtop-title { top: env(safe-area-inset-top); bottom: auto; height: 56px; }
+  .mtop.titled .mtop-title { opacity: 1; transform: none; }
+  /* В разделе логотип уступает место заголовку страницы. */
+  .mtop-brand { transition: opacity .2s var(--ease); }
+  .mtop.titled .mtop-brand { opacity: 0; pointer-events: none; }
+  main { padding: 14px max(16px, env(safe-area-inset-right)) 18px max(16px, env(safe-area-inset-left)); }
+  .shell { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+  /* Крупный заголовок как в iOS: плотнее, подпись короче. */
+  .ph { margin: 0 0 14px; gap: 10px 12px; }
+  .ph h1 { font-size: 26px; letter-spacing: -.02em; }
+  .ph-sub { font-size: 14px; line-height: 1.4; }
+  .ph-actions { width: 100%; }
+  .ph-actions > .btn, .ph-actions > form, .ph-actions > a { flex: 1 1 auto; }
+  .ph-actions > form .btn { width: 100%; }
+
+  /* Ссылка «назад» внутри страницы не нужна: она есть в верхней строке. */
+  main .back, main .back-m { display: none !important; }
+
+  /* Поля ввода 16px: иначе iPhone увеличивает страницу при нажатии на поле. */
+  input[type="text"], input[type="password"], input[type="date"], input[type="number"], input[type="search"],
+  input[type="url"], input[type="time"], input[type="email"], input[type="tel"], select, textarea { font-size: 16px; }
+  .toolbar select, .basis-pick select { font-size: 16px; }
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; text-align: left; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+  /* Кнопки и плитки чуть крупнее под палец. */
+  .btn { min-height: 48px; border-radius: 14px; }
+  .btn.small { min-height: 40px; }
+  .card { border-radius: 18px; padding: 16px; }
+  .card.flush { padding: 4px 6px; }
+
+  /* Показатели на сводке: компактная строка «значок, число, подпись» вместо высоких плиток. */
+  .stats:not(.tight) { gap: 8px; }
+  .stats:not(.tight) .stat {
+    grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: "ico value" "ico label" "note note";
+    column-gap: 12px; row-gap: 2px; padding: 12px; border-radius: 16px; align-items: center;
+  }
+  .stats:not(.tight) .stat-ico { margin: 0; align-self: start; }
+  .stats:not(.tight) .stat-value { font-size: 24px; }
+  .stats:not(.tight) .stat-label { font-size: 12.5px; }
+  .stats:not(.tight) .stat-note { margin-top: 4px; }
+  .stats.tight { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+  /* Ряд вкладок прокручивается пальцем; край затухает, чтобы было видно, что там есть ещё. */
+  .tabs { scroll-snap-type: x proximity; scroll-padding: 0 16px; -webkit-overflow-scrolling: touch; }
+  .tabs a { scroll-snap-align: start; min-height: 40px; }
+  .tabs.overflow { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+
+  /* Поиск: поле на всю строку рядом с кнопкой «Найти», фильтры ниже. */
+  .search-row input[type="search"] { flex: 1 1 calc(100% - 110px); }
+  .search-row .btn { flex: none; }
+
+  /* Таблицы на телефоне становятся карточками: строка = карточка, слева подпись столбца. */
+  .scroll:has(> table.rt) { overflow: visible; }
+  table.rt, table.rt tbody, table.rt tr, table.rt td { display: block; width: 100%; }
+  table.rt thead { display: none; }
+  table.rt tr { padding: 12px 0; border-top: 1px solid var(--line); }
+  table.rt tbody tr:first-child { border-top: 0; }
+  table.rt tbody tr:hover td { background: none; }
+  table.rt td { border: 0; padding: 3px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right; min-height: 0; }
+  table.rt td::before { content: attr(data-label); flex: none; max-width: 48%; text-align: left; color: var(--muted); font-size: 13px; }
+  table.rt td:first-child { display: block; text-align: left; font: 600 15px/1.3 var(--head); padding-bottom: 6px; }
+  table.rt td:first-child::before { display: none; }
+  table.rt td.rt-empty, table.rt td:empty { display: none; }
+  table.rt td:not([data-label])::before { display: none; }
+  table.rt td:not([data-label]) { justify-content: flex-start; padding-top: 8px; }
+  table.rt td.num { text-align: right; }
+
+  /* Нижняя панель: скрывается в формах и пока открыта клавиатура. */
+  .tabbar { transition: transform .28s var(--ease), opacity .2s; }
+  html[data-focus] .tabbar, html[data-kb] .tabbar { transform: translateY(140%); opacity: 0; pointer-events: none; }
+  html[data-focus] .shell { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+  /* В форме кнопка отправки всегда под пальцем внизу экрана. */
+  html[data-focus] .btn.submit {
+    position: fixed; z-index: 7; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; min-height: 52px; font-size: 15.5px;
+    box-shadow: 0 10px 28px rgba(142, 22, 56, .35);
+    animation: rise .3s var(--ease) both;
+  }
+  html[data-focus][data-kb] .btn.submit { display: none; }
+  html[data-focus] main::after {
+    content: ""; position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; height: calc(84px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(244, 244, 242, 0), var(--bg) 40%); pointer-events: none;
+  }
+  html[data-focus][data-kb] main::after { display: none; }
+
+  /* Нижняя панель «Ещё»: тянется пальцем, плавно возвращается. */
+  .sheet { transition: transform .25s var(--ease); max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet-wrap { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+  /* Списки: нажатие подсвечивает всю строку, как в нативных списках. */
+  .list a.item:active, .stock-list li:active { background: var(--hover); }
+
+  /* Подпись пальцем: на всю ширину и выше. */
+  .sigpad canvas { height: 220px; }
+
+  /* Фото нарушения: крупные плитки по три в ряд. */
+  .photos .thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .photos .thumb { width: 100%; height: auto; aspect-ratio: 1; }
+  .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gallery a { width: 100%; height: auto; aspect-ratio: 1; }
+
+  /* Документ по шаблону на телефоне: без рамки, на всю ширину. */
+  .paper { margin-left: -16px; margin-right: -16px; padding: 20px 16px; border-left: 0; border-right: 0; }
+}
+@keyframes rise { from { transform: translateY(20px); opacity: 0; } }
+
+/* Режим приложения на iPhone (иконка на экране «Домой»): нет панели Safari, стиль чуть плотнее. */
+@media (display-mode: standalone) and (max-width: 899px) {
+  body { overscroll-behavior-y: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mtop-title, .tabbar, .sheet, html[data-focus] .btn.submit { transition: none; animation: none; }
+}

@@ -238,3 +238,20 @@ test("реестр сотрудников ведут своя организац
   assert.equal(canManageWorkers(tbEon, gid), false);
   assert.equal(canManageWorkers(subWorker, gid), false);
 });
+
+import { canManageDocs, isReviewDue } from "../lib/rules.ts";
+
+test("базу инструкций пополняют только ТБ компаний группы и администратор", () => {
+  assert.equal(canManageDocs(admin), true);
+  assert.equal(canManageDocs(tbAvc), true);
+  assert.equal(canManageDocs(otherSub), false);
+  assert.equal(canManageDocs(subMgr), false);
+  assert.equal(canManageDocs(staffAvc), false);
+});
+
+test("срок пересмотра документа", () => {
+  assert.equal(isReviewDue({ reviewOn: "2026-12-01", archived: false }, "2026-12-11"), true);
+  assert.equal(isReviewDue({ reviewOn: "2026-12-11", archived: false }, "2026-12-11"), false);
+  assert.equal(isReviewDue({ reviewOn: "2026-12-01", archived: true }, "2026-12-11"), false);
+  assert.equal(isReviewDue({ reviewOn: null, archived: false }, "2026-12-11"), false);
+});

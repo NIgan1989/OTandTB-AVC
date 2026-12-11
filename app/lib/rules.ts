@@ -401,3 +401,12 @@ export const FEEDBACK_STATUSES: FeedbackStatus[] = ["NEW", "IN_WORK", "DONE", "D
 
 /** Замечания по работе платформы пишут и читают специалисты ТБ (свои и подрядчиков) и администратор. */
 export const canUseFeedback = (a: Actor) => a.role === "ADMIN" || a.role === "TB" || a.role === "SUB_TB";
+
+// ---------- База инструкций заказчика ----------
+
+/** Читают базу все пользователи платформы; пополняют и правят инженеры ТБ компаний группы и администратор. */
+export const canManageDocs = (a: Actor) => canManageLists(a);
+
+/** Срок пересмотра документа прошёл. */
+export const isReviewDue = (d: { reviewOn: string | null; archived: boolean }, today: string) =>
+  !d.archived && !!d.reviewOn && d.reviewOn < today;

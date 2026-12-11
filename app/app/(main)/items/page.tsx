@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Plus, SearchX } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { ItemList } from "@/components/ItemList";
-import { Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader, Pager, pagerLabels } from "@/components/ui";
+import { pageOf, urlWith } from "@/lib/paging";
 import { requireUser } from "@/lib/auth";
 import { listItems, needsMyAction, type Item } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
@@ -10,10 +11,11 @@ import { STATUSES } from "@/lib/rules";
 
 const OPEN = ["ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED"];
 
-export default async function ItemsPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+export default async function ItemsPage({ searchParams }: { searchParams: Promise<{ f?: string; p?: string }> }) {
   const u = await requireUser();
   const L = u.lang;
-  const f = (await searchParams).f ?? "all";
+  const sp = await searchParams;
+  const f = sp.f ?? "all";
   const all = await listItems(u);
   const test = (v: string) => (i: Item) => {
     if (v === "mine") return needsMyAction(u, i);
@@ -24,6 +26,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
     return true;
   };
   const items = all.filter(test(f));
+  const { page, pages, from, to } = pageOf(sp.p, items.length);
   const href = (v: string) => (v === "all" ? "/items" : `/items?f=${v}`);
   // Основные срезы вкладками, отдельные статусы в выпадающем списке, чтобы не было двух строк кнопок.
   const tabs: [string, string][] = [
@@ -70,7 +73,11 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
             action={all.length === 0 ? t(L, "reportViolation") : t(L, "resetFilter")}
           />
         ) : (
-          <ItemList items={items} lang={L} />
+          <>
+            <ItemList items={items.slice(from, to)} lang={L} />
+            <Pager page={page} pages={pages} total={items.length} labels={pagerLabels(L)}
+              href={(n) => urlWith("/items", { f: f === "all" ? undefined : f, p: n })} />
+          </>
         )}
       </section>
     </>

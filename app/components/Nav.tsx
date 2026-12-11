@@ -2,9 +2,11 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MobileTop } from "@/components/MobileTop";
+import { MobileEnhance } from "@/components/MobileEnhance";
 import {
-  BookOpen, ChevronRight, MessageSquareText, Ellipsis, Flame, GraduationCap, HardHat, LayoutDashboard, Plus, TriangleAlert, User, Users, X,
+  BookOpen, ChevronRight, Ellipsis, Flame, GraduationCap, HardHat, LayoutDashboard, Library, MessageSquareText, Plus, TriangleAlert, User, Users, X,
 } from "lucide-react";
 
 const ICONS = {
@@ -16,6 +18,7 @@ const ICONS = {
   hot: Flame,
   lists: BookOpen,
   feedback: MessageSquareText,
+  docs: Library,
   profile: User,
 } as const;
 
@@ -43,7 +46,7 @@ function isActive(path: string, href: string): boolean {
  * на телефоне верхняя строка и плавающая нижняя панель с кнопкой «Сообщить» по центру.
  */
 export function Nav({
-  items, appName, newLabel, moreLabel, closeLabel, menuLabel, user,
+  items, appName, newLabel, moreLabel, closeLabel, menuLabel, backLabel, user,
 }: {
   items: NavItem[];
   appName: string;
@@ -51,11 +54,31 @@ export function Nav({
   moreLabel: string;
   closeLabel: string;
   menuLabel: string;
+  backLabel: string;
   user: { name: string; org: string; initials: string };
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
+  // Панель «Ещё» закрывается и смахиванием вниз, как в приложениях.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => { drag.current = { y: e.touches[0].clientY, dy: 0 }; };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!drag.current || !sheetRef.current) return;
+    drag.current.dy = Math.max(0, e.touches[0].clientY - drag.current.y);
+    sheetRef.current.style.transition = "none";
+    sheetRef.current.style.transform = `translateY(${drag.current.dy}px)`;
+  };
+  const onTouchEnd = () => {
+    const el = sheetRef.current;
+    const dy = drag.current?.dy ?? 0;
+    drag.current = null;
+    if (!el) return;
+    el.style.transition = "";
+    el.style.transform = "";
+    if (dy > 80) setOpen(false);
+  };
 
   const row = (it: NavItem, cls: string) => (
     <Link key={it.href} href={it.href} className={`${cls} ${isActive(path, it.href) ? "on" : ""}`} aria-current={isActive(path, it.href) ? "page" : undefined}>
@@ -94,14 +117,13 @@ export function Nav({
         </Link>
       </aside>
 
-      <header className="mtop">
-        <Link href="/" className="mtop-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="AVC Group" />
-          <span>{appName}</span>
-        </Link>
-        <Link href="/profile" className="avatar" aria-label={user.name}>{user.initials}</Link>
-      </header>
+      <MobileTop
+        roots={items.map((i) => i.href)}
+        appName={appName}
+        backLabel={backLabel}
+        user={{ name: user.name, initials: user.initials }}
+      />
+      <MobileEnhance />
 
       <nav className="tabbar">
         {left.map((it) => row(it, "tab"))}
@@ -120,7 +142,11 @@ export function Nav({
       {open && (
         <div className="sheet-wrap" onClick={() => setOpen(false)}>
           <div
+            ref={sheetRef}
             className="sheet"
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
             role="dialog"
             aria-label={moreLabel}
             onClick={(e) => {

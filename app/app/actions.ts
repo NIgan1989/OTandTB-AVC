@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import {
   endSession, loginAllowed, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getHotwork, getItem, getOrg, getWorker, listCertTypes, listOrgs, listProfessions, listPpe } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getWorker, listCertTypes, listOrgs, listProfessions, listPpe } from "@/lib/data";
 import { nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, type Key } from "@/lib/i18n";
 import {
@@ -20,11 +20,11 @@ import {
   canCancelHotwork, canCollectActSign, canMakeAct, canSubmitHotworkFor, HOTWORK_KINDS, type HotworkKind,
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
   ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
-  canManageWorkers, certValidUntil, isIin, parseCsv, parseDate,
+  canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
   canUseFeedback,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
-import { isAcceptableDoc, isAcceptableImage, isAcceptableVideo, saveUpload } from "@/lib/storage";
+import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -454,7 +454,7 @@ export async function addUserAction(_: FormState, fd: FormData): Promise<FormSta
 export async function toggleActiveAction(fd: FormData) {
   const u = await requireUser();
   if (u.role !== "ADMIN") return;
-  const table = { org: "org", user: "users", category: "category", certType: "cert_type", profession: "profession" }[str(fd, "table")];
+  const table = { org: "org", user: "users", category: "category", certType: "cert_type", profession: "profession", docSection: "doc_section" }[str(fd, "table")];
   const id = Number(fd.get("id"));
   if (!table || !Number.isInteger(id)) return;
   if (table === "users" && id === u.id) return;
@@ -1026,4 +1026,124 @@ export async function addFeedbackAction(_: FormState, fd: FormData): Promise<For
   }
   revalidatePath("/feedback");
   return { ok: t(u.lang, "fbSent") };
+}
+
+// ---------- База инструкций заказчика ----------
+
+const dateOrNull = (fd: FormData, k: string) => {
+  const v = str(fd, k, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+};
+
+/** Файл или ссылка из формы документа. Пустой результат значит, что новых файла и ссылки нет. */
+async function docSourceFrom(fd: FormData): Promise<
+  { kind: "none" } | { kind: "bad" } | { kind: "file"; id: string; mime: string; name: string; size: number } | { kind: "link"; url: string }
+> {
+  const f = fd.get("file");
+  if (f instanceof File && f.size > 0) {
+    const mime = docMime(f);
+    if (!mime) return { kind: "bad" };
+    return { kind: "file", ...(await saveDocFile(f, mime)) };
+  }
+  const url = str(fd, "link", 500);
+  if (!url) return { kind: "none" };
+  return /^https:\/\/[^\s<>"']+$/i.test(url) ? { kind: "link", url } : { kind: "bad" };
+}
+
+async function sectionFrom(fd: FormData): Promise<number | null> {
+  const id = Number(fd.get("sectionId"));
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q<{ id: number }>("SELECT id FROM doc_section WHERE id = ? AND active = 1", [id]);
+  return r?.id ?? null;
+}
+
+export async function createDocAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageDocs(u)) return err(u, "noAccess");
+  const sectionId = await sectionFrom(fd);
+  const title = str(fd, "title", 300);
+  if (!sectionId || !title) return err(u, "required");
+  const src = await docSourceFrom(fd);
+  if (src.kind === "bad") return err(u, "docFileBad");
+  if (src.kind === "none") return err(u, "docNeedFile");
+  const [{ id }] = await q<{ id: number }>(
+    `INSERT INTO doc (section_id, code, title, issuer, edition, effective_on, review_on, summary, link,
+                      file_id, file_mime, file_name, file_size, created_by, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+    [
+      sectionId, str(fd, "code", 100), title, str(fd, "issuer", 200), str(fd, "edition", 100),
+      dateOrNull(fd, "effectiveOn"), dateOrNull(fd, "reviewOn"), str(fd, "summary", 2000),
+      src.kind === "link" ? src.url : null,
+      src.kind === "file" ? src.id : null, src.kind === "file" ? src.mime : null,
+      src.kind === "file" ? src.name : null, src.kind === "file" ? src.size : null,
+      u.id, nowKz(),
+    ]
+  );
+  revalidatePath("/", "layout");
+  redirect(`/docs/${id}`);
+}
+
+/**
+ * Правка карточки документа. Если приложен новый файл или ссылка, прежняя редакция
+ * уходит в историю и остаётся доступной для открытия.
+ */
+export async function updateDocAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageDocs(u)) return err(u, "noAccess");
+  const d = await getDoc(Number(fd.get("id")));
+  if (!d) return err(u, "noAccess");
+  const sectionId = await sectionFrom(fd);
+  const title = str(fd, "title", 300);
+  if (!sectionId || !title) return err(u, "required");
+  const src = await docSourceFrom(fd);
+  if (src.kind === "bad") return err(u, "docFileBad");
+  const now = nowKz();
+  await tx(async (tq) => {
+    if (src.kind !== "none") {
+      // Текущая редакция читается под блокировкой строки, чтобы при одновременной замене
+      // двумя инженерами ни один файл не пропал из истории.
+      await tq(
+        `INSERT INTO doc_version (doc_id, edition, effective_on, link, file_id, file_mime, file_name, file_size, replaced_by, replaced_at)
+         SELECT id, edition, effective_on, link, file_id, file_mime, file_name, file_size, ?, ? FROM doc WHERE id = ? FOR UPDATE`,
+        [u.id, now, d.id]
+      );
+      await tq("UPDATE doc SET link = ?, file_id = ?, file_mime = ?, file_name = ?, file_size = ? WHERE id = ?", [
+        src.kind === "link" ? src.url : null,
+        src.kind === "file" ? src.id : null, src.kind === "file" ? src.mime : null,
+        src.kind === "file" ? src.name : null, src.kind === "file" ? src.size : null,
+        d.id,
+      ]);
+    }
+    await tq(
+      `UPDATE doc SET section_id = ?, code = ?, title = ?, issuer = ?, edition = ?, effective_on = ?, review_on = ?,
+                      summary = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+      [
+        sectionId, str(fd, "code", 100), title, str(fd, "issuer", 200), str(fd, "edition", 100),
+        dateOrNull(fd, "effectiveOn"), dateOrNull(fd, "reviewOn"), str(fd, "summary", 2000), u.id, now, d.id,
+      ]
+    );
+  });
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, src.kind === "none" ? "saved" : "docNewEditionSaved") };
+}
+
+/** Документ, утративший силу, уходит в архив; из архива его можно вернуть. */
+export async function toggleDocArchiveAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageDocs(u)) return err(u, "noAccess");
+  const d = await getDoc(Number(fd.get("id")));
+  if (!d) return err(u, "noAccess");
+  await q("UPDATE doc SET archived = 1 - archived, updated_by = ?, updated_at = ? WHERE id = ?", [u.id, nowKz(), d.id]);
+  revalidatePath("/", "layout");
+  return null;
+}
+
+export async function addDocSectionAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageDocs(u)) return err(u, "noAccess");
+  const nameRu = str(fd, "nameRu", 200);
+  if (!nameRu) return err(u, "required");
+  await q("INSERT INTO doc_section (name_ru, name_kk) VALUES (?,?)", [nameRu, str(fd, "nameKk", 200)]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
 }

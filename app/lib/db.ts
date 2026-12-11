@@ -216,6 +216,48 @@ CREATE TABLE IF NOT EXISTS hotwork (
   cancelled INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS hotwork_date ON hotwork(work_date);
+CREATE TABLE IF NOT EXISTS doc_section (
+  id SERIAL PRIMARY KEY,
+  name_ru TEXT NOT NULL,
+  name_kk TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS doc (
+  id SERIAL PRIMARY KEY,
+  section_id INTEGER NOT NULL REFERENCES doc_section(id),
+  code TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  issuer TEXT NOT NULL DEFAULT '',
+  edition TEXT NOT NULL DEFAULT '',
+  effective_on TEXT,
+  review_on TEXT,
+  summary TEXT NOT NULL DEFAULT '',
+  link TEXT,
+  file_id TEXT,
+  file_mime TEXT,
+  file_name TEXT,
+  file_size INTEGER,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id),
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS doc_version (
+  id SERIAL PRIMARY KEY,
+  doc_id INTEGER NOT NULL REFERENCES doc(id),
+  edition TEXT NOT NULL DEFAULT '',
+  effective_on TEXT,
+  link TEXT,
+  file_id TEXT,
+  file_mime TEXT,
+  file_name TEXT,
+  file_size INTEGER,
+  replaced_by INTEGER NOT NULL REFERENCES users(id),
+  replaced_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS doc_section_idx ON doc(section_id);
+CREATE INDEX IF NOT EXISTS doc_version_doc ON doc_version(doc_id);
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
@@ -422,6 +464,19 @@ async function seedDemoWorkers(q: Q) {
   }
 }
 
+// Разделы базы инструкций заказчика. Пополняются инженерами ТБ со страницы базы.
+const DOC_SECTIONS: [string, string][] = [
+  ["Охрана труда и техника безопасности", "Еңбекті қорғау және қауіпсіздік техникасы"],
+  ["Пожарная безопасность", "Өрт қауіпсіздігі"],
+  ["Промышленная безопасность", "Өнеркәсіптік қауіпсіздік"],
+];
+
+/** Разделы базы создаются один раз, в том числе в уже работающей базе. */
+async function seedDocSections(q: Q) {
+  const [{ n }] = await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM doc_section");
+  if (n === 0) for (const s of DOC_SECTIONS) await q("INSERT INTO doc_section (name_ru, name_kk) VALUES (?,?)", s);
+}
+
 async function seed(q: Q) {
   const org = async (name: string, kind: string, parent: number | null, note = "") =>
     (await q<{ id: number }>("INSERT INTO org (name, kind, parent_id, note) VALUES (?,?,?,?) RETURNING id", [name, kind, parent, note]))[0].id;
@@ -488,6 +543,7 @@ async function open(): Promise<Driver> {
     else await addDemoLineManager(q);
     await seedCerts(q);
     await seedDemoWorkers(q);
+    await seedDocSections(q);
   });
   return d;
 }

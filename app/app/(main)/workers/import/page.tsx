@@ -34,7 +34,7 @@ export default async function ImportWorkersPage() {
             <input type="file" name="file" required accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" />
           </label>
         </section>
-        <button className="btn wide">{t(L, "wkUpload")}</button>
+        <button className="btn wide submit">{t(L, "wkUpload")}</button>
       </ActionForm>
     </div>
   );
