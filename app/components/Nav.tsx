@@ -49,8 +49,11 @@ function isActive(path: string, href: string): boolean {
  * на телефоне верхняя строка и плавающая нижняя панель с кнопкой «Сообщить» по центру.
  */
 export function Nav({
-  items, appName, newLabel, moreLabel, closeLabel, menuLabel, backLabel, user,
+  items, appName, newLabel, moreLabel, closeLabel, menuLabel, backLabel, user, mine, mineLabel, actionsLabel,
 }: {
+  mine: number;
+  mineLabel: string;
+  actionsLabel: string;
   items: NavItem[];
   appName: string;
   newLabel: string;
@@ -90,11 +93,27 @@ export function Nav({
     </Link>
   );
 
-  // На телефоне помещается четыре раздела и центральная кнопка; остальное уходит в «Ещё».
-  const direct = items.length <= 4 ? items : items.slice(0, 3);
-  const rest = items.length <= 4 ? [] : items.slice(3);
+  // Телефон (концепт): в панели только значки «Сводка», «Нарушения», центральная кнопка, «Календарь» и «Ещё».
+  // Профиль открывается аватаром вверху, поэтому в «Ещё» его нет.
+  const direct = items.filter((i) => i.icon === "home" || i.icon === "items" || i.icon === "calendar");
+  const rest = items.filter((i) => !direct.includes(i) && i.icon !== "profile");
   const left = direct.slice(0, 2);
   const right = direct.slice(2);
+  const tab = (it: NavItem) => (
+    <Link key={it.href} href={it.href} className={`tab ${isActive(path, it.href) ? "on" : ""}`} aria-current={isActive(path, it.href) ? "page" : undefined} title={it.label}>
+      <Glyph icon={it.icon} />
+      <span className="sr-only">{it.label}</span>
+    </Link>
+  );
+  const tile = (it: NavItem) => {
+    const I = ICONS[it.icon];
+    return (
+      <Link key={it.href} href={it.href} className={`more-tile ${isActive(path, it.href) ? "on" : ""}`} aria-current={isActive(path, it.href) ? "page" : undefined}>
+        <span className="more-ico" aria-hidden><I size={24} strokeWidth={1.9} /></span>
+        <span className="more-label">{it.label}</span>
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -125,19 +144,21 @@ export function Nav({
         appName={appName}
         backLabel={backLabel}
         user={{ name: user.name, initials: user.initials }}
+        mine={mine}
+        labels={{ mine: mineLabel, more: actionsLabel, close: closeLabel }}
       />
       <MobileEnhance />
 
       <nav className="tabbar">
-        {left.map((it) => row(it, "tab"))}
-        <Link href="/items/new" className="fab" aria-label={newLabel}>
+        {left.map(tab)}
+        {/* Место центральной кнопки. Если у страницы есть своё главное действие, оно встаёт сюда же, а эта кнопка прячется. */}
+        <Link href="/items/new" className="fab" aria-label={newLabel} title={newLabel}>
           <Plus size={26} strokeWidth={2.4} aria-hidden />
         </Link>
-        {right.map((it) => row(it, "tab"))}
+        {right.map(tab)}
         {rest.length > 0 && (
-          <button type="button" className={`tab ${rest.some((r) => isActive(path, r.href)) ? "on" : ""}`} aria-expanded={open} onClick={() => setOpen(true)}>
-            <Ellipsis size={20} strokeWidth={1.9} aria-hidden />
-            <span>{moreLabel}</span>
+          <button type="button" className={`tab ${rest.some((r) => isActive(path, r.href)) ? "on" : ""}`} aria-expanded={open} aria-label={moreLabel} title={moreLabel} onClick={() => setOpen(true)}>
+            <Ellipsis size={22} strokeWidth={1.9} aria-hidden />
           </button>
         )}
       </nav>
@@ -164,7 +185,7 @@ export function Nav({
                 <X size={20} aria-hidden />
               </button>
             </div>
-            {rest.map((it) => row(it, "sheet-link"))}
+            <div className="more-grid">{rest.map(tile)}</div>
           </div>
         </div>
       )}

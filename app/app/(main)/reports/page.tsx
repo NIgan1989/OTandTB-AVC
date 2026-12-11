@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, FileSpreadsheet, KeyRound } from "lucide-react";
+import { CalendarCheck, Download, FileCheck2, FileSpreadsheet, Flame, GraduationCap, HardHat, KeyRound, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { PrintButton } from "@/components/PrintButton";
 import { Empty, PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
@@ -15,6 +15,10 @@ import { canManageLists } from "@/lib/rules";
 
 const TAB_LABEL: Record<ReportTab, Key> = {
   att: "rpTabAtt", items: "navItems", briefings: "navBriefings", ppe: "navPpe", hot: "navHot", permits: "navPermits", workers: "navWorkers",
+};
+
+const TAB_ICON: Record<ReportTab, LucideIcon> = {
+  att: CalendarCheck, items: TriangleAlert, briefings: GraduationCap, ppe: HardHat, hot: Flame, permits: FileCheck2, workers: Users,
 };
 
 // Отчёты по всем разделам: период, организация, показатели и таблицы. Печать и выгрузка в Excel.
@@ -59,7 +63,7 @@ export default async function ReportsPage({
       </PageHeader>
 
       <div className="noprint">
-        <SubTabs active={tab} label={t(L, "navReports")} tabs={REPORT_TABS.map((k) => ({ key: k, href: urlWith("/reports", { ...base, tab: k === "att" ? undefined : k }), label: t(L, TAB_LABEL[k]) }))} />
+        <SubTabs active={tab} label={t(L, "navReports")} tabs={REPORT_TABS.map((k) => ({ key: k, href: urlWith("/reports", { ...base, tab: k === "att" ? undefined : k }), label: t(L, TAB_LABEL[k]), icon: TAB_ICON[k] }))} />
       </div>
 
       <section className="card noprint rp-filter">

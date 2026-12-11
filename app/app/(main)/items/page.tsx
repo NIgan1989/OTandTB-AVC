@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Plus, SearchX } from "lucide-react";
+import { AlarmClock, Bell, CheckCircle2, Clock, HardHat, Inbox, List, PenLine, Plus, Search, SearchX, ShieldAlert, Undo2, XCircle, type LucideIcon } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { ItemList } from "@/components/ItemList";
-import { Empty, PageHeader, Pager, pagerLabels } from "@/components/ui";
+import { Empty, PageHeader, Pager, pagerLabels, TabBody } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
 import { requireUser } from "@/lib/auth";
 import { listItems, needsMyAction, type Item } from "@/lib/data";
@@ -10,6 +10,10 @@ import { t, tk } from "@/lib/i18n";
 import { STATUSES } from "@/lib/rules";
 
 const OPEN = ["ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED"];
+
+const STATUS_ICON: Record<string, LucideIcon> = {
+  REPORTED: Inbox, REJECTED: XCircle, ISSUED: ShieldAlert, IN_WORK: HardHat, ON_REVIEW: Search, RETURNED: Undo2, CLOSED: CheckCircle2,
+};
 
 export default async function ItemsPage({ searchParams }: { searchParams: Promise<{ f?: string; p?: string }> }) {
   const u = await requireUser();
@@ -29,12 +33,12 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const { page, pages, from, to } = pageOf(sp.p, items.length);
   const href = (v: string) => (v === "all" ? "/items" : `/items?f=${v}`);
   // Основные срезы вкладками, отдельные статусы в выпадающем списке, чтобы не было двух строк кнопок.
-  const tabs: [string, string][] = [
-    ["all", t(L, "all")],
-    ["mine", t(L, "mine")],
-    ["open", t(L, "open")],
-    ["overdue", t(L, "overdue")],
-    ["reported", t(L, "profReported")],
+  const tabs: [string, string, LucideIcon][] = [
+    ["all", t(L, "all"), List],
+    ["mine", t(L, "mine"), Bell],
+    ["open", t(L, "open"), Clock],
+    ["overdue", t(L, "overdue"), AlarmClock],
+    ["reported", t(L, "profReported"), PenLine],
   ];
   const isStatus = (STATUSES as string[]).includes(f);
   return (
@@ -42,18 +46,28 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <PageHeader title={t(L, "navItems")} sub={t(L, "itemsSub")}>
         <Link href="/items/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "navNew")}</Link>
       </PageHeader>
-      <div className="tabs" role="tablist">
-        {tabs.map(([v, label]) => {
+      {/* На телефоне срезы и статусы одной строкой значков со счётчиками вместо выпадающего списка. */}
+      <div className="tabs ico" role="tablist">
+        {tabs.map(([v, label, icon]) => {
           const n = all.filter(test(v)).length;
           return (
-            <Link key={v} href={href(v)} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined}>
-              {label}
-              <span className={`count ${v === "overdue" && n > 0 && f !== v ? "red" : ""}`}>{n}</span>
+            <Link key={v} href={href(v)} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined} title={label}>
+              <TabBody icon={icon} label={label} count={n} red={v === "overdue" && n > 0 && f !== v} />
+            </Link>
+          );
+        })}
+        {STATUSES.map((s) => {
+          const n = all.filter((i) => i.status === s).length;
+          if (n === 0 && f !== s) return null;
+          const label = tk(L, "st", s);
+          return (
+            <Link key={s} href={href(s)} className={`phone-only ${f === s ? "on" : ""}`} aria-current={f === s ? "page" : undefined} title={label}>
+              <TabBody icon={STATUS_ICON[s]} label={label} count={n} />
             </Link>
           );
         })}
       </div>
-      <div className="toolbar">
+      <div className="toolbar phone-hide">
         <FilterSelect
           label={t(L, "status")}
           value={isStatus ? f : ""}

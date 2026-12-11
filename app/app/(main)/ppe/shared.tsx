@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Boxes, ClipboardList, PackagePlus, UserCheck, type LucideIcon } from "lucide-react";
+import { TabBody } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { listOrgs, listPpe, listPpeIssues, type PpeRow } from "@/lib/data";
@@ -22,21 +24,28 @@ type Tab = "stock" | "issue" | "journal" | "receive";
 /** Подстраницы раздела СИЗ вкладками. */
 export function PpeTabs({ active, L, ppe, issues }: { active: Tab; L: Lang; ppe: PpeRow[]; issues: number }) {
   const low = ppe.filter((p) => p.low).length;
-  const tabs: [Tab, string, string, number | null, boolean][] = [
-    ["stock", "/ppe", t(L, "ppeTabStock"), ppe.length, low > 0],
-    ["issue", "/ppe/issue", t(L, "ppeIssueShort"), null, false],
-    ["journal", "/ppe/journal", t(L, "ppeTabJournal"), issues, false],
-    ["receive", "/ppe/receive", t(L, "ppeTabReceive"), null, false],
+  const tabs: [Tab, string, string, number | null, boolean, LucideIcon][] = [
+    ["stock", "/ppe", t(L, "ppeTabStock"), ppe.length, low > 0, Boxes],
+    ["issue", "/ppe/issue", t(L, "ppeIssueShort"), null, false, UserCheck],
+    ["journal", "/ppe/journal", t(L, "ppeTabJournal"), issues, false, ClipboardList],
+    ["receive", "/ppe/receive", t(L, "ppeTabReceive"), null, false, PackagePlus],
   ];
   return (
-    <nav className="tabs" aria-label={t(L, "ppeTitle")}>
-      {tabs.map(([k, href, label, n, warn]) => (
-        <Link key={k} href={href} className={active === k ? "on" : ""} aria-current={active === k ? "page" : undefined}>
-          {label}
-          {n !== null && <span className={`count ${warn && active !== k ? "red" : ""}`}>{n}</span>}
+    <>
+      <nav className="tabs ico" aria-label={t(L, "ppeTitle")}>
+        {tabs.map(([k, href, label, n, warn, icon]) => (
+          // На телефоне «Выдать» стоит центральной кнопкой нижней панели, поэтому вкладки нет.
+          <Link key={k} href={href} className={`${active === k ? "on" : ""} ${k === "issue" && active !== k ? "phone-hide" : ""}`} aria-current={active === k ? "page" : undefined} title={label}>
+            <TabBody icon={icon} label={label} count={n ?? undefined} red={warn && active !== k} />
+          </Link>
+        ))}
+      </nav>
+      {active !== "issue" && (
+        <Link href="/ppe/issue" data-fab className="btn small phone-only">
+          <UserCheck size={18} aria-hidden />{t(L, "ppeIssueShort")}
         </Link>
-      ))}
-    </nav>
+      )}
+    </>
   );
 }
 

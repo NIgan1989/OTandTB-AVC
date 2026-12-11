@@ -32,7 +32,7 @@ export default async function PpeIssuePage({ searchParams }: { searchParams: Pro
                 <label className="field"><span>{t(L, "position")}</span><input type="text" name="recipientPosition" maxLength={200} autoComplete="off" /></label>
               </div>
               <SignaturePad labels={{ hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: "" }} />
-              <button className="btn wide mt">{t(L, "ppeIssue")}</button>
+              <button className="btn wide mt submit">{t(L, "ppeIssue")}</button>
             </ActionForm>
           )}
         </section>

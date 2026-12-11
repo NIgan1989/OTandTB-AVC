@@ -184,3 +184,93 @@ a, button, label, summary, .chip span, .tab, .fab { touch-action: manipulation; 
   .mtop-title { transform: none; transition: opacity .15s; }
   .toast { bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); animation: toast-out .3s ease 3.5s forwards; }
 }
+
+/* ---------- Концепт мобильной версии (одобрен 2026-12-11) ----------
+   Ничего не повторяется, значки вместо подписей:
+   - нижняя панель только из значков, центральная кнопка зависит от раздела (в форме это «отправить»);
+   - профиль только по аватару, колокольчик ведёт к делам «мне на решение»;
+   - второстепенные действия страницы в меню «⋯» верхней строки;
+   - вкладки и фильтры значками со счётчиками, «Ещё» сеткой значков. */
+.tab-ico { flex: none; }
+.mtop-end { display: flex; align-items: center; gap: 4px; flex: none; }
+.mtop-ib {
+  position: relative; width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none;
+}
+.mtop-ib:active { background: var(--hover); }
+.mtop-badge {
+  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; border: 2px solid #fff;
+  background: var(--brand); color: #fff; font: 700 11px/14px var(--head); text-align: center;
+}
+.mtop-end .avatar { margin-left: 4px; }
+button.sheet-link { width: 100%; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.sheet-ico { display: inline-flex; flex: none; color: var(--muted); }
+.sheet-ico svg { width: 20px; height: 20px; }
+.more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 4px 4px; }
+.more-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px 12px; border-radius: 16px;
+  background: var(--bg); color: var(--ink); text-decoration: none; min-width: 0;
+}
+.more-tile:active { background: var(--hover); }
+.more-tile.on { background: var(--brand-soft); }
+.more-ico { width: 48px; height: 48px; border-radius: 15px; background: #fff; color: var(--brand); display: flex; align-items: center; justify-content: center; }
+.more-label { font: 600 12px/1.2 var(--head); text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 899px) {
+  .phone-hide, .stats.dup { display: none !important; }
+
+  /* Верхняя строка: в разделе заголовок при прокрутке встаёт слева, справа колокольчик и аватар. */
+  .mtop.root .mtop-title { left: max(16px, env(safe-area-inset-left)); right: 140px; text-align: left; }
+
+  /* Нижняя панель: только значки. */
+  .tabbar .tab { gap: 0; }
+  .tabbar .tab svg { width: 24px; height: 24px; }
+  .tabbar .tab .spin { width: 22px; height: 22px; }
+
+  /* Центральная кнопка: главное действие страницы встаёт на её место. */
+  html[data-fab] .tabbar .fab { visibility: hidden; }
+  [data-fab-src], html[data-focus] .btn.submit[data-fab-src], html[data-focus][data-kb] .btn.submit[data-fab-src] {
+    position: fixed !important; z-index: 9; left: 50% !important; right: auto !important; top: auto !important;
+    bottom: calc(4px + env(safe-area-inset-bottom)) !important; transform: translateX(-50%) !important;
+    display: inline-flex !important; align-items: center; justify-content: center; gap: 0 !important;
+    width: 48px !important; height: 48px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important;
+    border: 0 !important; border-radius: 50% !important; font-size: 0 !important; line-height: 0 !important; color: #fff !important;
+    background-color: var(--brand) !important; box-shadow: 0 4px 12px rgba(142, 22, 56, .3) !important; animation: none !important;
+  }
+  [data-fab-src] svg { width: 24px; height: 24px; stroke-width: 2.4; }
+  /* Кнопка без своего значка (отправка формы): галочка. */
+  [data-fab-src]:not(:has(svg)) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: center; background-size: 26px;
+  }
+  form[aria-busy="true"] [data-fab-src] { background-image: none; }
+  /* Над галочкой коротко, что она сделает. */
+  button[data-fab-src]::before {
+    content: attr(data-label); position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(-50%);
+    max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+    font: 600 13px/1 var(--head); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px;
+    box-shadow: 0 6px 18px rgba(45, 46, 43, .12);
+  }
+  html[data-focus] main::after { display: none; }
+  html[data-focus] .shell { padding-bottom: calc(var(--tabbar-h) + 64px + env(safe-area-inset-bottom)); }
+
+  /* Второстепенные действия ушли в «⋯». */
+  [data-more-src] { display: none !important; }
+  .ph-actions:not(:has(> :not([data-more-src]):not([data-fab-src]))) { height: 0; min-height: 0; margin: 0; padding: 0; overflow: visible; }
+
+  /* Вкладки значками со счётчиком; подпись остаётся для экранного диктора и по долгому нажатию. */
+  .tabs.ico a { position: relative; gap: 6px; padding-left: 12px; padding-right: 12px; }
+  .tabs.ico .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tabs.ico .count { margin-left: 0; }
+
+  /* Показатели: плитки «значок и число» в один ряд, подпись в aria. */
+  .stats:not(.tight), .stats.tight { grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)) !important; gap: 8px; }
+  .stats .stat, .stats:not(.tight) .stat {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 4px; text-align: center;
+  }
+  .stats .stat-ico, .stats:not(.tight) .stat-ico { display: inline-flex !important; margin: 0; align-self: center; width: 36px; height: 36px; border-radius: 11px; }
+  .stats .stat-value, .stats:not(.tight) .stat-value { font-size: 22px; line-height: 1; }
+  .stats .stat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .stats .stat-note { display: none; }
+  .stats .stat { position: relative; }
+}
