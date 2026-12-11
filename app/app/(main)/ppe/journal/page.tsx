@@ -25,7 +25,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
       <section className="card">
         <h2>{t(L, "ppeIssuedList")}: {rows.length}</h2>
         <form className="search-row">
-          <input type="search" name="q" defaultValue={q} placeholder={t(L, "ppeSearch")} />
+          <input type="search" enterKeyHint="search" name="q" defaultValue={q} placeholder={t(L, "ppeSearch")} />
           <button className="btn ghost small">{t(L, "find")}</button>
         </form>
         {rows.length === 0 ? (

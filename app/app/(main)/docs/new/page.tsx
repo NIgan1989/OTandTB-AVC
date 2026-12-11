@@ -22,7 +22,7 @@ export default async function NewDocPage({ searchParams }: { searchParams: Promi
       <ActionForm action={createDocAction}>
         <section className="card">
           <DocFields lang={L} sections={sections} defaultSection={Number.isInteger(s) ? s : undefined} />
-          <button className="btn wide">{t(L, "docAdd")}</button>
+          <button className="btn wide submit">{t(L, "docAdd")}</button>
         </section>
       </ActionForm>
     </div>

@@ -35,7 +35,7 @@ export default async function NewWorkerPage() {
           <ProfessionChecks profs={profs} lang={L} />
           <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={500} /></label>
         </section>
-        <button className="btn wide">{t(L, "wkAdd")}</button>
+        <button className="btn wide submit">{t(L, "wkAdd")}</button>
       </ActionForm>
     </div>
   );

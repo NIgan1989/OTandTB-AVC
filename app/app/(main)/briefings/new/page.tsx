@@ -65,7 +65,7 @@ export default async function NewBriefingPage() {
             <input type="date" name="heldOn" defaultValue={today} max={today} required />
           </label>
         </section>
-        <button className="btn wide">{t(L, "brStart")}</button>
+        <button className="btn wide submit">{t(L, "brStart")}</button>
       </ActionForm>
     </div>
   );

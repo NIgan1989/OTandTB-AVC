@@ -145,7 +145,8 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await tb.goto(BASE + "/lists?q=" + encodeURIComponent("Проверка"));
   await tb.waitForSelector("td:has-text('ТОО «Проверка»')");
   await tb.goto(BASE + "/lists?tab=users");
-  await tb.waitForSelector("th:has-text('Логин')");
+  // На телефоне таблица показана карточками: заголовок столбца стоит подписью у каждой ячейки
+  await tb.waitForSelector("td[data-label='Логин']");
   await pto.goto(BASE + "/items/new");
   assert.ok(await pto.locator("option", { hasText: "ТОО «Проверка»" }).count());
 
