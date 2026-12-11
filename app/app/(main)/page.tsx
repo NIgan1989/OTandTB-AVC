@@ -3,11 +3,15 @@ import { ItemList } from "@/components/ItemList";
 import { requireUser } from "@/lib/auth";
 import { listItems, listSignups, listOrgs, listWorkers, needsMyAction, paramedicCoverage } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
-import { canExport, canManageLists, canReviewSignup, canManageWorkers, canSubmitHotwork } from "@/lib/rules";
+import { canExport, canManageLists, canReviewSignup, canManageWorkers } from "@/lib/rules";
 import {
   AlarmClock, ArrowRight, HeartPulse, IdCard, CheckCircle2, ClipboardCheck, Download, Flame, GraduationCap, HardHat, Inbox, ShieldAlert, TriangleAlert,
 } from "lucide-react";
 import { CardHead, Empty, PageHeader, Stat } from "@/components/ui";
+import { sectionAllowed } from "@/lib/access";
+import { dayInfo, workerTotals } from "@/lib/attendance";
+import { todayKz } from "@/lib/db";
+import { CalendarDays, UserCheck } from "lucide-react";
 
 const OPEN = ["ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED"];
 
@@ -37,7 +41,14 @@ export default async function HomePage() {
   const orgs = [...byOrg].sort((a, b) => b[1].overdue - a[1].overdue || b[1].open - a[1].open);
 
   // Удостоверения сотрудников: показываются тем, кто ведёт реестр хотя бы одной организации.
-  const seesWorkers = (await listOrgs()).some((o) => canManageWorkers(u, o));
+  const allOrgs = await listOrgs();
+  const seesWorkers = (await sectionAllowed(u, "workers")) && allOrgs.some((o) => canManageWorkers(u, o));
+  // Выход на работу сегодня: видят все; руководителю напоминание отметить своих.
+  const todayInfo = await dayInfo(todayKz());
+  const totals = await workerTotals();
+  const todayPeople = todayInfo.reduce((s, i) => s + i.count, 0);
+  const toMark = allOrgs.filter((o) => canManageWorkers(u, o) && (totals.get(o.id) ?? 0) > 0 && !todayInfo.some((i) => i.orgId === o.id));
+  const orgName = new Map(allOrgs.map((o) => [o.id, o.name]));
   const workers = seesWorkers ? await listWorkers(u) : [];
   const badWorkers = workers.filter((w) => w.state === "EXPIRED" || w.state === "MISSING").length;
   const soonWorkers = workers.filter((w) => w.state === "SOON").length;
@@ -48,11 +59,10 @@ export default async function HomePage() {
     : 0;
   const first = u.name.replace(/\(.*?\)/g, "").trim().split(/\s+/)[1] ?? u.name.replace(/\(.*?\)/g, "").trim();
   const quick: [string, string, typeof Flame][] = [[ "/items/new", t(L, "reportViolation"), TriangleAlert ]];
-  if (u.role !== "STAFF") {
-    quick.push(["/briefings/new", t(L, "brNew"), GraduationCap]);
-    quick.push(["/ppe", t(L, "ppeTitleShort"), HardHat]);
-  }
-  if (canSubmitHotwork(u)) quick.push(["/hotworks", t(L, "hotNew"), Flame]);
+  if (allOrgs.some((o) => canManageWorkers(u, o))) quick.push(["/calendar/mark", t(L, "calMark"), UserCheck]);
+  if (await sectionAllowed(u, "briefings")) quick.push(["/briefings/new", t(L, "brNew"), GraduationCap]);
+  if (await sectionAllowed(u, "ppe")) quick.push(["/ppe", t(L, "ppeTitleShort"), HardHat]);
+  if (await sectionAllowed(u, "hotworks")) quick.push(["/hotworks", t(L, "hotNew"), Flame]);
 
   return (
     <>
@@ -95,6 +105,14 @@ export default async function HomePage() {
           />
         )}
       </div>
+
+      {toMark.length > 0 && (
+        <Link href="/calendar/mark" className="card alert banner">
+          <UserCheck size={20} aria-hidden />
+          <span><b>{t(L, "calNotMarkedToday")}</b>: {toMark.map((o) => o.name).join(", ")}</span>
+          <ArrowRight size={16} aria-hidden />
+        </Link>
+      )}
 
       {noPara.length > 0 && (
         <Link href="/workers?f=cover" className="card alert banner">
@@ -149,6 +167,29 @@ export default async function HomePage() {
         </div>
 
         <div>
+          <section className="card today-att">
+            <CardHead title={t(L, "calTodayTitle")}>
+              <Link className="link" href="/calendar">{t(L, "navCalendar")}<ArrowRight size={15} aria-hidden /></Link>
+            </CardHead>
+            {todayInfo.length === 0 ? (
+              <Empty icon={CalendarDays} title={t(L, "calNoData")} text={t(L, "calNoDataText")} compact />
+            ) : (
+              <>
+                <div className="cal-kpi">
+                  <div><b>{todayPeople}</b><span>{t(L, "calPeople")}</span></div>
+                  <div><b>{todayInfo.length}</b><span>{t(L, "calOrgs")}</span></div>
+                </div>
+                {todayInfo.sort((a, b) => b.count - a.count).slice(0, 5).map((i) => (
+                  <div className="bar" key={i.orgId}>
+                    <span>{orgName.get(i.orgId)}</span>
+                    <span className="n">{i.count}</span>
+                    <div className="track"><div className="fill" style={{ width: `${(i.count / Math.max(1, todayInfo[0].count)) * 100}%` }} /></div>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
+
           <section className="card">
             <CardHead title={t(L, "quickActions")} />
             <div className="quick">

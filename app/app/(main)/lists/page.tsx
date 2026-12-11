@@ -1,3 +1,5 @@
+import { KeyRound } from "lucide-react";
+import Link from "next/link";
 import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
 import { notFound } from "next/navigation";
@@ -95,7 +97,9 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title={t(L, "navLists")} sub={t(L, "listsSub")} />
+      <PageHeader title={t(L, "navLists")} sub={t(L, "listsSub")}>
+        <Link href="/access" className="btn ghost small"><KeyRound size={16} aria-hidden />{t(L, "accTitle")}</Link>
+      </PageHeader>
       <SubTabs active={tab} label={t(L, "navLists")} tabs={[
         { key: "orgs", href: "/lists", label: t(L, "orgs"), count: orgs.length },
         { key: "users", href: "/lists?tab=users", label: t(L, "users"), count: signups.length || users.length, warn: signups.length > 0 },

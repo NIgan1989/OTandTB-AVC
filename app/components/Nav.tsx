@@ -6,12 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { MobileTop } from "@/components/MobileTop";
 import { MobileEnhance } from "@/components/MobileEnhance";
 import {
-  BookOpen, ChevronRight, Ellipsis, FileCheck2, Flame, GraduationCap, HardHat, LayoutDashboard, Library, MessageSquareText, Plus, TriangleAlert, User, Users, X,
+  BarChart3, BookOpen, CalendarDays, ChevronRight, Ellipsis, FileCheck2, Flame, GraduationCap, HardHat, LayoutDashboard, Library, MessageSquareText, Plus, TriangleAlert, User, Users, X,
 } from "lucide-react";
 
 const ICONS = {
   home: LayoutDashboard,
   items: TriangleAlert,
+  calendar: CalendarDays,
+  reports: BarChart3,
   workers: Users,
   briefings: GraduationCap,
   ppe: HardHat,

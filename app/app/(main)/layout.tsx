@@ -3,7 +3,8 @@ import { Nav, type NavItem } from "@/components/Nav";
 import { NavProgress } from "@/components/NavProgress";
 import { requireUser } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { canManageLists, canSubmitHotwork, canUseFeedback, canWritePermit } from "@/lib/rules";
+import { sectionAllowed } from "@/lib/access";
+import { canManageLists, canUseFeedback } from "@/lib/rules";
 
 function initials(name: string): string {
   const parts = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
@@ -16,15 +17,16 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const items: NavItem[] = [
     { href: "/", label: t(L, "navHome"), icon: "home" },
     { href: "/items", label: t(L, "navItems"), icon: "items" },
+    { href: "/calendar", label: t(L, "navCalendar"), icon: "calendar" },
   ];
-  if (u.role !== "STAFF") {
-    items.push({ href: "/workers", label: t(L, "navWorkers"), icon: "workers" });
-    items.push({ href: "/briefings", label: t(L, "navBriefings"), icon: "briefings" });
-    items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
-  }
+  const open = async (s: Parameters<typeof sectionAllowed>[1]) => sectionAllowed(u, s);
+  if (await open("workers")) items.push({ href: "/workers", label: t(L, "navWorkers"), icon: "workers" });
+  if (await open("briefings")) items.push({ href: "/briefings", label: t(L, "navBriefings"), icon: "briefings" });
+  if (await open("ppe")) items.push({ href: "/ppe", label: t(L, "navPpe"), icon: "ppe" });
   items.push({ href: "/docs", label: t(L, "navDocs"), icon: "docs" });
-  if (canSubmitHotwork(u)) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
-  if (canWritePermit(u)) items.push({ href: "/permits", label: t(L, "navPermits"), icon: "permits" });
+  if (await open("hotworks")) items.push({ href: "/hotworks", label: t(L, "navHot"), icon: "hot" });
+  if (await open("permits")) items.push({ href: "/permits", label: t(L, "navPermits"), icon: "permits" });
+  if (await open("reports")) items.push({ href: "/reports", label: t(L, "navReports"), icon: "reports" });
   if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });
   if (canUseFeedback(u)) items.push({ href: "/feedback", label: t(L, "navFeedback"), icon: "feedback" });
   items.push({ href: "/profile", label: t(L, "navProfile"), icon: "profile" });

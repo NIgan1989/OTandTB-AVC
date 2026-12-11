@@ -12,7 +12,8 @@ export function CountUp({ value }: { value: number | string }) {
       setShown(value);
       return;
     }
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    // На телефоне числа стоят на месте сразу (просьба пользователя: без движения).
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce), (max-width: 899px)").matches) {
       setShown(target);
       done.current = true;
       return;
