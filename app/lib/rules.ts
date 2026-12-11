@@ -239,15 +239,28 @@ export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
 }
 
 // ---------- Наряды-допуски на ремонтные и газоопасные работы ----------
-// Каркас раздела. Поля бланка, подписи и печатная форма добавляются строго по шаблонам компании,
-// поэтому здесь только вид наряда, жизненный цикл и права доступа.
+// Бланк ремонтных работ сделан по шаблону «Наряд-допуск на выполнение работ повышенной опасности».
+// Бланк газоопасных работ появится, когда компания пришлёт свой шаблон.
 
 export const PERMIT_KINDS = ["REPAIR", "GAS"] as const;
 export type PermitKind = (typeof PERMIT_KINDS)[number];
+/** Виды нарядов, для которых шаблон уже загружен и форма готова. */
+export const PERMIT_READY: PermitKind[] = ["REPAIR"];
 
-/** Черновик → открыт (работы идут) → закрыт; черновик или открытый наряд можно аннулировать. */
+/** Оформлен (ждёт допуска) → открыт (допуск разрешён, работы идут) → закрыт; до закрытия можно аннулировать. */
 export const PERMIT_STATUSES = ["DRAFT", "OPEN", "CLOSED", "CANCELLED"] as const;
 export type PermitStatus = (typeof PERMIT_STATUSES)[number];
+
+/**
+ * Подписи по пунктам бланка:
+ * ISSUER п. 6 выдал (при оформлении), MANAGER п. 4 ответственный руководитель, MEASURES п. 7 мероприятия выполнил,
+ * AGREE1 и AGREE2 п. 8 и 8.1 согласовано, ADMIT п. 9 допуск разрешаю, PRODUCER п. 10 рабочее место принял,
+ * START п. 11 бригаду проинструктировал, к работе приступил, HANDOVER п. 13 наряд сдал, ACCEPT п. 13 наряд принял.
+ */
+export const PERMIT_STEPS = ["ISSUER", "MANAGER", "MEASURES", "AGREE1", "AGREE2", "ADMIT", "PRODUCER", "START", "HANDOVER", "ACCEPT"] as const;
+export type PermitStep = (typeof PERMIT_STEPS)[number];
+/** Подписи, где Ф.И.О. вводится при подписании; в остальных подставляется единый участник наряда. */
+export const PERMIT_FREE_STEPS: PermitStep[] = ["MEASURES", "AGREE1", "AGREE2"];
 
 export interface PermitRef {
   orgId: number;
@@ -256,7 +269,7 @@ export interface PermitRef {
   status: PermitStatus;
 }
 
-/** Наряд оформляют руководители, ТБ и линейные руководители; рядовой работник наряд не выдаёт. */
+/** Наряд оформляют руководители, ТБ и линейные руководители; рядовой работник и механик наряд не выдают. */
 export const canWritePermit = (a: Actor) => a.role !== "STAFF" && a.role !== "MECHANIC";
 
 /** На какую организацию можно оформить наряд: на свою, а компания группы ещё и на своих субподрядчиков. */
@@ -270,8 +283,14 @@ export function canWritePermitFor(a: Actor, org: OrgRef): boolean {
 export function canSeePermit(a: Actor, p: PermitRef): boolean {
   if (a.role === "ADMIN" || p.createdBy === a.id) return true;
   if (a.role === "STAFF") return false;
-  if (p.orgId === a.orgId) return p.status !== "DRAFT" || canWritePermit(a);
+  if (p.orgId === a.orgId) return true;
   return a.orgKind === "GROUP_COMPANY" && (a.groupWide || p.companyId === a.orgId);
+}
+
+/** Собирать подписи, добавлять бригаду и продления можно, пока наряд не закрыт, на устройстве того, кто ведёт наряд. */
+export function canWorkOnPermit(a: Actor, p: PermitRef): boolean {
+  if (p.status !== "DRAFT" && p.status !== "OPEN") return false;
+  return canWritePermit(a) && canSeePermit(a, p);
 }
 
 /** Инженер ТБ компании группы, отвечающей за работы (или администратор). */
@@ -280,9 +299,41 @@ function isPermitInspector(a: Actor, p: PermitRef): boolean {
   return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || p.companyId === a.orgId);
 }
 
-/** Аннулировать наряд может оформивший его (пока работы не начаты) и инженер ТБ компании группы. */
+/** Аннулировать наряд может оформивший его (пока допуск не дан) и инженер ТБ компании группы. */
 export function canCancelPermit(a: Actor, p: PermitRef): boolean {
   if (p.status === "CLOSED" || p.status === "CANCELLED") return false;
   if (isPermitInspector(a, p)) return true;
   return p.status === "DRAFT" && p.createdBy === a.id;
 }
+
+/** Порядок подписей как в бланке: допуск после выдачи, приёмка места после допуска, закрытие после сдачи. */
+export function canSignPermitStep(step: PermitStep, status: PermitStatus, signed: ReadonlySet<PermitStep>, members: number): boolean {
+  if (signed.has(step) || status === "CLOSED" || status === "CANCELLED") return false;
+  switch (step) {
+    case "ISSUER":
+      return false; // ставится при оформлении
+    case "MANAGER":
+    case "MEASURES":
+    case "AGREE1":
+      return true;
+    case "AGREE2":
+      return signed.has("AGREE1");
+    case "ADMIT":
+      return status === "DRAFT" && signed.has("ISSUER");
+    case "PRODUCER":
+      return status === "OPEN";
+    case "START":
+      return status === "OPEN" && signed.has("PRODUCER") && members > 0;
+    case "HANDOVER":
+      return status === "OPEN" && signed.has("START");
+    case "ACCEPT":
+      return status === "OPEN" && signed.has("HANDOVER");
+  }
+}
+
+/** Бригаду инструктируют и вносят после того, как производитель работ принял рабочее место. */
+export const canAddPermitMember = (status: PermitStatus, signed: ReadonlySet<PermitStep>) =>
+  status === "OPEN" && signed.has("PRODUCER") && !signed.has("HANDOVER");
+/** Продление наряда при смене бригады, пока работы идут. */
+export const canAddPermitShift = (status: PermitStatus, signed: ReadonlySet<PermitStep>) =>
+  status === "OPEN" && signed.has("START") && !signed.has("HANDOVER");

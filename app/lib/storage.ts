@@ -23,6 +23,13 @@ export function isAcceptableVideo(f: File): boolean {
   return f.size > 0 && f.size <= MAX_VIDEO_BYTES && VIDEO.has(f.type);
 }
 
+const SCHEME = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+
+/** Схема к наряду-допуску: фото, скан или PDF. */
+export function isAcceptableScheme(f: File): boolean {
+  return f.size > 0 && f.size <= MAX_BYTES && SCHEME.has(f.type);
+}
+
 export async function saveUpload(f: File): Promise<{ id: string; mime: string }> {
   const id = crypto.randomUUID();
   const data = Buffer.from(await f.arrayBuffer());

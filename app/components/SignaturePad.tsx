@@ -6,9 +6,12 @@ import { useEffect, useRef, useState } from "react";
 export function SignaturePad({
   saved,
   labels,
+  name = "signature",
 }: {
   saved?: string | null;
   labels: { hint: string; clear: string; useSaved: string };
+  /** Имя скрытого поля, если на форме несколько подписей. */
+  name?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -84,7 +87,7 @@ export function SignaturePad({
         onPointerUp={end}
         onPointerCancel={end}
       />
-      <input type="hidden" name="signature" value={value} />
+      <input type="hidden" name={name} value={value} />
       <div className="row">
         <button type="button" className="btn ghost small" onClick={clear}>
           {labels.clear}

@@ -167,7 +167,10 @@ test("заявки на огневые: подаёт на свою органи�
 });
 
 // ---------- Наряды-допуски ----------
-import { canWritePermit, canWritePermitFor, canSeePermit, canCancelPermit, type PermitRef } from "../lib/rules.ts";
+import {
+  canWritePermit, canWritePermitFor, canSeePermit, canCancelPermit, canWorkOnPermit, canSignPermitStep, canAddPermitMember, canAddPermitShift,
+  type PermitRef, type PermitStep,
+} from "../lib/rules.ts";
 
 const permit = (p: Partial<PermitRef>): PermitRef => ({ orgId: 10, companyId: 1, createdBy: 6, status: "OPEN", ...p });
 
@@ -203,4 +206,29 @@ test("аннулирование наряда", () => {
   assert.equal(canCancelPermit(subMgr, permit({ status: "DRAFT" })), true);
   assert.equal(canCancelPermit(tbAvc, permit({ status: "CLOSED" })), false);
   assert.equal(canCancelPermit(admin, permit({ status: "CANCELLED" })), false);
+});
+
+test("наряд ведут только пока он не закрыт", () => {
+  assert.equal(canWorkOnPermit(subMgr, permit({})), true);
+  assert.equal(canWorkOnPermit(subMgr, permit({ status: "CLOSED" })), false);
+  assert.equal(canWorkOnPermit(subWorker, permit({})), false);
+});
+
+test("порядок подписей в наряде как в бланке", () => {
+  const s = (...x: PermitStep[]) => new Set<PermitStep>(x);
+  assert.equal(canSignPermitStep("ISSUER", "DRAFT", s(), 0), false);
+  assert.equal(canSignPermitStep("ADMIT", "DRAFT", s("ISSUER"), 0), true);
+  assert.equal(canSignPermitStep("ADMIT", "DRAFT", s("ISSUER", "ADMIT"), 0), false);
+  assert.equal(canSignPermitStep("PRODUCER", "DRAFT", s("ISSUER"), 0), false);
+  assert.equal(canSignPermitStep("PRODUCER", "OPEN", s("ISSUER", "ADMIT"), 0), true);
+  assert.equal(canSignPermitStep("START", "OPEN", s("ISSUER", "ADMIT", "PRODUCER"), 0), false);
+  assert.equal(canSignPermitStep("START", "OPEN", s("ISSUER", "ADMIT", "PRODUCER"), 3), true);
+  assert.equal(canSignPermitStep("ACCEPT", "OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START"), 3), false);
+  assert.equal(canSignPermitStep("ACCEPT", "OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START", "HANDOVER"), 3), true);
+  assert.equal(canSignPermitStep("AGREE2", "DRAFT", s("ISSUER"), 0), false);
+  assert.equal(canSignPermitStep("MANAGER", "CLOSED", s("ISSUER"), 0), false);
+  assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT")), false);
+  assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT", "PRODUCER")), true);
+  assert.equal(canAddPermitShift("OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START")), true);
+  assert.equal(canAddPermitShift("OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START", "HANDOVER")), false);
 });

@@ -1,7 +1,7 @@
 import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
   canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canSeePermit, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
-  type Actor, type BriefingType, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type Role, type Status,
+  type Actor, type BriefingType, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type PermitStep, type Role, type Status,
 } from "./rules";
 
 export interface Org {
@@ -499,60 +499,111 @@ export async function getHotwork(a: Actor, id: number): Promise<Hotwork | null> 
 
 // ---------- Наряды-допуски ----------
 
+/** Тексты пунктов 2 и 5 бланка наряда на ремонтные работы. */
+export const PERMIT_TEXT_FIELDS = [
+  "place", "stop", "disconnect", "install", "air", "fence", "height", "warn", "rail", "routes", "extra",
+] as const;
+export type PermitTextField = (typeof PERMIT_TEXT_FIELDS)[number];
+
 export interface Permit {
   id: number;
   kind: PermitKind;
-  number: string | null;
+  number: string;
   status: PermitStatus;
   orgId: number;
   orgName: string;
   companyId: number;
   companyName: string;
-  /** Поля бланка по шаблону компании. */
-  data: Record<string, unknown>;
+  producerName: string;
+  producerInfo: string;
+  admitterName: string;
+  admitterPosition: string;
+  managerName: string;
+  managerPosition: string;
+  issuerName: string;
+  issuerPosition: string;
+  data: Partial<Record<PermitTextField, string>>;
+  schemeId: string | null;
+  schemeMime: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
   createdBy: number;
   createdByName: string;
   createdAt: string;
   openedAt: string | null;
   closedAt: string | null;
-  cancelledAt: string | null;
 }
 
 export interface PermitSign {
-  id: number;
-  step: string;
+  step: PermitStep;
   fullName: string;
   position: string;
+  note: string;
   signature: string;
   signedAt: string;
 }
+export interface PermitMember {
+  id: number;
+  workAt: string;
+  fullName: string;
+  profession: string;
+  signature: string;
+  admitterSignature: string;
+}
+export interface PermitShift {
+  id: number;
+  shiftAt: string;
+  outName: string;
+  outSignature: string;
+  crew: number;
+  inName: string;
+  inSignature: string;
+  admitName: string;
+  admitSignature: string;
+}
 
-function parseData(v: unknown): Record<string, unknown> {
+function parseData(v: unknown): Permit["data"] {
   try {
     const d = JSON.parse(String(v ?? "{}"));
-    return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+    if (!d || typeof d !== "object" || Array.isArray(d)) return {};
+    const out: Permit["data"] = {};
+    for (const k of PERMIT_TEXT_FIELDS) if (typeof d[k] === "string") out[k] = d[k];
+    return out;
   } catch {
     return {};
   }
 }
 
+const nul = (v: unknown) => (v as string | null) ?? null;
+
 function toPermit(r: Row): Permit {
   return {
     id: r.id as number,
     kind: r.kind as PermitKind,
-    number: (r.number as string | null) ?? null,
+    number: r.number as string,
     status: r.status as PermitStatus,
     orgId: r.org_id as number,
     orgName: r.org_name as string,
     companyId: r.company_id as number,
     companyName: r.company_name as string,
+    producerName: r.producer_name as string,
+    producerInfo: r.producer_info as string,
+    admitterName: r.admitter_name as string,
+    admitterPosition: r.admitter_position as string,
+    managerName: r.manager_name as string,
+    managerPosition: r.manager_position as string,
+    issuerName: r.issuer_name as string,
+    issuerPosition: r.issuer_position as string,
     data: parseData(r.data),
+    schemeId: nul(r.scheme_id),
+    schemeMime: nul(r.scheme_mime),
+    startedAt: nul(r.started_at),
+    finishedAt: nul(r.finished_at),
     createdBy: r.created_by as number,
     createdByName: r.created_by_name as string,
     createdAt: r.created_at as string,
-    openedAt: (r.opened_at as string | null) ?? null,
-    closedAt: (r.closed_at as string | null) ?? null,
-    cancelledAt: (r.cancelled_at as string | null) ?? null,
+    openedAt: nul(r.opened_at),
+    closedAt: nul(r.closed_at),
   };
 }
 
@@ -561,10 +612,8 @@ const PERMIT_SQL = `
   FROM permit p JOIN org o ON o.id = p.org_id JOIN org c ON c.id = p.company_id JOIN users u ON u.id = p.created_by`;
 
 /** Наряды, которые пользователь вправе видеть, новые сверху. */
-export async function listPermits(a: Actor, kind?: PermitKind): Promise<Permit[]> {
-  const rows = kind
-    ? await q(`${PERMIT_SQL} WHERE p.kind = ? ORDER BY p.id DESC`, [kind])
-    : await q(`${PERMIT_SQL} ORDER BY p.id DESC`);
+export async function listPermits(a: Actor): Promise<Permit[]> {
+  const rows = await q(`${PERMIT_SQL} ORDER BY p.id DESC`);
   return rows.map(toPermit).filter((p) => canSeePermit(a, p));
 }
 
@@ -576,16 +625,37 @@ export async function getPermit(a: Actor, id: number): Promise<Permit | null> {
   return canSeePermit(a, p) ? p : null;
 }
 
-export async function listPermitSigns(permitId: number): Promise<PermitSign[]> {
-  const rows = await q("SELECT * FROM permit_sign WHERE permit_id = ? ORDER BY id", [permitId]);
-  return rows.map((r) => ({
-    id: r.id as number,
-    step: r.step as string,
-    fullName: r.full_name as string,
-    position: r.position as string,
-    signature: r.signature as string,
-    signedAt: r.signed_at as string,
-  }));
+export async function getPermitParts(permitId: number) {
+  const [signs, members, shifts] = await Promise.all([
+    q("SELECT * FROM permit_sign WHERE permit_id = ? ORDER BY id", [permitId]),
+    q("SELECT * FROM permit_member WHERE permit_id = ? ORDER BY id", [permitId]),
+    q("SELECT * FROM permit_shift WHERE permit_id = ? ORDER BY id", [permitId]),
+  ]);
+  const sign = new Map<PermitStep, PermitSign>();
+  for (const r of signs) {
+    sign.set(r.step as PermitStep, {
+      step: r.step as PermitStep, fullName: r.full_name as string, position: r.position as string,
+      note: r.note as string, signature: r.signature as string, signedAt: r.signed_at as string,
+    });
+  }
+  return {
+    sign,
+    members: members.map((r): PermitMember => ({
+      id: r.id as number, workAt: r.work_at as string, fullName: r.full_name as string, profession: r.profession as string,
+      signature: r.signature as string, admitterSignature: r.admitter_signature as string,
+    })),
+    shifts: shifts.map((r): PermitShift => ({
+      id: r.id as number, shiftAt: r.shift_at as string, outName: r.out_name as string, outSignature: r.out_signature as string,
+      crew: r.crew as number, inName: r.in_name as string, inSignature: r.in_signature as string,
+      admitName: r.admit_name as string, admitSignature: r.admit_signature as string,
+    })),
+  };
+}
+
+/** Имена пользователей для подсказок в полях участников наряда. */
+export async function listPeopleNames(): Promise<{ name: string; position: string }[]> {
+  const rows = await q("SELECT DISTINCT name, position FROM users WHERE active = 1 ORDER BY name");
+  return rows.map((r) => ({ name: r.name as string, position: r.position as string }));
 }
 
 // ---------- Личная карточка ----------

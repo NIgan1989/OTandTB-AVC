@@ -216,16 +216,28 @@ CREATE TABLE IF NOT EXISTS hotwork (
   cancelled INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS hotwork_date ON hotwork(work_date);
--- Наряды-допуски. Общие сведения хранятся в столбцах, поля бланка по шаблону компании в data (JSON),
--- подписи участников (выдающий, допускающий, производитель работ и т. д.) в permit_sign.
+-- Наряды-допуски по шаблону компании. Номер и участники (выдающий, допускающий, ответственный руководитель,
+-- производитель работ) хранятся один раз и подставляются во все пункты бланка. Тексты пунктов 2 и 5 в data (JSON).
 CREATE TABLE IF NOT EXISTS permit (
   id SERIAL PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('REPAIR','GAS')),
-  number TEXT,
+  number TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','OPEN','CLOSED','CANCELLED')),
   org_id INTEGER NOT NULL REFERENCES org(id),
   company_id INTEGER NOT NULL REFERENCES org(id),
+  producer_name TEXT NOT NULL,
+  producer_info TEXT NOT NULL DEFAULT '',
+  admitter_name TEXT NOT NULL,
+  admitter_position TEXT NOT NULL DEFAULT '',
+  manager_name TEXT NOT NULL,
+  manager_position TEXT NOT NULL DEFAULT '',
+  issuer_name TEXT NOT NULL,
+  issuer_position TEXT NOT NULL DEFAULT '',
   data TEXT NOT NULL DEFAULT '{}',
+  scheme_id TEXT,
+  scheme_mime TEXT,
+  started_at TEXT,
+  finished_at TEXT,
   created_by INTEGER NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL,
   opened_at TEXT,
@@ -240,11 +252,37 @@ CREATE TABLE IF NOT EXISTS permit_sign (
   step TEXT NOT NULL,
   full_name TEXT NOT NULL,
   position TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
   signature TEXT NOT NULL,
   user_id INTEGER REFERENCES users(id),
+  signed_at TEXT NOT NULL,
+  UNIQUE (permit_id, step)
+);
+CREATE TABLE IF NOT EXISTS permit_member (
+  id SERIAL PRIMARY KEY,
+  permit_id INTEGER NOT NULL REFERENCES permit(id),
+  work_at TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  profession TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL,
+  admitter_signature TEXT NOT NULL,
   signed_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS permit_sign_permit ON permit_sign(permit_id);
+CREATE INDEX IF NOT EXISTS permit_member_permit ON permit_member(permit_id);
+CREATE TABLE IF NOT EXISTS permit_shift (
+  id SERIAL PRIMARY KEY,
+  permit_id INTEGER NOT NULL REFERENCES permit(id),
+  shift_at TEXT NOT NULL,
+  out_name TEXT NOT NULL,
+  out_signature TEXT NOT NULL,
+  crew INTEGER NOT NULL,
+  in_name TEXT NOT NULL,
+  in_signature TEXT NOT NULL,
+  admit_name TEXT NOT NULL,
+  admit_signature TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS permit_shift_permit ON permit_shift(permit_id);
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;

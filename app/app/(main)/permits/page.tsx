@@ -48,6 +48,7 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
                   <th>{t(L, "permNumber")}</th>
                   <th>{t(L, "permKind")}</th>
                   <th>{t(L, "permOrg")}</th>
+                  <th>{t(L, "permWork")}</th>
                   <th>{t(L, "status")}</th>
                   <th>{t(L, "date")}</th>
                 </tr>
@@ -55,9 +56,10 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
               <tbody>
                 {list.map((p) => (
                   <tr key={p.id}>
-                    <td><Link href={`/permits/${p.id}`}>{p.number ?? `#${p.id}`}</Link></td>
+                    <td><Link href={`/permits/${p.id}`}>{p.number}</Link></td>
                     <td>{tk(L, "perm", p.kind)}</td>
                     <td>{p.orgName}</td>
+                    <td className="clip">{(p.data.place ?? "").slice(0, 90)}</td>
                     <td><span className={`pill dot ${TONE[p.status]}`}>{tk(L, "permSt", p.status)}</span></td>
                     <td>{fmtDate(p.createdAt.slice(0, 10))}</td>
                   </tr>

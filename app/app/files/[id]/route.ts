@@ -1,9 +1,9 @@
 import { getUser } from "@/lib/auth";
-import { getBriefing, getItem } from "@/lib/data";
+import { getBriefing, getItem, getPermit } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
 
-// Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу.
+// Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу, схема к наряду-допуску.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const u = await getUser();
   if (!u) return new Response(null, { status: 401 });
@@ -15,6 +15,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   } else {
     const [video] = await q<{ id: number; video_mime: string }>("SELECT id, video_mime FROM briefing WHERE video_id = ?", [id]);
     if (video && (await getBriefing(u, video.id))) mime = video.video_mime;
+    else {
+      const [scheme] = await q<{ id: number; scheme_mime: string }>("SELECT id, scheme_mime FROM permit WHERE scheme_id = ?", [id]);
+      if (scheme && (await getPermit(u, scheme.id))) mime = scheme.scheme_mime;
+    }
   }
   if (!mime) return new Response(null, { status: 404 });
   const data = await readUpload(id);
