@@ -1,7 +1,7 @@
 "use client";
 
 import { FileCheck2, UploadCloud, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Поле выбора файла в виде зоны «перетащите сюда или выберите» (как в HoneyBook и Upwork).
@@ -22,6 +22,15 @@ export function FileDrop({
   const ref = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; size: string } | null>(null);
   const [over, setOver] = useState(false);
+  // После успешной отправки форма очищается через reset(), а он не вызывает onChange:
+  // сбрасываем показанный файл вместе с формой, чтобы не казалось, что файл всё ещё приложен.
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form) return;
+    const onReset = () => { setFile(null); setOver(false); };
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`);
   return (
     <div className={`drop ${over ? "over" : ""} ${file ? "has" : ""}`}>
