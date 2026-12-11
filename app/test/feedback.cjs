@@ -29,7 +29,7 @@ const TOKEN = "test-feedback-token-0123456789";
   await tb.waitForSelector("text=Замечаний пока нет");
   await tb.fill('input[name="page"]', "Нарушения");
   await tb.fill('textarea[name="description"]', "Фильтр по статусу сбрасывается при возврате назад");
-  await tb.locator('input[type="file"][accept="image/*"]').first().setInputFiles(shot);
+  await tb.locator('input[type="file"][accept="image/*"]:not([capture])').first().setInputFiles(shot);
   await tb.waitForSelector(".thumb img");
   await tb.click("text=Отправить замечание");
   await tb.waitForSelector("text=Замечание отправлено");

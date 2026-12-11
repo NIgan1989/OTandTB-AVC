@@ -23,19 +23,17 @@ export default async function NewItemPage() {
         <section className="card">
           <div className="field">
             <span>{t(L, "photo")}</span>
-            <PhotoInput label={t(L, "addPhoto")} hint={t(L, "photoHint")} />
+            <PhotoInput label={t(L, "photoGallery")} camera={t(L, "photoCamera")} hint={t(L, "photoHint")} />
           </div>
-          <div className="field">
+          <label className="field">
             <span>{t(L, "category")}</span>
-            <div className="chips">
+            <select name="categoryId" required defaultValue="">
+              <option value="" disabled>{t(L, "categoryPick")}</option>
               {categories.map((c) => (
-                <label key={c.id} className="chip">
-                  <input type="radio" name="categoryId" value={c.id} required />
-                  <span>{L === "kk" && c.nameKk ? c.nameKk : c.nameRu}</span>
-                </label>
+                <option key={c.id} value={c.id}>{L === "kk" && c.nameKk ? c.nameKk : c.nameRu}</option>
               ))}
-            </div>
-          </div>
+            </select>
+          </label>
           <label className="field">
             <span>{t(L, "whoViolated")}</span>
             <select name="targetOrgId" required defaultValue="">

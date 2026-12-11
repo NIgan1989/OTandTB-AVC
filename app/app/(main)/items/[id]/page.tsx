@@ -136,7 +136,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <input type="hidden" name="id" value={it.id} />
             <div className="field">
               <span>{t(L, "photosAfter")}</span>
-              <PhotoInput label={t(L, "addPhoto")} hint="" />
+              <PhotoInput label={t(L, "photoGallery")} camera={t(L, "photoCamera")} hint="" />
             </div>
             <label className="field">
               <span>{t(L, "fixComment")}</span>

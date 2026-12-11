@@ -93,9 +93,9 @@ const waitFor = async (fn, ms = 8000) => {
   // ПТО сообщает о нарушении: уведомление уходит ТБ, а не подрядчику
   sent.length = 0;
   await pto.goto(BASE + "/items/new");
-  await pto.locator('input[type="file"][accept="image/*"]').setInputFiles(photo);
+  await pto.locator('input[type="file"][accept="image/*"]:not([capture])').setInputFiles(photo);
   await pto.waitForSelector(".thumb img");
-  await pto.locator(".chip", { hasText: "Работы на высоте" }).click();
+  await pto.selectOption('select[name="categoryId"]', { label: "Работы на высоте" });
   await pto.selectOption('select[name="targetOrgId"]', { label: "ТОО «ГидТек»" });
   await pto.fill('input[name="place"]', "Установка ЛК-6У");
   await pto.fill('textarea[name="description"]', "Нет ограждения проёма");

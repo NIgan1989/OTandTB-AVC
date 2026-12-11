@@ -1088,3 +1088,17 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .acc-matrix th.c, .acc-matrix td.c { text-align: center; }
 .acc-matrix .ok { color: var(--green); }
 @media (min-width: 900px) { .cal-day { aspect-ratio: auto; height: 68px; } .cal-day .n { font-size: 14px; } .cal-day .v { font-size: 15px; } }
+
+/* ---------- Несколько фото нарушения ---------- */
+.photos .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-width: 560px; }
+.photos .thumb { width: 100%; height: auto; aspect-ratio: 1; cursor: default; }
+.photos .thumb.add { cursor: pointer; gap: 6px; font: 600 12.5px/1.2 var(--head); text-align: center; padding: 6px; }
+.photos .thumb.add svg { color: var(--brand); }
+.photos .thumb.add.cam { border-style: solid; border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.thumb-x {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; padding: 0;
+  background: rgba(45, 46, 43, .75); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.thumb-x:hover { background: var(--red); }
+.photo-hint { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
+.photo-count { color: var(--brand); font-family: var(--head); white-space: nowrap; }
