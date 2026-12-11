@@ -4,7 +4,6 @@ import {
   canSeeItem, canIssue, canAcknowledge, canSubmitFix, canReview, isOverdue,
   canReportOn, responsibleCompanyId, canCreateOrg, canCreateUser, canExport,
   canConductBriefing, canSeeBriefing, canEditBriefing, nextRepeatDue,
-  canManageDocs, isReviewDue,
   type Actor, type ItemRef,
 } from "../lib/rules.ts";
 
@@ -166,6 +165,81 @@ test("заявки на огневые: подаёт на свою органи�
   assert.equal(canCancelHotwork(otherSub, h), false);
   assert.equal(canCancelHotwork(tbAvc, h), true);
 });
+
+test("уведомления получают нужные люди", async () => {
+  const { shouldNotify, shouldRemindOverdue } = await import("../lib/rules.ts");
+  const reported = item({ status: "REPORTED", reporterId: staffAvc.id });
+  assert.equal(shouldNotify(tbAvc, reported, "REPORTED", staffAvc.id), true);
+  assert.equal(shouldNotify(tbEon, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(admin, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(subMgr, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(subMgr, item({}), "ISSUED", tbAvc.id), true);
+  assert.equal(shouldNotify(subWorker, item({}), "ISSUED", tbAvc.id), false);
+  assert.equal(shouldNotify(otherSub, item({}), "ISSUED", tbAvc.id), false);
+  assert.equal(shouldNotify(tbAvc, item({}), "FIX_SUBMITTED", subMgr.id), true);
+  assert.equal(shouldNotify(tbAvc, item({}), "FIX_SUBMITTED", tbAvc.id), false, "о своём шаге не сообщаем");
+  assert.equal(shouldNotify(staffAvc, reported, "REJECTED", tbAvc.id), true);
+  assert.equal(shouldNotify(staffAvc, item({ reporterId: staffAvc.id }), "ACCEPTED", tbAvc.id), true);
+  const mgr = actor({ id: 12, role: "MANAGER" });
+  assert.equal(shouldRemindOverdue(subMgr, item({}), 1, 3), true);
+  assert.equal(shouldRemindOverdue(mgr, item({}), 1, 3), false);
+  assert.equal(shouldRemindOverdue(mgr, item({}), 3, 3), true);
+  assert.equal(shouldRemindOverdue(actor({ id: 13, role: "MANAGER", orgId: 2 }), item({}), 5, 3), false);
+});
+
+import { certState, certValidUntil, workerCertStates, worstState, parseDate, parseCsv, canManageWorkers } from "../lib/rules.ts";
+
+test("состояние удостоверения по сроку", () => {
+  assert.equal(certState("2026-12-10", "2026-12-11"), "EXPIRED");
+  assert.equal(certState("2026-12-11", "2026-12-11"), "SOON");
+  assert.equal(certState("2027-01-10", "2026-12-11"), "SOON");
+  assert.equal(certState("2027-01-11", "2026-12-11"), "OK");
+  assert.equal(certState(null, "2026-12-11"), "OK");
+});
+
+test("срок действия по дате выдачи", () => {
+  assert.equal(certValidUntil("2026-03-15", 12), "2027-03-14");
+  assert.equal(certValidUntil("2026-01-31", 1), "2026-02-27");
+  assert.equal(certValidUntil("2026-03-15", 0), null);
+});
+
+test("обязательные документы сотрудника", () => {
+  const types = [{ typeId: 1, forAll: true }, { typeId: 2, forAll: false }, { typeId: 3, forAll: false }];
+  // Профессия требует вид 2; вид 3 никому не обязателен.
+  const s = workerCertStates(types, [2], [
+    { typeId: 1, validUntil: "2026-01-01" },
+    { typeId: 1, validUntil: "2027-06-01" },
+  ], "2026-12-11");
+  assert.equal(s.get(1), "OK"); // старое просроченное перекрыто новым
+  assert.equal(s.get(2), "MISSING");
+  assert.equal(s.has(3), false);
+  assert.equal(worstState(s.values()), "MISSING");
+  assert.equal(worstState([]), "OK");
+});
+
+test("даты из Excel и текста", () => {
+  assert.equal(parseDate("31.12.2026"), "2026-12-31");
+  assert.equal(parseDate("1/2/27"), "2027-02-01");
+  assert.equal(parseDate("2026-02-30"), null);
+  assert.equal(parseDate(new Date(Date.UTC(2027, 0, 5))), "2027-01-05");
+  assert.equal(parseDate(""), null);
+});
+
+test("CSV из Excel с точкой с запятой и кавычками", () => {
+  const rows = parseCsv('﻿ФИО;Должность\r\n"Иванов; И.";"Мастер ""А"""\r\n\r\nПетров;Сварщик');
+  assert.deepEqual(rows, [["ФИО", "Должность"], ["Иванов; И.", 'Мастер "А"'], ["Петров", "Сварщик"]]);
+});
+
+test("реестр сотрудников ведут своя организация и ТБ компании над ней", () => {
+  const gid = { id: 10, kind: "SUBCONTRACTOR" as const, parentId: 1 };
+  assert.equal(canManageWorkers(subMgr, gid), true);
+  assert.equal(canManageWorkers(tbAvc, gid), true);
+  assert.equal(canManageWorkers(otherSub, gid), false);
+  assert.equal(canManageWorkers(tbEon, gid), false);
+  assert.equal(canManageWorkers(subWorker, gid), false);
+});
+
+import { canManageDocs, isReviewDue } from "../lib/rules.ts";
 
 test("базу инструкций пополняют только ТБ компаний группы и администратор", () => {
   assert.equal(canManageDocs(admin), true);

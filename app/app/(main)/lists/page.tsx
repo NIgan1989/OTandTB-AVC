@@ -1,10 +1,15 @@
 import { Empty, PageHeader } from "@/components/ui";
 import { notFound } from "next/navigation";
-import { addCategoryAction, addDocSectionAction, addOrgAction, addUserAction, setRepeatMonthsAction, toggleActiveAction } from "@/app/actions";
+import {
+  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
+  toggleActiveAction, updateCertTypeAction, updateProfessionAction,
+} from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
+import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
-import { listCategories, listDocSections, listOrgs, listUsers } from "@/lib/data";
+import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listUsers } from "@/lib/data";
+import { nameOf as docName } from "@/components/Workers";
 import { t, tk } from "@/lib/i18n";
 import { canCreateOrg, canCreateUser, canManageLists, ORG_KINDS, ROLES } from "@/lib/rules";
 
@@ -25,8 +30,21 @@ export default async function ListsPage() {
   const userOrgs = orgs.filter((o) => o.active && canCreateUser(u, o, "STAFF", false));
   const roles = ROLES.filter((r) => r !== "ADMIN" || isAdmin);
   const categories = await listCategories(true);
-  const docSections = await listDocSections(true);
   const months = await repeatMonths();
+  const escalate = await escalateAfterDays();
+  const certTypes = await listCertTypes(true);
+  const profs = await listProfessions(true);
+  const docSections = await listDocSections(true);
+  const CertChecks = ({ selected }: { selected: number[] }) => (
+    <div className="chips" style={{ marginBottom: 12 }}>
+      {certTypes.filter((c) => c.active).map((c) => (
+        <label key={c.id} className="chip">
+          <input type="checkbox" name="certs" value={c.id} defaultChecked={selected.includes(c.id)} />
+          <span>{docName(L, c)}</span>
+        </label>
+      ))}
+    </div>
+  );
   const nameOf = (id: number | null) => allOrgs.find((o) => o.id === id)?.name ?? "";
 
   const Toggle = ({ table, id, active }: { table: string; id: number; active: boolean }) =>
@@ -191,6 +209,92 @@ export default async function ListsPage() {
         </details>
       </section>
 
+      <section className="card" id="cert-types">
+        <h2>{t(L, "certTypes")}</h2>
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}</p>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>{t(L, "name")}</th><th>{t(L, "certKind")}</th><th>{t(L, "certMonths")} · {t(L, "certForAll")}</th><th /></tr></thead>
+            <tbody>
+              {certTypes.map((c) => (
+                <tr key={c.id} className={c.active ? "" : "off"}>
+                  <td>{c.nameRu}{c.nameKk && <div className="small muted">{c.nameKk}</div>}</td>
+                  <td>{tk(L, "ck", c.kind)}</td>
+                  <td>
+                    <ActionForm action={updateCertTypeAction} className="row">
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="number" name="months" min={0} max={240} defaultValue={c.months} style={{ width: 80, minHeight: 38 }} aria-label={t(L, "certMonths")} />
+                      <label className="row small"><input type="checkbox" name="forAll" value="1" defaultChecked={c.forAll} />{t(L, "certForAll")}</label>
+                      <button className="btn ghost small">{t(L, "save")}</button>
+                    </ActionForm>
+                  </td>
+                  <td><Toggle table="certType" id={c.id} active={c.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <details className="mt">
+          <summary>{t(L, "add")}</summary>
+          <ActionForm action={addCertTypeAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+              <label className="field">
+                <span>{t(L, "certKind")}</span>
+                <select name="kind" required>
+                  {["MED", "TRAINING", "PERMIT"].map((k) => <option key={k} value={k}>{tk(L, "ck", k)}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>{t(L, "certMonths")}</span><input type="number" name="months" min={0} max={240} defaultValue={12} /></label>
+            </div>
+            <label className="check"><input type="checkbox" name="forAll" value="1" /><span>{t(L, "certForAll")}</span></label>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
+      <section className="card" id="professions">
+        <h2>{t(L, "professions")}</h2>
+        <ul className="list">
+          {profs.map((p) => (
+            <li key={p.id} className={p.active ? "" : "off"} style={{ padding: "10px 0" }}>
+              <details>
+                <summary>
+                  <b>{docName(L, p)}</b>{p.paramedic && <> · <span className="pill blue">{t(L, "profParamedic")}</span></>}
+                  <div className="small muted" style={{ fontWeight: 400 }}>
+                    {p.certTypeIds.map((id) => docName(L, certTypes.find((c) => c.id === id) ?? { nameRu: "", nameKk: "" })).join(", ")}
+                  </div>
+                </summary>
+                <ActionForm action={updateProfessionAction}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <span className="small muted">{t(L, "profCerts")}</span>
+                  <CertChecks selected={p.certTypeIds} />
+                  <label className="check"><input type="checkbox" name="paramedic" value="1" defaultChecked={p.paramedic} /><span>{t(L, "profParamedic")}</span></label>
+                  <div className="row">
+                    <button className="btn small">{t(L, "save")}</button>
+                  </div>
+                </ActionForm>
+                <div className="mt"><Toggle table="profession" id={p.id} active={p.active} /></div>
+              </details>
+            </li>
+          ))}
+        </ul>
+        <details className="mt">
+          <summary>{t(L, "add")}</summary>
+          <ActionForm action={addProfessionAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <span className="small muted">{t(L, "profCerts")}</span>
+            <CertChecks selected={[]} />
+            <label className="check"><input type="checkbox" name="paramedic" value="1" /><span>{t(L, "profParamedic")}</span></label>
+            <button className="btn">{t(L, "add")}</button>
+          </ActionForm>
+        </details>
+      </section>
+
       <section className="card">
         <h2>{t(L, "navBriefings")}</h2>
         <ActionForm action={setRepeatMonthsAction}>
@@ -200,6 +304,30 @@ export default async function ListsPage() {
           </label>
           <button className="btn">{t(L, "save")}</button>
         </ActionForm>
+      </section>
+
+      <section className="card">
+        <h2>{t(L, "notifTitle")}</h2>
+        <ActionForm action={setEscalationAction}>
+          <label className="field">
+            <span>{t(L, "escalateDays")}</span>
+            <input type="text" inputMode="numeric" name="days" defaultValue={escalate} required style={{ maxWidth: 120 }} />
+          </label>
+          <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>{t(L, "escalateHint")}</p>
+          <button className="btn">{t(L, "save")}</button>
+        </ActionForm>
+        {isAdmin && (
+          <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+            {telegramEnabled() ? (
+              <ActionForm action={setupTelegramAction}>
+                <p className="hint">{t(L, "tgSetupHint")}</p>
+                <button className="btn ghost small">{t(L, "tgSetup")}</button>
+              </ActionForm>
+            ) : (
+              <p className="hint">{t(L, "tgOff")}</p>
+            )}
+          </div>
+        )}
       </section>
     </>
   );

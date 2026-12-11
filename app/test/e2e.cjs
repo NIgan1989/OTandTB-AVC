@@ -198,17 +198,19 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal((await mech.goto(brUrl)).status(), 404);
   assert.equal((await pto.goto(BASE + "/briefings")).status(), 404);
 
-  // 10. СИЗ: позиция с остатком, выдача под подпись, больше остатка выдать нельзя
-  await subtb.goto(BASE + "/ppe");
-  await subtb.locator("summary", { hasText: "Новая позиция" }).click();
+  // 10. СИЗ: подстраницы Склад / Выдать / Журнал / Приход; позиция с остатком, выдача под подпись, больше остатка выдать нельзя
+  await subtb.goto(BASE + "/ppe/receive");
   const addForm = subtb.locator("form", { has: subtb.locator('input[name="minQty"]') });
   await addForm.locator('input[name="name"]').fill("Каска защитная");
   await addForm.locator('input[name="qty"]').fill("10");
   await addForm.locator('input[name="minQty"]').fill("8");
   await addForm.locator("button.btn").click();
-  await subtb.waitForSelector("td:has-text('Каска защитная')");
+  await subtb.waitForSelector("text=Сохранено");
+  await subtb.goto(BASE + "/ppe");
+  await subtb.locator(".stock-list li", { hasText: "Каска защитная" }).locator("a", { hasText: "Выдать" }).click();
+  await subtb.waitForURL(/\/ppe\/issue\?ppe=\d+/);
   const issueForm = subtb.locator("form", { has: subtb.locator('input[name="recipientName"]') });
-  await issueForm.locator("select").selectOption({ index: 1 });
+  assert.notEqual(await issueForm.locator("select").inputValue(), "");
   await issueForm.locator('input[name="qty"]').fill("50");
   await issueForm.locator('input[name="recipientName"]').fill("Работник Первый");
   await sign(subtb);
@@ -216,7 +218,10 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await subtb.waitForSelector("text=На складе меньше, чем вы выдаёте");
   await issueForm.locator('input[name="qty"]').fill("3");
   await issueForm.locator("button.btn.wide").click();
-  await subtb.waitForSelector("section:has-text('Кому выдано') td:has-text('Работник Первый')");
+  await subtb.waitForSelector(".mini-list :text('Работник Первый')");
+  await subtb.goto(BASE + "/ppe/journal");
+  await subtb.waitForSelector(".stock-list li:has-text('Работник Первый')");
+  await subtb.goto(BASE + "/ppe");
   const row = await subtb.locator("tr", { hasText: "Каска защитная" }).first().textContent();
   assert.match(row, /10\s*3\s*7/);
   assert.match(row, /Мало/);
@@ -225,7 +230,8 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.match(await tb.textContent("main"), /Каска защитная/);
   await mech.goto(BASE + "/ppe");
   assert.doesNotMatch(await mech.textContent("main"), /Каска защитная/);
-  assert.equal((await pto.goto(BASE + "/ppe")).status(), 404);
+  for (const sub of ["", "/issue", "/journal", "/receive"])
+    assert.equal((await pto.goto(BASE + "/ppe" + sub)).status(), 404);
 
   // 11. Акт о нарушении: составляет ТБ, работник и представитель расписываются, чужие не видят
   await tb.goto(url + "/act");

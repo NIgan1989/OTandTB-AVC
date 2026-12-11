@@ -1,12 +1,17 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { after } from "next/server";
+import crypto from "node:crypto";
+import { headers } from "next/headers";
+import { appUrl, botUsername, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
+import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   endSession, loginAllowed, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, listPpe } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getWorker, listCertTypes, listOrgs, listProfessions, listPpe } from "@/lib/data";
 import { nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, type Key } from "@/lib/i18n";
 import {
@@ -14,9 +19,11 @@ import {
   canReportOn, canReview, canSubmitFix, responsibleCompanyId, rolesForOrgKind,
   canCancelHotwork, canCollectActSign, canMakeAct, canSubmitHotworkFor, HOTWORK_KINDS, type HotworkKind,
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
-  ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role, canManageDocs,
+  ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
+  canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
 } from "@/lib/rules";
-import { docMime, isAcceptableImage, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
+import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
+import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -59,6 +66,11 @@ async function logEvent(query: Q, itemId: number, userId: number, type: string, 
   await query("INSERT INTO event (item_id, user_id, type, comment, signature, created_at) VALUES (?,?,?,?,?,?)", [
     itemId, userId, type, comment, signature, nowKz(),
   ]);
+}
+
+/** Уведомление в Telegram уходит после ответа, чтобы не задерживать пользователя. */
+function notifyLater(itemId: number, event: NotifyEvent, actorId: number, comment = "") {
+  after(() => notifyItem(itemId, event, actorId, comment).catch((e) => console.warn("[notify]", e)));
 }
 
 async function storePhotos(itemId: number, userId: number, kind: "BEFORE" | "AFTER", files: File[]) {
@@ -140,6 +152,7 @@ export async function createItemAction(_: FormState, fd: FormData): Promise<Form
     return itemId;
   });
   await storePhotos(id, u.id, "BEFORE", photos);
+  notifyLater(id, issueNow ? "ISSUED" : "REPORTED", u.id);
   revalidatePath("/", "layout");
   redirect(`/items/${id}`);
 }
@@ -150,7 +163,7 @@ export async function issueAction(_: FormState, fd: FormData): Promise<FormState
   if (!it || !canIssue(u, it)) return err(u, "noAccess");
   const term = dueFrom(fd);
   if (!term) return err(u, "needDue");
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
     const number = await nextNumber(query);
     const changed = await query(
       `UPDATE item SET status='ISSUED', number=?, basis=?, measures=?, due=?, immediate=?, stop_work=?, issued_at=?, issued_by=?
@@ -158,7 +171,9 @@ export async function issueAction(_: FormState, fd: FormData): Promise<FormState
       [number, str(fd, "basis"), str(fd, "measures"), term.due, term.immediate, fd.get("stopWork") === "1" ? 1 : 0, nowKz(), u.id, it.id]
     );
     if (changed.length) await logEvent(query, it.id, u.id, "ISSUED");
+    return changed.length > 0;
   });
+  if (done) notifyLater(it.id, "ISSUED", u.id);
   revalidatePath("/", "layout");
   return null;
 }
@@ -169,10 +184,12 @@ export async function rejectAction(_: FormState, fd: FormData): Promise<FormStat
   if (!it || !canReject(u, it)) return err(u, "noAccess");
   const comment = str(fd, "comment");
   if (!comment) return err(u, "required");
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
     const changed = await query("UPDATE item SET status='REJECTED', closed_at=? WHERE id=? AND status='REPORTED' RETURNING id", [nowKz(), it.id]);
     if (changed.length) await logEvent(query, it.id, u.id, "REJECTED", comment);
+    return changed.length > 0;
   });
+  if (done) notifyLater(it.id, "REJECTED", u.id, comment);
   revalidatePath("/", "layout");
   return null;
 }
@@ -204,7 +221,10 @@ export async function submitFixAction(_: FormState, fd: FormData): Promise<FormS
     if (rows.length) await logEvent(query, it.id, u.id, "FIX_SUBMITTED", comment);
     return rows.length;
   });
-  if (changed) await storePhotos(it.id, u.id, "AFTER", photos);
+  if (changed) {
+    await storePhotos(it.id, u.id, "AFTER", photos);
+    notifyLater(it.id, "FIX_SUBMITTED", u.id, comment);
+  }
   revalidatePath("/", "layout");
   return null;
 }
@@ -218,12 +238,14 @@ export async function reviewAction(_: FormState, fd: FormData): Promise<FormStat
   const signature = signatureFrom(fd);
   if (accept && !signature) return err(u, "needSignature");
   if (!accept && !comment) return err(u, "returnNeedsComment");
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
     const changed = accept
       ? await query("UPDATE item SET status='CLOSED', closed_at=? WHERE id=? AND status='ON_REVIEW' RETURNING id", [nowKz(), it.id])
       : await query("UPDATE item SET status='RETURNED' WHERE id=? AND status='ON_REVIEW' RETURNING id", [it.id]);
     if (changed.length) await logEvent(query, it.id, u.id, accept ? "ACCEPTED" : "RETURNED", comment, accept ? signature : null);
+    return changed.length > 0;
   });
+  if (done) notifyLater(it.id, accept ? "ACCEPTED" : "RETURNED", u.id, comment);
   revalidatePath("/", "layout");
   return null;
 }
@@ -431,7 +453,7 @@ export async function addUserAction(_: FormState, fd: FormData): Promise<FormSta
 export async function toggleActiveAction(fd: FormData) {
   const u = await requireUser();
   if (u.role !== "ADMIN") return;
-  const table = { org: "org", user: "users", category: "category", docSection: "doc_section" }[str(fd, "table")];
+  const table = { org: "org", user: "users", category: "category", certType: "cert_type", profession: "profession", docSection: "doc_section" }[str(fd, "table")];
   const id = Number(fd.get("id"));
   if (!table || !Number.isInteger(id)) return;
   if (table === "users" && id === u.id) return;
@@ -567,6 +589,421 @@ export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<F
   return null;
 }
 
+// ---------- Telegram ----------
+
+/** Привязка чата: пользователь уходит в бота по ссылке с одноразовым кодом, бот запоминает его чат. */
+export async function connectTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  if (!telegramEnabled()) return err(u, "tgOff");
+  const name = await botUsername();
+  if (!name) return err(u, "tgOff");
+  const code = crypto.randomBytes(12).toString("hex");
+  await q("UPDATE users SET tg_link_code = ? WHERE id = ?", [code, u.id]);
+  redirect(`https://t.me/${name}?start=${code}`);
+}
+
+export async function disconnectTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  await q("UPDATE users SET tg_chat_id = NULL, tg_link_code = NULL WHERE id = ?", [u.id]);
+  revalidatePath("/", "layout");
+  return null;
+}
+
+export async function testTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  const [row] = await q<{ tg_chat_id: string | null }>("SELECT tg_chat_id FROM users WHERE id = ?", [u.id]);
+  if (!row?.tg_chat_id) return err(u, "tgOff");
+  const ok = await sendMessage(row.tg_chat_id, t(u.lang, "tgTestText"));
+  return ok ? { ok: t(u.lang, "tgTestSent") } : err(u, "tgFailed");
+}
+
+/** Администратор один раз подключает бота к сайту: Telegram начинает присылать сообщения на /api/telegram. */
+export async function setupTelegramAction(_: FormState): Promise<FormState> {
+  const u = await requireUser();
+  if (u.role !== "ADMIN") return err(u, "noAccess");
+  if (!telegramEnabled()) return err(u, "tgOff");
+  const h = await headers();
+  const base = appUrl() || `https://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const ok = await setWebhook(`${base}/api/telegram`);
+  return ok ? { ok: t(u.lang, "tgSetupOk") } : err(u, "tgFailed");
+}
+
+export async function setEscalationAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const n = Number(fd.get("days"));
+  if (!Number.isInteger(n) || n < 1 || n > 60) return err(u, "required");
+  await setSetting("overdue_escalate_days", String(n));
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+// ---------- Реестр сотрудников ----------
+
+const KINDS = ["MED", "TRAINING", "PERMIT"];
+
+async function professionIdsFrom(fd: FormData): Promise<number[]> {
+  const known = new Set((await listProfessions()).map((p) => p.id));
+  return [...new Set(fd.getAll("professions").map(Number))].filter((id) => known.has(id));
+}
+
+async function setProfessions(query: Q, workerId: number, ids: number[]) {
+  await query("DELETE FROM worker_profession WHERE worker_id = ?", [workerId]);
+  for (const id of ids) await query("INSERT INTO worker_profession (worker_id, profession_id) VALUES (?,?)", [workerId, id]);
+}
+
+/** Тот же человек в организации: по ИИН, а если его нет, по ФИО без учёта регистра. */
+async function findWorker(query: Q, orgId: number, iin: string, name: string): Promise<number | null> {
+  if (iin) {
+    const r = await query<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND iin = ?", [orgId, iin]);
+    if (r[0]) return r[0].id;
+  }
+  // Запись без ИИН с тем же ФИО считается тем же человеком, если такая запись одна.
+  // Записи с другим известным ИИН — это другие люди.
+  const r = await query<{ id: number }>(
+    `SELECT id FROM worker WHERE org_id = ? AND lower(full_name) = lower(?) ${iin ? "AND iin = ''" : ""}`,
+    [orgId, name]
+  );
+  return r.length === 1 || (!iin && r.length > 0) ? r[0].id : null;
+}
+
+export async function createWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const org = await getOrg(Number(fd.get("orgId")));
+  const name = str(fd, "fullName", 200);
+  const iin = str(fd, "iin", 20).replace(/\s/g, "");
+  if (!org || !org.active || !name) return err(u, "required");
+  if (!canManageWorkers(u, org)) return err(u, "noAccess");
+  if (iin && !isIin(iin)) return err(u, "wkBadIin");
+  const profs = await professionIdsFrom(fd);
+  const id = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7304)");
+    if (await findWorker(query, org.id, iin, name)) return null;
+    const [{ id }] = await query<{ id: number }>(
+      "INSERT INTO worker (org_id, full_name, iin, position, phone, note, created_by, created_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id",
+      [org.id, name, iin, str(fd, "position", 200), str(fd, "phone", 40), str(fd, "note", 500), u.id, nowKz()]
+    );
+    await setProfessions(query, id, profs);
+    return id;
+  });
+  if (!id) return err(u, "wkExists");
+  revalidatePath("/", "layout");
+  redirect(`/workers/${id}`);
+}
+
+export async function updateWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const w = await getWorker(u, Number(fd.get("id")));
+  if (!w) return err(u, "noAccess");
+  const name = str(fd, "fullName", 200);
+  const iin = str(fd, "iin", 20).replace(/\s/g, "");
+  if (!name) return err(u, "required");
+  if (iin && !isIin(iin)) return err(u, "wkBadIin");
+  const profs = await professionIdsFrom(fd);
+  const clash = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7304)");
+    const other = await findWorker(query, w.orgId, iin, name);
+    if (other && other !== w.id) return true;
+    await query("UPDATE worker SET full_name = ?, iin = ?, position = ?, phone = ?, note = ? WHERE id = ?", [
+      name, iin, str(fd, "position", 200), str(fd, "phone", 40), str(fd, "note", 500), w.id,
+    ]);
+    await setProfessions(query, w.id, profs);
+    return false;
+  });
+  if (clash) return err(u, "wkExists");
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/** Уволен или вернулся: запись не удаляется, чтобы сохранилась история документов. */
+export async function toggleWorkerAction(fd: FormData) {
+  const u = await requireUser();
+  const w = await getWorker(u, Number(fd.get("id")));
+  if (!w) return;
+  await q("UPDATE worker SET active = 1 - active WHERE id = ?", [w.id]);
+  revalidatePath("/", "layout");
+}
+
+export async function addCertAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const w = await getWorker(u, Number(fd.get("workerId")));
+  if (!w) return err(u, "noAccess");
+  const type = (await listCertTypes()).find((x) => x.id === Number(fd.get("typeId")));
+  if (!type) return err(u, "required");
+  const issued = str(fd, "issuedOn") ? parseDate(str(fd, "issuedOn")) : null;
+  let until = str(fd, "validUntil") ? parseDate(str(fd, "validUntil")) : null;
+  if ((str(fd, "issuedOn") && !issued) || (str(fd, "validUntil") && !until)) return err(u, "wkBadDate");
+  if (!until && issued) until = certValidUntil(issued, type.months);
+  // Без срока документ бессрочный; для документов со сроком нужна хотя бы одна дата.
+  if (!until && type.months > 0) return err(u, "wkNeedDate");
+  if (issued && until && until < issued) return err(u, "wkBadDate");
+  const file = fd.get("file");
+  let stored: { id: string; mime: string } | null = null;
+  if (file instanceof File && file.size > 0) {
+    if (!isAcceptableDoc(file)) return err(u, "wkBadFile");
+    stored = await saveUpload(file);
+  }
+  await q(
+    "INSERT INTO worker_cert (worker_id, cert_type_id, number, issued_on, valid_until, file_id, file_mime, user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    [w.id, type.id, str(fd, "number", 100), issued, until, stored?.id ?? null, stored?.mime ?? null, u.id, nowKz()]
+  );
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/** Ошибочно внесённый документ скрывается, но остаётся в базе. */
+export async function removeCertAction(fd: FormData) {
+  const u = await requireUser();
+  const [c] = await q<{ worker_id: number }>("SELECT worker_id FROM worker_cert WHERE id = ?", [Number(fd.get("id"))]);
+  if (!c || !(await getWorker(u, c.worker_id))) return;
+  await q("UPDATE worker_cert SET removed = 1 WHERE id = ?", [Number(fd.get("id"))]);
+  revalidatePath("/", "layout");
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-яәғқңөұүһі0-9]+/g, " ").trim();
+
+/**
+ * Загрузка списка из Excel (.xlsx) или CSV. Первая строка — заголовки.
+ * Колонки: ФИО (обязательно), ИИН, Должность, Телефон, Профессии (через запятую),
+ * Организация (если список на несколько организаций) и по колонке «<вид документа> до» на каждый вид.
+ * Уже внесённые сотрудники (по ИИН или ФИО) обновляются, новые добавляются.
+ */
+export async function importWorkersAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const L = u.lang;
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return err(u, "required");
+  if (file.size > 5 * 1024 * 1024) return err(u, "wkBadFile");
+  const defOrg = await getOrg(Number(fd.get("orgId")));
+  const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
+  if (defOrg && !orgs.some((o) => o.id === defOrg.id)) return err(u, "noAccess");
+
+  let rows: unknown[][];
+  try {
+    const buf = Buffer.from(await file.arrayBuffer());
+    if (/\.xlsx$/i.test(file.name) || buf.subarray(0, 2).toString() === "PK") {
+      const { readSheet } = await import("read-excel-file/node");
+      rows = (await readSheet(buf)) as unknown[][];
+    } else {
+      rows = parseCsv(buf.toString("utf8"));
+    }
+  } catch {
+    return err(u, "wkBadFile");
+  }
+  // Заголовок ищется в первых пяти строках: над таблицей бывает название документа.
+  const headIdx = rows.slice(0, 5).findIndex((r) => r.some((c) => /фио|аты/i.test(String(c ?? ""))));
+  if (headIdx < 0) return err(u, "wkNoHeader");
+  const head = rows[headIdx].map((c) => norm(String(c ?? "")));
+  const col = (...names: string[]) => head.findIndex((h) => names.some((n) => h === n || h.startsWith(n)));
+  const cName = col("фио", "аты");
+  const cIin = col("иин", "жсн");
+  const cPos = col("должность", "лауазым");
+  const cPhone = col("телефон");
+  const cProf = col("профессии", "профессия", "кәсіп");
+  const cOrg = col("организация", "ұйым");
+  const types = await listCertTypes();
+  const profs = await listProfessions();
+  // Колонка документа: название вида (как в справочнике), можно с «до» на конце.
+  const typeCols = types
+    .map((ct) => ({ ct, i: head.findIndex((h) => h.replace(/ до$/, "") === norm(ct.nameRu) || (ct.nameKk && h.replace(/ дейін$/, "") === norm(ct.nameKk))) }))
+    .filter((x) => x.i >= 0);
+
+  let added = 0, updated = 0, certs = 0;
+  const bad: string[] = [];
+  const cell = (r: unknown[], i: number) => (i < 0 ? "" : String(r[i] ?? "").trim());
+  for (let n = headIdx + 1; n < rows.length; n++) {
+    const r = rows[n];
+    const line = String(n + 1);
+    const name = cell(r, cName).replace(/\s+/g, " ").slice(0, 200);
+    if (!name) continue;
+    const iinRaw = cell(r, cIin).replace(/\D/g, "");
+    const iin = iinRaw.length === 11 ? "0" + iinRaw : iinRaw; // Excel теряет ведущий ноль
+    if (iin && !isIin(iin)) { bad.push(`${line}: ${t(L, "wkBadIin")}`); continue; }
+    let org = defOrg;
+    const orgName = cell(r, cOrg);
+    if (orgName) {
+      // Сначала точное совпадение названия, затем сокращённое, но только если оно указывает на одну организацию.
+      const bare = (x: string) => norm(x).replace(/^(тоо|ип|ао) /, "");
+      const exact = orgs.filter((o) => norm(o.name) === norm(orgName) || bare(o.name) === bare(orgName));
+      const loose = orgs.filter((o) => bare(o.name).includes(bare(orgName)) || bare(orgName).includes(bare(o.name)));
+      org = exact.length === 1 ? exact[0] : exact.length === 0 && loose.length === 1 ? loose[0] : undefined;
+    }
+    if (!org) { bad.push(`${line}: ${t(L, "wkNoOrg")}${orgName ? ` «${orgName}»` : ""}`); continue; }
+    const profIds = cell(r, cProf).split(/[,;\n]/).map((x) => norm(x)).filter(Boolean)
+      .map((x) => profs.find((p) => norm(p.nameRu) === x || norm(p.nameKk) === x)?.id)
+      .filter((x): x is number => !!x);
+    const dates: { typeId: number; until: string | null; months: number }[] = [];
+    for (const { ct, i } of typeCols) {
+      const raw = r[i];
+      if (raw === null || raw === undefined || String(raw).trim() === "") continue;
+      const until = /бессроч|мерзімсіз/i.test(String(raw)) ? null : parseDate(raw);
+      if (until === null && !/бессроч|мерзімсіз/i.test(String(raw))) { bad.push(`${line}: ${t(L, "wkBadDate")} (${ct.nameRu})`); continue; }
+      dates.push({ typeId: ct.id, until, months: ct.months });
+    }
+    const target = org;
+    await tx(async (query) => {
+      await query("SELECT pg_advisory_xact_lock(7304)");
+      let id = await findWorker(query, target.id, iin, name);
+      if (id) {
+        await query(
+          `UPDATE worker SET iin = COALESCE(NULLIF(?, ''), iin), position = COALESCE(NULLIF(?, ''), position),
+           phone = COALESCE(NULLIF(?, ''), phone), active = 1 WHERE id = ?`,
+          [iin, cell(r, cPos).slice(0, 200), cell(r, cPhone).slice(0, 40), id]
+        );
+        updated++;
+      } else {
+        [{ id }] = await query<{ id: number }>(
+          "INSERT INTO worker (org_id, full_name, iin, position, phone, created_by, created_at) VALUES (?,?,?,?,?,?,?) RETURNING id",
+          [target.id, name, iin, cell(r, cPos).slice(0, 200), cell(r, cPhone).slice(0, 40), u.id, nowKz()]
+        );
+        added++;
+      }
+      for (const p of profIds)
+        await query("INSERT INTO worker_profession (worker_id, profession_id) VALUES (?,?) ON CONFLICT DO NOTHING", [id, p]);
+      for (const d of dates) {
+        // Тот же срок повторно не вносится, чтобы повторная загрузка файла не плодила записи.
+        const same = await query(
+          "SELECT 1 AS x FROM worker_cert WHERE worker_id = ? AND cert_type_id = ? AND removed = 0 AND valid_until IS NOT DISTINCT FROM ?",
+          [id, d.typeId, d.until]
+        );
+        if (same.length) continue;
+        await query(
+          "INSERT INTO worker_cert (worker_id, cert_type_id, valid_until, user_id, created_at) VALUES (?,?,?,?,?)",
+          [id, d.typeId, d.until, u.id, nowKz()]
+        );
+        certs++;
+      }
+    });
+  }
+  revalidatePath("/", "layout");
+  const msg = `${t(L, "wkImported")}: ${t(L, "wkAdded")} ${added}, ${t(L, "wkUpdated")} ${updated}, ${t(L, "wkDocs")} ${certs}.`;
+  if (bad.length) return { error: `${msg} ${t(L, "wkSkipped")}: ${bad.slice(0, 15).join("; ")}${bad.length > 15 ? "…" : ""}` };
+  if (added + updated === 0) return err(u, "wkNoRows");
+  return { ok: msg };
+}
+
+// Справочники документов и профессий ведут те же, кто ведёт остальные справочники.
+
+export async function addCertTypeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const nameRu = str(fd, "nameRu", 200);
+  const kind = str(fd, "kind");
+  const months = Number(fd.get("months") || 0);
+  if (!nameRu || !KINDS.includes(kind)) return err(u, "required");
+  if (!Number.isInteger(months) || months < 0 || months > 240) return err(u, "wkBadMonths");
+  await q("INSERT INTO cert_type (name_ru, name_kk, kind, months, for_all) VALUES (?,?,?,?,?)", [
+    nameRu, str(fd, "nameKk", 200), kind, months, fd.get("forAll") === "1" ? 1 : 0,
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+export async function updateCertTypeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const months = Number(fd.get("months") || 0);
+  if (!Number.isInteger(months) || months < 0 || months > 240) return err(u, "wkBadMonths");
+  await q("UPDATE cert_type SET months = ?, for_all = ? WHERE id = ?", [months, fd.get("forAll") === "1" ? 1 : 0, Number(fd.get("id"))]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+async function certIdsFrom(fd: FormData): Promise<number[]> {
+  const known = new Set((await listCertTypes()).map((c) => c.id));
+  return [...new Set(fd.getAll("certs").map(Number))].filter((id) => known.has(id));
+}
+
+export async function addProfessionAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const nameRu = str(fd, "nameRu", 200);
+  if (!nameRu) return err(u, "required");
+  const certs = await certIdsFrom(fd);
+  await tx(async (query) => {
+    const [{ id }] = await query<{ id: number }>("INSERT INTO profession (name_ru, name_kk, paramedic) VALUES (?,?,?) RETURNING id", [
+      nameRu, str(fd, "nameKk", 200), fd.get("paramedic") === "1" ? 1 : 0,
+    ]);
+    for (const c of certs) await query("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?)", [id, c]);
+  });
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+export async function updateProfessionAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const id = Number(fd.get("id"));
+  if (!(await listProfessions(true)).some((p) => p.id === id)) return err(u, "required");
+  const certs = await certIdsFrom(fd);
+  await tx(async (query) => {
+    await query("UPDATE profession SET paramedic = ? WHERE id = ?", [fd.get("paramedic") === "1" ? 1 : 0, id]);
+    await query("DELETE FROM profession_cert WHERE profession_id = ?", [id]);
+    for (const c of certs) await query("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?)", [id, c]);
+  });
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+// ---------- Карты «Қорғау» ----------
+
+const ynFrom = (fd: FormData, k: string) => (fd.get(k) === "Y" ? "Y" : fd.get(k) === "N" ? "N" : "");
+const idxFrom = (fd: FormData, k: string, max: number) =>
+  [...new Set(fd.getAll(k).map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n < max).sort((a, b) => a - b).join(",");
+
+/** Новая карта в личное дело: заполненная в системе, или скан бумажной карты, или и то и другое. */
+export async function createKorgauAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const w = await getWorker(u, Number(fd.get("workerId")));
+  if (!w) return err(u, "noAccess");
+  const date = str(fd, "date");
+  const time = str(fd, "time") || "00:00";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err(u, "wkBadDate");
+  const description = str(fd, "description");
+  const scan = fd.get("scan");
+  const hasScan = scan instanceof File && scan.size > 0;
+  if (!description && !hasScan) return err(u, "kgNeedText");
+  let stored: { id: string; mime: string } | null = null;
+  if (hasScan) {
+    if (!isAcceptableDoc(scan)) return err(u, "wkBadFile");
+    stored = await saveUpload(scan);
+  }
+  const [{ id }] = await q<{ id: number }>(
+    `INSERT INTO korgau (worker_id, types, observed_at, place, observed_org, categories, description, consequences, measures,
+       encourage, discussed, reported, reported_to, fixed, scan_id, scan_mime, user_id, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+    [
+      w.id, idxFrom(fd, "types", KG_TYPES.length), `${date} ${time}`, str(fd, "place", 300), str(fd, "observedOrg", 300),
+      idxFrom(fd, "categories", KG_CATEGORIES.length), description, str(fd, "consequences"), str(fd, "measures"),
+      str(fd, "encourage"), ynFrom(fd, "discussed"), ynFrom(fd, "reported"), str(fd, "reportedTo", 500), ynFrom(fd, "fixed"),
+      stored?.id ?? null, stored?.mime ?? null, u.id, nowKz(),
+    ]
+  );
+  revalidatePath("/", "layout");
+  redirect(`/workers/${w.id}/korgau/${id}`);
+}
+
+/** Раздел ответственного лица ПБ, ОТиООС и регистрация в ЭБД заполняются после подачи карты. */
+export async function reviewKorgauAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const [k] = await q<{ worker_id: number }>("SELECT worker_id FROM korgau WHERE id = ? AND removed = 0", [Number(fd.get("id"))]);
+  if (!k || !(await getWorker(u, k.worker_id))) return err(u, "noAccess");
+  const respDate = str(fd, "respDate");
+  if (respDate && !/^\d{4}-\d{2}-\d{2}$/.test(respDate)) return err(u, "wkBadDate");
+  await q("UPDATE korgau SET corrective = ?, resp_name = ?, resp_date = ?, potential = ?, ebd_number = ? WHERE id = ?", [
+    str(fd, "corrective"), str(fd, "respName", 200), respDate, ynFrom(fd, "potential"), str(fd, "ebdNumber", 100), Number(fd.get("id")),
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+export async function removeKorgauAction(fd: FormData) {
+  const u = await requireUser();
+  const [k] = await q<{ worker_id: number }>("SELECT worker_id FROM korgau WHERE id = ?", [Number(fd.get("id"))]);
+  if (!k || !(await getWorker(u, k.worker_id))) return;
+  await q("UPDATE korgau SET removed = 1 WHERE id = ?", [Number(fd.get("id"))]);
+  revalidatePath("/", "layout");
+  redirect(`/workers/${k.worker_id}`);
+}
 // ---------- База инструкций заказчика ----------
 
 const dateOrNull = (fd: FormData, k: string) => {

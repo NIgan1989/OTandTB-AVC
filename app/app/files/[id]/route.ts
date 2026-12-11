@@ -1,5 +1,5 @@
 import { getUser } from "@/lib/auth";
-import { getBriefing, getItem } from "@/lib/data";
+import { getBriefing, getItem, getWorker } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
 
@@ -16,18 +16,26 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (await getItem(u, photo.item_id)) mime = photo.mime;
   } else {
     const [video] = await q<{ id: number; video_mime: string }>("SELECT id, video_mime FROM briefing WHERE video_id = ?", [id]);
-    if (video) {
-      if (await getBriefing(u, video.id)) mime = video.video_mime;
-    } else {
-      // Документ базы инструкций или его прежняя редакция: база открыта всем пользователям платформы.
-      const [doc] = await q<{ file_mime: string; file_name: string }>(
-        `SELECT file_mime, file_name FROM doc WHERE file_id = ?
-         UNION ALL SELECT file_mime, file_name FROM doc_version WHERE file_id = ?`,
-        [id, id]
-      );
-      if (doc) {
-        mime = doc.file_mime;
-        fileName = doc.file_name;
+    if (video && (await getBriefing(u, video.id))) mime = video.video_mime;
+    else if (!video) {
+      // Скан удостоверения видят те, кто вправе вести карточку сотрудника.
+      const [doc] = await q<{ worker_id: number; file_mime: string }>("SELECT worker_id, file_mime FROM worker_cert WHERE file_id = ?", [id]);
+      if (doc && (await getWorker(u, doc.worker_id))) mime = doc.file_mime;
+      if (!doc) {
+        const [card] = await q<{ worker_id: number; scan_mime: string }>("SELECT worker_id, scan_mime FROM korgau WHERE scan_id = ?", [id]);
+        if (card && (await getWorker(u, card.worker_id))) mime = card.scan_mime;
+        if (!card) {
+          // Документ базы инструкций или его прежняя редакция: база открыта всем пользователям платформы.
+          const [kb] = await q<{ file_mime: string; file_name: string }>(
+            `SELECT file_mime, file_name FROM doc WHERE file_id = ?
+             UNION ALL SELECT file_mime, file_name FROM doc_version WHERE file_id = ?`,
+            [id, id]
+          );
+          if (kb) {
+            mime = kb.file_mime;
+            fileName = kb.file_name;
+          }
+        }
       }
     }
   }
