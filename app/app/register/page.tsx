@@ -30,7 +30,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
           <label className="field"><span>{t(lang, "position")}</span><input type="text" name="position" autoComplete="organization-title" required maxLength={200} /></label>
           <OrgRolePicker orgs={orgs} orgLabel={t(lang, "org")} roleLabel={t(lang, "role")} hint={t(lang, "signupRoleHint")} />
           <div className="grid2">
-            <label className="field"><span>{t(lang, "email")}</span><input type="email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={200} /></label>
+            <label className="field"><span>{t(lang, "email")}</span><input type="email" name="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={100} /></label>
             <label className="field"><span>{t(lang, "phone")}</span><input type="tel" name="phone" autoComplete="tel" placeholder="+7 7__ ___ __ __" required maxLength={40} /></label>
             <label className="field"><span>{t(lang, "password")}</span><PasswordInput name="password" autoComplete="new-password" minLength={8} {...pw} /></label>
             <label className="field"><span>{t(lang, "passwordRepeat")}</span><PasswordInput name="password2" autoComplete="new-password" minLength={8} {...pw} /></label>

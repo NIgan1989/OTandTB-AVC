@@ -88,10 +88,11 @@ async function storePhotos(itemId: number, userId: number, kind: "BEFORE" | "AFT
 // ---------- Вход ----------
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
-  const login = str(fd, "login", 100).toLowerCase();
+  const login = String(fd.get("login") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const lang = fd.get("lang") === "kk" ? "kk" : "ru";
   if (!login || !password) return { error: t(lang, "required") };
+  if (login.length > EMAIL_MAX) return { error: t(lang, "badLogin") };
   if (!loginAllowed(login)) return { error: t(lang, "tooMany") };
   const [row] = await q<{ id: number; password_hash: string; active: number; pending: number; org_active: number }>(
     `SELECT u.id, u.password_hash, u.active, u.pending, o.active AS org_active
@@ -120,6 +121,9 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ||
   .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Предел длины почты; длиннее не принимается нигде, а не обрезается. */
+const EMAIL_MAX = 100;
+const emailOk = (e: string) => e.length <= EMAIL_MAX && EMAIL_RE.test(e);
 
 /** Компания группы, к которой относится организация: она сама или её родитель. */
 const companyOf = (org: { id: number; kind: OrgKind; parentId: number | null }) =>
@@ -134,7 +138,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   const name = str(fd, "name", 200).replace(/\s+/g, " ");
   const position = str(fd, "position", 200);
   const phone = str(fd, "phone", 40);
-  const email = str(fd, "email", 200).toLowerCase();
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
   const isAdmin = ADMIN_EMAILS.includes(email);
   const role = (isAdmin ? "ADMIN" : str(fd, "role")) as Role;
@@ -143,7 +147,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
     return { error: t(lang, "required") };
   }
   if (name.split(" ").length < 2) return { error: t(lang, "signupFullName") };
-  if (!EMAIL_RE.test(email)) return { error: t(lang, "emailRule") };
+  if (!emailOk(email)) return { error: t(lang, "emailRule") };
   if (!/^\+?[\d\s()-]{10,}$/.test(phone)) return { error: t(lang, "signupPhone") };
   if ((role === "ADMIN") !== isAdmin || !rolesForOrgKind(org.kind).includes(role)) return { error: t(lang, "roleMismatch") };
   if (isAdmin && org.kind !== "GROUP_COMPANY") return { error: t(lang, "roleMismatch") };
@@ -549,14 +553,14 @@ export async function addCategoryAction(_: FormState, fd: FormData): Promise<For
 
 export async function addUserAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
-  const login = str(fd, "login", 100).toLowerCase();
+  const login = String(fd.get("login") ?? "").trim().toLowerCase();
   const name = str(fd, "name", 200);
   const password = String(fd.get("password") ?? "");
   const role = str(fd, "role") as Role;
   const org = await getOrg(Number(fd.get("orgId")));
   const groupWide = fd.get("groupWide") === "1";
   if (!name || !org || !ROLES.includes(role)) return err(u, "required");
-  if (!EMAIL_RE.test(login)) return err(u, "emailRule");
+  if (!emailOk(login)) return err(u, "emailRule");
   if (!rolesForOrgKind(org.kind).includes(role)) return err(u, "roleMismatch");
   if (!canCreateUser(u, org, role, groupWide)) return err(u, "noAccess");
   if (password.length < 8) return err(u, "passwordShort");
@@ -607,10 +611,10 @@ export async function removeSignatureAction() {
 /** Смена почты для входа. Нужен текущий пароль. */
 export async function changeEmailAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
-  const email = str(fd, "email", 200).toLowerCase();
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const [row] = await q<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", [u.id]);
   if (!(await bcrypt.compare(String(fd.get("current") ?? ""), row.password_hash))) return err(u, "wrongPassword");
-  if (!EMAIL_RE.test(email)) return err(u, "emailRule");
+  if (!emailOk(email)) return err(u, "emailRule");
   if ((await q("SELECT 1 AS x FROM users WHERE login = ? AND id <> ?", [email, u.id])).length) return err(u, "emailTaken");
   await q("UPDATE users SET login = ? WHERE id = ?", [email, u.id]);
   revalidatePath("/", "layout");

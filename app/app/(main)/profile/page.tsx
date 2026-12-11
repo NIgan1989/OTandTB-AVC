@@ -153,7 +153,7 @@ export default async function ProfilePage() {
         <details>
           <summary>{t(L, "changeEmail")}</summary>
           <ActionForm action={changeEmailAction}>
-            <label className="field"><span>{t(L, "email")}</span><input type="email" name="email" required autoComplete="email" autoCapitalize="none" /></label>
+            <label className="field"><span>{t(L, "email")}</span><input type="email" name="email" required autoComplete="email" autoCapitalize="none" maxLength={100} /></label>
             <label className="field"><span>{t(L, "currentPassword")}</span><PasswordInput name="current" autoComplete="current-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
             <button className="btn">{t(L, "save")}</button>
           </ActionForm>
