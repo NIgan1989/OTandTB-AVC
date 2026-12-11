@@ -330,6 +330,23 @@ ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_chat_id TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tg_link_code TEXT;
+CREATE TABLE IF NOT EXISTS feedback (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  page TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW','IN_WORK','DONE','DECLINED')),
+  reply TEXT NOT NULL DEFAULT '',
+  pr_url TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS feedback_file (
+  id TEXT PRIMARY KEY,
+  feedback_id INTEGER NOT NULL REFERENCES feedback(id),
+  mime TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feedback_file_fb ON feedback_file(feedback_id);
 CREATE TABLE IF NOT EXISTS cert_type (
   id SERIAL PRIMARY KEY,
   name_ru TEXT NOT NULL,

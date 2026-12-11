@@ -9,6 +9,17 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#FFFFFF",
     theme_color: "#8E1638",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+    orientation: "portrait",
+    lang: "ru",
+    icons: [
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+    shortcuts: [
+      { name: "Сообщить о нарушении", short_name: "Сообщить", url: "/items/new", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Нарушения", url: "/items", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+    ],
   };
 }

@@ -2,14 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Users } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
-import { CardHead, Empty, PageHeader, Stat } from "@/components/ui";
+import { CardHead, Empty, PageHeader, Pager, pagerLabels, Stat } from "@/components/ui";
+import { pageOf } from "@/lib/paging";
 import { CertPill, nameOf } from "@/components/Workers";
 import { requireUser } from "@/lib/auth";
 import { listCertTypes, listOrgs, listProfessions, listWorkers, paramedicCoverage, type Worker } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { canManageWorkers } from "@/lib/rules";
 
-export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ f?: string; org?: string; q?: string }> }) {
+export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ f?: string; org?: string; q?: string; p?: string }> }) {
   const u = await requireUser();
   const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
   if (orgs.length === 0) notFound();
@@ -34,10 +35,12 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
   const list = inOrg
     .filter(test(f))
     .filter((w) => !query || `${w.fullName} ${w.iin} ${w.position}`.toLowerCase().includes(query));
+  const cov = f === "cover";
+  const { page, pages, from, to } = pageOf(sp.p, list.length);
   const qs = (p: Record<string, string | number | undefined>) => {
     const s = new URLSearchParams();
     const merged = { f: f === "all" ? undefined : f, org: orgId || undefined, q: query || undefined, ...p };
-    for (const [k, v] of Object.entries(merged)) if (v !== undefined && v !== "" && v !== "all" && v !== 0) s.set(k, String(v));
+    for (const [k, v] of Object.entries(merged)) if (v !== undefined && v !== "" && v !== "all" && v !== 0 && !(k === "p" && Number(v) <= 1)) s.set(k, String(v));
     const str = s.toString();
     return str ? `/workers?${str}` : "/workers";
   };
@@ -70,7 +73,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
           label={t(L, "wkParamedics")}
           value={inOrg.filter((w) => w.paramedicOk).length}
           note={noPara.length ? `${t(L, "wkParaNeed")}: ${noPara.length}` : undefined}
-          href="#paramedics"
+          href={qs({ f: "cover", q: undefined })}
         />
       </div>
 
@@ -84,7 +87,12 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
             </Link>
           );
         })}
+        <Link href={qs({ f: "cover", q: undefined })} className={cov ? "on" : ""} aria-current={cov ? "page" : undefined}>
+          {t(L, "wkParaTitle")}
+          <span className={`count ${noPara.length > 0 && !cov ? "red" : ""}`}>{noPara.length}</span>
+        </Link>
       </div>
+      {!cov && (<>
       <div className="toolbar">
         {orgs.length > 1 && (
           <FilterSelect
@@ -99,7 +107,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         <form className="row" style={{ flex: 1, minWidth: 220 }}>
           {f !== "all" && <input type="hidden" name="f" value={f} />}
           {orgId > 0 && <input type="hidden" name="org" value={orgId} />}
-          <input type="search" name="q" defaultValue={query} placeholder={t(L, "wkSearch")} style={{ flex: 1, minHeight: 40 }} />
+          <input type="search" enterKeyHint="search" name="q" defaultValue={query} placeholder={t(L, "wkSearch")} style={{ flex: 1, minHeight: 40 }} />
           <button className="btn ghost small">{t(L, "find")}</button>
         </form>
       </div>
@@ -115,7 +123,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
           />
         ) : (
           <ul className="list">
-            {list.map((w) => {
+            {list.slice(from, to).map((w) => {
               const problems = [...w.states].filter(([, s]) => s !== "OK");
               return (
                 <li key={w.id}>
@@ -144,8 +152,11 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
             })}
           </ul>
         )}
+        <Pager page={page} pages={pages} total={list.length} labels={pagerLabels(L)} href={(n) => qs({ p: n })} />
       </section>
+      </>)}
 
+      {cov && (
       <section className={`card ${noPara.length ? "alert" : ""}`} id="paramedics">
         <CardHead title={t(L, "wkParaTitle")} />
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "wkParaHint")}</p>
@@ -166,6 +177,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
           </table>
         </div>
       </section>
+      )}
     </>
   );
 }

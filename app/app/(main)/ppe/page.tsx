@@ -46,7 +46,7 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
         ) : (
           <>
             <form className="search-row">
-              <input type="search" name="q" defaultValue={q} placeholder={t(L, "ppeSearchItem")} />
+              <input type="search" enterKeyHint="search" name="q" defaultValue={q} placeholder={t(L, "ppeSearchItem")} />
               {onlyLow && <input type="hidden" name="low" value="1" />}
               <button className="btn ghost small">{t(L, "find")}</button>
               <Link href={href(1, !onlyLow)} className={`btn small ${onlyLow ? "" : "ghost"}`}>

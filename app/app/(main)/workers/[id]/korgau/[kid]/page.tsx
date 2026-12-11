@@ -23,7 +23,7 @@ export default async function KorgauPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <div className="row noprint" style={{ marginBottom: 12, justifyContent: "space-between" }}>
-        <Link href={`/workers/${w.id}`} className="link"><ArrowLeft size={15} aria-hidden />{w.fullName}</Link>
+        <Link href={`/workers/${w.id}`} className="link back-m"><ArrowLeft size={15} aria-hidden />{w.fullName}</Link>
         <div className="row">
           {k?.scanId && (
             <a className="btn ghost small" href={`/files/${k.scanId}`} target="_blank" rel="noreferrer"><FileText size={16} aria-hidden />{t(L, "kgOpenScan")}</a>

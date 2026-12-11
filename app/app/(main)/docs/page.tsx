@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BookMarked, CalendarClock, Landmark, Plus, SearchX, Settings2 } from "lucide-react";
 import { docKind, sectionName } from "@/components/Docs";
-import { Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader, Pager, pagerLabels } from "@/components/ui";
+import { pageOf, urlWith } from "@/lib/paging";
 import { requireUser } from "@/lib/auth";
 import { listDocs, listDocSections, type Doc } from "@/lib/data";
 import { todayKz } from "@/lib/db";
@@ -9,7 +10,7 @@ import { fmtDate, t } from "@/lib/i18n";
 import { canManageDocs, isReviewDue } from "@/lib/rules";
 
 // База инструкций заказчика: разделы вкладками, поиск по номеру, названию и ключевым словам, архив отдельно.
-export default async function DocsPage({ searchParams }: { searchParams: Promise<{ s?: string; q?: string }> }) {
+export default async function DocsPage({ searchParams }: { searchParams: Promise<{ s?: string; q?: string; p?: string }> }) {
   const u = await requireUser();
   const L = u.lang;
   const sp = await searchParams;
@@ -26,6 +27,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
   };
   const inTab = (v: string) => (d: Doc) => (v === "archive" ? d.archived : !d.archived && (v === "" || String(d.sectionId) === v));
   const docs = all.filter(inTab(s)).filter(matches);
+  const { page, pages, from, to } = pageOf(sp.p, docs.length);
   const href = (v: string) => {
     const p = new URLSearchParams();
     if (v) p.set("s", v);
@@ -44,7 +46,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
       <PageHeader title={t(L, "navDocs")} sub={t(L, "docsSub")}>
         {manage && (
           <>
-            <Link href="/lists#doc-sections" className="btn ghost small"><Settings2 size={16} aria-hidden />{t(L, "docSections")}</Link>
+            <Link href="/lists?tab=docs" className="btn ghost small"><Settings2 size={16} aria-hidden />{t(L, "docSections")}</Link>
             <Link href={s && s !== "archive" ? `/docs/new?s=${s}` : "/docs/new"} className="btn small">
               <Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "docAdd")}
             </Link>
@@ -64,7 +66,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
       <div className="toolbar">
         <form method="get" className="search" role="search">
           {s && <input type="hidden" name="s" value={s} />}
-          <input type="search" name="q" defaultValue={query} placeholder={t(L, "docSearch")} aria-label={t(L, "docSearch")} />
+          <input type="search" enterKeyHint="search" name="q" defaultValue={query} placeholder={t(L, "docSearch")} aria-label={t(L, "docSearch")} />
           <button className="btn ghost small">{t(L, "docFind")}</button>
         </form>
       </div>
@@ -84,7 +86,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
           )
         ) : (
           <ul className="list">
-            {docs.map((d) => {
+            {docs.slice(from, to).map((d) => {
               const k = docKind(d);
               const due = isReviewDue(d, today);
               return (
@@ -122,6 +124,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
             })}
           </ul>
         )}
+        <Pager page={page} pages={pages} total={docs.length} labels={pagerLabels(L)} href={(n) => urlWith("/docs", { s, q: query, p: n })} />
       </section>
     </>
   );

@@ -32,7 +32,7 @@ export default async function NewKorgauPage({ params }: { params: Promise<{ id: 
   const no = t(L, "noShort");
   return (
     <div className="form-wrap">
-      <Link href={`/workers/${w.id}`} className="link" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{w.fullName}</Link>
+      <Link href={`/workers/${w.id}`} className="link back-m" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{w.fullName}</Link>
       <PageHeader title={`${t(L, "kgNew")} «Қорғау»`} sub={t(L, "kgSub")} />
       <ActionForm action={createKorgauAction}>
         <input type="hidden" name="workerId" value={w.id} />
@@ -75,7 +75,7 @@ export default async function NewKorgauPage({ params }: { params: Promise<{ id: 
           <YesNo name="fixed" label={t(L, "kgFixed")} yes={yes} no={no} />
           <label className="field"><span>{t(L, "kgScan")}</span><input type="file" name="scan" accept="image/*,application/pdf" /></label>
         </section>
-        <button className="btn wide">{t(L, "kgSave")}</button>
+        <button className="btn wide submit">{t(L, "kgSave")}</button>
       </ActionForm>
     </div>
   );

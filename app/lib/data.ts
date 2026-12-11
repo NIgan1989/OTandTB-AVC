@@ -3,7 +3,7 @@ import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
   canManageWorkers, workerCertStates, worstState, type CertState,
   canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canSeePermit, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
-  type Actor, type BriefingType, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type PermitStep, type Role, type Status,
+  type Actor, type BriefingType, type FeedbackStatus, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type PermitStep, type Role, type Status,
 } from "./rules";
 
 export interface Org {
@@ -970,6 +970,51 @@ export async function listKorgau(workerId: number): Promise<Korgau[]> {
     [workerId]
   );
   return rows.map(toKorgau);
+}
+
+// ---------- Замечания по проекту ----------
+
+export interface Feedback {
+  id: number;
+  userId: number;
+  authorName: string;
+  authorRole: string;
+  orgName: string;
+  page: string;
+  description: string;
+  status: FeedbackStatus;
+  reply: string;
+  prUrl: string;
+  createdAt: string;
+  updatedAt: string;
+  files: { id: string; mime: string }[];
+}
+
+/** Замечания, новые сверху. Без проверки доступа: страница и закрытый API проверяют его сами. */
+export async function listFeedback(statuses?: FeedbackStatus[]): Promise<Feedback[]> {
+  const rows = await q(
+    `SELECT f.*, u.name AS author_name, u.role AS author_role, o.name AS org_name
+     FROM feedback f JOIN users u ON u.id = f.user_id JOIN org o ON o.id = u.org_id
+     ORDER BY f.id DESC`
+  );
+  const files = await q<{ id: string; feedback_id: number; mime: string }>("SELECT id, feedback_id, mime FROM feedback_file ORDER BY id");
+  return rows
+    .map((r) => ({
+      id: r.id as number,
+      userId: r.user_id as number,
+      authorName: r.author_name as string,
+      authorRole: r.author_role as string,
+      orgName: r.org_name as string,
+      page: r.page as string,
+      description: r.description as string,
+      status: r.status as FeedbackStatus,
+      reply: r.reply as string,
+      prUrl: r.pr_url as string,
+      createdAt: r.created_at as string,
+      updatedAt: r.updated_at as string,
+      files: files.filter((f) => f.feedback_id === r.id).map((f) => ({ id: f.id, mime: f.mime })),
+    }))
+    .filter((f) => !statuses || statuses.includes(f.status));
 }
 
 // ---------- База инструкций заказчика ----------

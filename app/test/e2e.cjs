@@ -140,7 +140,13 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await orgCard.locator("summary").click();
   await orgCard.locator('input[name="name"]').fill("ТОО «Проверка»");
   await orgCard.locator("button.btn", { hasText: "Добавить" }).click();
+  await tb.waitForSelector("text=Сохранено");
+  // Справочник разбит на вкладки и страницы: новая организация находится поиском
+  await tb.goto(BASE + "/lists?q=" + encodeURIComponent("Проверка"));
   await tb.waitForSelector("td:has-text('ТОО «Проверка»')");
+  await tb.goto(BASE + "/lists?tab=users");
+  // На телефоне таблица показана карточками: заголовок столбца стоит подписью у каждой ячейки
+  await tb.waitForSelector("td[data-label='Логин']");
   await pto.goto(BASE + "/items/new");
   assert.ok(await pto.locator("option", { hasText: "ТОО «Проверка»" }).count());
 
@@ -262,7 +268,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal((await mech.goto(url + "/act")).status(), 404);
 
   // 12. Заявки на огневые: субподрядчик подаёт, ТБ видит сводку, другие организации не видят
-  await sub.goto(BASE + "/hotworks");
+  await sub.goto(BASE + "/hotworks?tab=new");
   await sub.fill('input[name="place"]', "Р-н УПВ, а/д № 15");
   await sub.fill('input[name="responsible"]', "Исайкин");
   await sub.locator("form", { has: sub.locator('input[name="place"]') }).locator("button.btn.wide").click();
