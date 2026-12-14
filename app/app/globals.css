@@ -129,6 +129,7 @@ a.avatar:active { transform: scale(.94); }
   }
   .side-link:hover { background: var(--hover); color: var(--ink); }
   .side-link.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .side-link .count { margin-left: auto; }
   .side-link.on::before { content: ""; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--brand); }
   .side-user {
     display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; text-decoration: none; border: 1px solid var(--line);
