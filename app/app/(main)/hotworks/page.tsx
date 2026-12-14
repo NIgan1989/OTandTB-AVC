@@ -34,7 +34,7 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader className="noprint" title={t(L, "hotTitle")} sub={t(L, "hotSub")} />
+      <PageHeader className="noprint" title={t(L, "navHot")} hint={t(L, "hotSub")} />
       <div className="noprint">
         <SubTabs active={tab} label={t(L, "hotTitle")} tabs={[
           { key: "day", href: date === today ? "/hotworks" : `/hotworks?date=${date}`, label: t(L, "hotTabDay"), count: list.length, icon: CalendarDays },

@@ -16,7 +16,7 @@ export default async function NewBriefingPage() {
   const today = todayKz();
   return (
     <div className="form-wrap">
-      <PageHeader title={t(L, "brNew")} sub={t(L, "brNewSub")} />
+      <PageHeader title={t(L, "brNew")} hint={t(L, "brNewSub")} />
       <section className="card">
         <h2>{t(L, "brProcedure")}</h2>
         <ol style={{ margin: 0, paddingLeft: 20 }}>

@@ -1,21 +1,37 @@
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
+import { Info, type LucideIcon } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import { CountUp } from "./CountUp";
 
-/** Шапка страницы: заголовок, пояснение и кнопки действий справа. */
+/**
+ * Шапка страницы: короткий заголовок и кнопки действий справа.
+ * sub: короткая строка по делу (организация, дата, вид наряда), видна всегда.
+ * hint: пояснение «что это за раздел»; спрятано под значок ⓘ рядом с заголовком и раскрывается по нажатию,
+ * чтобы длинный текст не занимал первый экран.
+ */
 export function PageHeader({
-  title, sub, children, className = "",
+  title, sub, hint, children, className = "",
 }: {
   title: React.ReactNode;
   sub?: React.ReactNode;
+  hint?: string;
   children?: React.ReactNode;
   className?: string;
 }) {
   return (
     <header className={`ph ${className}`}>
       <div className="ph-text">
-        <h1>{title}</h1>
+        {hint ? (
+          <details className="ph-hint">
+            <summary>
+              <h1>{title}</h1>
+              <span className="ph-hint-btn" title={hint}><Info size={18} strokeWidth={2} aria-hidden /><span className="sr-only">ⓘ</span></span>
+            </summary>
+            <p className="ph-sub">{hint}</p>
+          </details>
+        ) : (
+          <h1>{title}</h1>
+        )}
         {sub && <p className="ph-sub">{sub}</p>}
       </div>
       {children && <div className="ph-actions">{children}</div>}

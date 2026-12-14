@@ -18,7 +18,7 @@ export default async function FeedbackPage() {
   const list = await listFeedback();
   return (
     <>
-      <PageHeader title={t(L, "fbTitle")} sub={t(L, "fbSub")} />
+      <PageHeader title={t(L, "navFeedback")} hint={t(L, "fbSub")} />
       <div className="grid-main">
         <section className="card">
           <h2>{t(L, "fbList")}</h2>

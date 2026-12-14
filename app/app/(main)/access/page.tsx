@@ -121,7 +121,7 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title={t(L, "accTitle")} sub={t(L, "accSub")}>
+      <PageHeader title={t(L, "accTitle")} hint={t(L, "accSub")}>
         <Link href="/lists?tab=users" className="btn ghost small">{t(L, "navLists")}</Link>
       </PageHeader>
 

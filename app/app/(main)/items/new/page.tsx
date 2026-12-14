@@ -18,7 +18,7 @@ export default async function NewItemPage() {
   const mayIssue = u.role === "ADMIN" || (u.role === "TB" && u.orgKind === "GROUP_COMPANY");
   return (
     <div className="form-wrap">
-      <PageHeader title={t(L, "reportViolation")} sub={t(L, "newItemSub")} />
+      <PageHeader title={t(L, "reportViolation")} hint={t(L, "newItemSub")} />
       <ActionForm action={createItemAction}>
         <section className="card">
           <div className="field">

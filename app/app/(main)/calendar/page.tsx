@@ -72,7 +72,7 @@ export default async function CalendarPage({
 
   return (
     <>
-      <PageHeader title={t(L, "calTitle")} sub={t(L, "calSub")}>
+      <PageHeader title={t(L, "navCalendar")} hint={t(L, "calSub")}>
         {reports && (
           <Link href={urlWith("/reports", { tab: "att", from, to })} className="btn ghost small"><BarChart3 size={16} aria-hidden />{t(L, "navReports")}</Link>
         )}

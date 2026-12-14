@@ -359,7 +359,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   // Основание предписания выбирается из базы
   await tbDesk.goto(BASE + "/items/new");
   await tbDesk.selectOption('select[name="categoryId"]', { label: "Пожарная безопасность" });
-  await tbDesk.locator("details summary").first().click();
+  await tbDesk.locator("details:not(.ph-hint) summary").first().click();
   await tbDesk.locator(".basis-pick select").selectOption("ИОТ-015-2024 «Инструкция по охране труда при работах на высоте»");
   assert.equal(await tbDesk.inputValue('textarea[name="basis"]'), "ИОТ-015-2024 «Инструкция по охране труда при работах на высоте»");
   // Читают все, пополняет только ТБ

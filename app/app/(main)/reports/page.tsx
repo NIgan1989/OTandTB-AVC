@@ -58,7 +58,7 @@ export default async function ReportsPage({
 
   return (
     <>
-      <PageHeader className="noprint" title={t(L, "navReports")} sub={t(L, "rpSub")}>
+      <PageHeader className="noprint" title={t(L, "navReports")} hint={t(L, "rpSub")}>
         {canManageLists(u) && <Link href="/access" className="btn ghost small"><KeyRound size={16} aria-hidden />{t(L, "accTitle")}</Link>}
       </PageHeader>
 

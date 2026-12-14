@@ -43,7 +43,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const isStatus = (STATUSES as string[]).includes(f);
   return (
     <>
-      <PageHeader title={t(L, "navItems")} sub={t(L, "itemsSub")}>
+      <PageHeader title={t(L, "navItems")} hint={t(L, "itemsSub")}>
         <Link href="/items/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "navNew")}</Link>
       </PageHeader>
       {/* На телефоне срезы и статусы одной строкой значков со счётчиками вместо выпадающего списка. */}

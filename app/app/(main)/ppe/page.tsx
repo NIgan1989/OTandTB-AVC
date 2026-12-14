@@ -30,7 +30,7 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={t(L, "ppeTitle")} sub={t(L, "ppeSub")} />
+      <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
       <PpeTabs active="stock" L={L} ppe={ppe} issues={issues.length} />
 
       <div className="stats tight">
