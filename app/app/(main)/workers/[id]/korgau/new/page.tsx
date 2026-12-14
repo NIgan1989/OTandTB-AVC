@@ -34,7 +34,7 @@ export default async function NewKorgauPage({ params }: { params: Promise<{ id: 
   return (
     <div className="form-wrap">
       <Link href={`/workers/${w.id}`} className="link back-m" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{w.fullName}</Link>
-      <PageHeader title={`${t(L, "kgNew")} «Қорғау»`} sub={t(L, "kgSub")} />
+      <PageHeader title={`${t(L, "kgNew")} «Қорғау»`} hint={t(L, "kgSub")} />
       <ActionForm action={createKorgauAction}>
         <input type="hidden" name="workerId" value={w.id} />
         <section className="card">

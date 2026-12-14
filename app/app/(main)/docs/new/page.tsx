@@ -18,7 +18,7 @@ export default async function NewDocPage({ searchParams }: { searchParams: Promi
   return (
     <div className="form-wrap">
       <p className="back"><Link href="/docs">{t(L, "navDocs")}</Link></p>
-      <PageHeader title={t(L, "docAdd")} sub={t(L, "docNewSub")} />
+      <PageHeader title={t(L, "docAdd")} hint={t(L, "docNewSub")} />
       <ActionForm action={createDocAction}>
         <section className="card">
           <DocFields lang={L} sections={sections} defaultSection={Number.isInteger(s) ? s : undefined} />

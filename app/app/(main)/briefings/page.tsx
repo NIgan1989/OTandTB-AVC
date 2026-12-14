@@ -23,7 +23,7 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
   const { page, pages, from, to } = pageOf(sp.p, list.length);
   return (
     <>
-      <PageHeader title={t(L, "navBriefings")} sub={t(L, "brSub")}>
+      <PageHeader title={t(L, "navBriefings")} hint={t(L, "brSub")}>
         <Link href="/briefings/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "brNew")}</Link>
       </PageHeader>
 

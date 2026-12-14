@@ -150,6 +150,18 @@ a.avatar:active { transform: scale(.94); }
 .ph h1 { margin: 0; font-size: 22px; }
 .ph-sub { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
 .ph-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Пояснение к разделу спрятано под значок ⓘ рядом с заголовком. */
+.ph-hint > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; max-width: 100%; padding: 0; min-height: 0; color: inherit; font: inherit; }
+.ph-hint > summary::-webkit-details-marker { display: none; }
+.ph-hint > summary::before { content: none; display: none; }
+.ph-hint[open] > summary { margin-bottom: 0; }
+.ph-hint-btn {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); transition: background .15s, color .15s;
+}
+.ph-hint > summary:hover .ph-hint-btn, .ph-hint[open] .ph-hint-btn { color: var(--brand); background: var(--brand-soft); }
+.ph-hint > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+.ph-hint[open] > .ph-sub { padding: 10px 12px; border-radius: 12px; background: var(--brand-soft); color: var(--ink); max-width: 640px; }
 .eyebrow { font: 600 11.5px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--brand); margin-bottom: 8px; }
 @media (min-width: 900px) { .ph h1 { font-size: 26px; } .ph { margin-bottom: 24px; } }
 

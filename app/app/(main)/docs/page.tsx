@@ -43,7 +43,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
   const active = all.filter((d) => !d.archived);
   return (
     <>
-      <PageHeader title={t(L, "navDocs")} sub={t(L, "docsSub")}>
+      <PageHeader title={t(L, "navDocs")} hint={t(L, "docsSub")}>
         {manage && (
           <>
             <Link href="/lists?tab=docs" className="btn ghost small"><Settings2 size={16} aria-hidden />{t(L, "docSections")}</Link>

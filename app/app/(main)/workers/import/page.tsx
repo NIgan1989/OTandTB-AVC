@@ -25,7 +25,7 @@ export default async function ImportWorkersPage() {
   ];
   return (
     <div className="form-wrap">
-      <PageHeader title={t(L, "wkImport")} sub={t(L, "wkImportSub")} />
+      <PageHeader title={t(L, "wkImport")} hint={t(L, "wkImportSub")} />
 
       <ol className="steps">
         <li>

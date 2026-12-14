@@ -58,7 +58,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={t(L, "navWorkers")} sub={t(L, "wkSub")}>
+      <PageHeader title={t(L, "navWorkers")} hint={t(L, "wkSub")}>
         <Link href="/workers/import" className="btn ghost small"><FileSpreadsheet size={16} aria-hidden />{t(L, "wkImport")}</Link>
         <Link href="/workers/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "wkAdd")}</Link>
       </PageHeader>

@@ -16,7 +16,7 @@ export default async function NewWorkerPage() {
   const profs = await listProfessions();
   return (
     <div className="form-wrap">
-      <PageHeader title={t(L, "wkAdd")} sub={t(L, "wkSub")} />
+      <PageHeader title={t(L, "wkAdd")} hint={t(L, "wkSub")} />
       <ActionForm action={createWorkerAction}>
         <section className="card">
           <label className="field">

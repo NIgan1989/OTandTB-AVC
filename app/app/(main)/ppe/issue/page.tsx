@@ -15,7 +15,7 @@ export default async function PpeIssuePage({ searchParams }: { searchParams: Pro
   const recent = issues.slice(0, 6);
   return (
     <>
-      <PageHeader title={t(L, "ppeTitle")} sub={t(L, "ppeSub")} />
+      <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
       <PpeTabs active="issue" L={L} ppe={ppe} issues={issues.length} />
       <div className="ppe-issue">
         <section className="card">

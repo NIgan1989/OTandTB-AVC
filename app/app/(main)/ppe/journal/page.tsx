@@ -20,7 +20,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
   };
   return (
     <>
-      <PageHeader title={t(L, "ppeTitle")} sub={t(L, "ppeSub")} />
+      <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
       <PpeTabs active="journal" L={L} ppe={ppe} issues={issues.length} />
       <section className="card">
         <h2>{t(L, "ppeIssuedList")}: {rows.length}</h2>

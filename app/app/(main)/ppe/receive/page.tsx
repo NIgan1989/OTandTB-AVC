@@ -10,7 +10,7 @@ export default async function PpeReceivePage({ searchParams }: { searchParams: P
   const pre = Number((await searchParams).ppe) || undefined;
   return (
     <>
-      <PageHeader title={t(L, "ppeTitle")} sub={t(L, "ppeSub")} />
+      <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
       <PpeTabs active="receive" L={L} ppe={ppe} issues={issues.length} />
       <div className="ppe-forms">
         {ppe.length > 0 && (

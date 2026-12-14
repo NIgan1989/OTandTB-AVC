@@ -97,7 +97,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title={t(L, "navLists")} sub={t(L, "listsSub")}>
+      <PageHeader title={t(L, "navLists")} hint={t(L, "listsSub")}>
         <Link href="/access" className="btn ghost small"><KeyRound size={16} aria-hidden />{t(L, "accTitle")}</Link>
       </PageHeader>
       <SubTabs active={tab} label={t(L, "navLists")} tabs={[

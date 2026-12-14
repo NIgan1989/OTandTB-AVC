@@ -26,7 +26,7 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={t(L, "permTitle")} sub={t(L, "permSub")}>
+      <PageHeader title={t(L, "permTitle")} hint={t(L, "permSub")}>
         <Link href={newHref} className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "permNew")}</Link>
       </PageHeader>
       {PERMIT_READY.length > 1 && <div className="tabs" role="tablist">
