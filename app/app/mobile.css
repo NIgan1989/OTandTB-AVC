@@ -188,8 +188,8 @@ a, button, label, summary, .chip span, .tab, .fab { touch-action: manipulation; 
 /* ---------- Концепт мобильной версии (одобрен 2026-12-11) ----------
    Ничего не повторяется, значки вместо подписей:
    - нижняя панель только из значков, центральная кнопка зависит от раздела (в форме это «отправить»);
-   - профиль только по аватару, колокольчик ведёт к делам «мне на решение»;
-   - второстепенные действия страницы в меню «⋯» верхней строки;
+   - «Задачи» (стартовая страница) с числом дел и профиль-аватар в нижней панели;
+   - действия страницы и остальные разделы в одном меню «⋯» верхней строки;
    - вкладки и фильтры значками со счётчиками, «Ещё» сеткой значков. */
 .tab-ico { flex: none; }
 .mtop-end { display: flex; align-items: center; gap: 4px; flex: none; }
@@ -198,11 +198,15 @@ a, button, label, summary, .chip span, .tab, .fab { touch-action: manipulation; 
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none;
 }
 .mtop-ib:active { background: var(--hover); }
-.mtop-badge {
-  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; border: 2px solid #fff;
+.mtop-ib.on { color: var(--brand); background: var(--brand-soft); }
+.tab { position: relative; }
+.tab-badge {
+  position: absolute; top: 4px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; border: 2px solid #fff;
   background: var(--brand); color: #fff; font: 700 11px/14px var(--head); text-align: center;
 }
-.mtop-end .avatar { margin-left: 4px; }
+.avatar.tab-av { width: 28px; height: 28px; font-size: 11px; }
+.tab.on .avatar.tab-av { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brand); }
+.sheet-actions { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 button.sheet-link { width: 100%; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .sheet-ico { display: inline-flex; flex: none; color: var(--muted); }
 .sheet-ico svg { width: 20px; height: 20px; }
@@ -219,8 +223,8 @@ button.sheet-link { width: 100%; border: 0; background: none; color: inherit; te
 @media (max-width: 899px) {
   .phone-hide, .stats.dup { display: none !important; }
 
-  /* Верхняя строка: в разделе заголовок при прокрутке встаёт слева, справа колокольчик и аватар. */
-  .mtop.root .mtop-title { left: max(16px, env(safe-area-inset-left)); right: 140px; text-align: left; }
+  /* Верхняя строка: в разделе заголовок при прокрутке встаёт слева, справа кнопка «⋯». */
+  .mtop.root .mtop-title { left: max(16px, env(safe-area-inset-left)); right: 64px; text-align: left; }
 
   /* Нижняя панель: только значки. */
   .tabbar .tab { gap: 0; }

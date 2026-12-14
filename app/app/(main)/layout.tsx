@@ -31,7 +31,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   if (canManageLists(u)) items.push({ href: "/lists", label: t(L, "navLists"), icon: "lists" });
   if (canUseFeedback(u)) items.push({ href: "/feedback", label: t(L, "navFeedback"), icon: "feedback" });
   items.push({ href: "/profile", label: t(L, "navProfile"), icon: "profile" });
-  // Колокольчик в верхней строке телефона: сколько дел ждут действия пользователя.
+  // Число на значке «Задачи»: сколько дел ждут действия пользователя.
   const mine = (await listItems(u)).filter((i) => needsMyAction(u, i)).length;
   return (
     <div className="shell" lang={L}>
@@ -48,7 +48,6 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         backLabel={t(L, "back")}
         user={{ name: u.name, org: u.orgName, initials: initials(u.name) }}
         mine={mine}
-        mineLabel={t(L, "mine")}
         actionsLabel={t(L, "pageActions")}
       />
       <main>{children}</main>

@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, ChevronLeft, EllipsisVertical, X } from "lucide-react";
+import { ChevronLeft, Ellipsis, X } from "lucide-react";
+import type { NavItem } from "@/components/Nav";
+import { ICONS } from "@/components/navIcons";
 
 // Номер текущей записи истории внутри приложения. Хранится в самой записи истории,
 // поэтому переход назад возвращает прежний номер. Ноль: дальше назад только чужая страница.
@@ -22,7 +24,8 @@ function historyIndex(): number {
 
 /**
  * Верхняя строка на телефоне, как в приложениях iOS и Android.
- * В разделах: логотип и аватар. Во вложенных страницах: кнопка «назад».
+ * В разделах: логотип, во вложенных страницах: кнопка «назад». Справа одна кнопка «⋯»:
+ * действия страницы и остальные разделы. Профиль и «Задачи» живут в нижней панели.
  * Когда крупный заголовок страницы уходит вверх при прокрутке, его текст появляется в строке.
  */
 interface PageAction { el: HTMLElement; label: string; svg: string }
@@ -51,15 +54,14 @@ function collectActions(): PageAction[] {
 }
 
 export function MobileTop({
-  roots, appName, backLabel, user, mine, labels,
+  roots, appName, backLabel, sections, labels,
 }: {
   roots: string[];
   appName: string;
   backLabel: string;
-  user: { name: string; initials: string };
-  /** Сколько дел ждут действия пользователя: число на колокольчике. */
-  mine: number;
-  labels: { mine: string; more: string; close: string };
+  /** Разделы, которых нет в нижней панели: плитками в меню «⋯». */
+  sections: NavItem[];
+  labels: { more: string; actions: string; close: string };
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -122,6 +124,27 @@ export function MobileTop({
     };
   }, [path]);
 
+  // Меню закрывается и смахиванием вниз, как в приложениях.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => { drag.current = { y: e.touches[0].clientY, dy: 0 }; };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!drag.current || !sheetRef.current) return;
+    drag.current.dy = Math.max(0, e.touches[0].clientY - drag.current.y);
+    sheetRef.current.style.transition = "none";
+    sheetRef.current.style.transform = `translateY(${drag.current.dy}px)`;
+  };
+  const onTouchEnd = () => {
+    const el = sheetRef.current;
+    const dy = drag.current?.dy ?? 0;
+    drag.current = null;
+    if (!el) return;
+    el.style.transition = "";
+    el.style.transform = "";
+    if (dy > 80) setMenu(false);
+  };
+  const isOn = (href: string) => path === href || path.startsWith(href + "/");
+
   const goBack = (e: React.MouseEvent) => {
     if (idx > 0) {
       e.preventDefault();
@@ -144,44 +167,72 @@ export function MobileTop({
       )}
       <div className="mtop-title" aria-hidden={!shown}>{title}</div>
       <div className="mtop-end">
-        {actions.length > 0 && (
-          <button type="button" className="mtop-ib" aria-label={labels.more} title={labels.more} aria-expanded={menu} onClick={() => setMenu(true)}>
-            <EllipsisVertical size={22} aria-hidden />
+        {(actions.length > 0 || sections.length > 0) && (
+          <button
+            type="button"
+            className={`mtop-ib ${sections.some((x) => isOn(x.href)) ? "on" : ""}`}
+            aria-label={labels.more}
+            title={labels.more}
+            aria-expanded={menu}
+            onClick={() => setMenu(true)}
+          >
+            <Ellipsis size={22} aria-hidden />
           </button>
-        )}
-        {isRoot && (
-          <>
-            <Link href="/items?f=mine" className="mtop-ib" aria-label={`${labels.mine}: ${mine}`} title={labels.mine}>
-              <Bell size={21} aria-hidden />
-              {mine > 0 && <span className="mtop-badge" aria-hidden>{mine > 99 ? "99+" : mine}</span>}
-            </Link>
-            <Link href="/profile" className="avatar" aria-label={user.name}>{user.initials}</Link>
-          </>
         )}
       </div>
       {menu && createPortal(
         <div className="sheet-wrap" onClick={() => setMenu(false)}>
-          <div className="sheet" role="dialog" aria-label={labels.more} onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={sheetRef}
+            className="sheet"
+            role="dialog"
+            aria-label={labels.more}
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
+            onClick={(e) => {
+              e.stopPropagation();
+              // Нажатие на раздел сразу закрывает меню, не дожидаясь загрузки страницы.
+              if ((e.target as Element).closest("a")) setMenu(false);
+            }}
+          >
             <div className="sheet-head">
               <b>{labels.more}</b>
               <button type="button" className="icon-btn" aria-label={labels.close} onClick={() => setMenu(false)}>
                 <X size={20} aria-hidden />
               </button>
             </div>
-            {actions.map((a, i) => (
-              <button
-                key={i}
-                type="button"
-                className="sheet-link"
-                onClick={() => {
-                  setMenu(false);
-                  a.el.click();
-                }}
-              >
-                <span className="sheet-ico" aria-hidden dangerouslySetInnerHTML={{ __html: a.svg }} />
-                <span>{a.label}</span>
-              </button>
-            ))}
+            {actions.length > 0 && (
+              <div className="sheet-actions" role="group" aria-label={labels.actions}>
+                {actions.map((a, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className="sheet-link"
+                    onClick={() => {
+                      setMenu(false);
+                      a.el.click();
+                    }}
+                  >
+                    <span className="sheet-ico" aria-hidden dangerouslySetInnerHTML={{ __html: a.svg }} />
+                    <span>{a.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {sections.length > 0 && (
+              <div className="more-grid">
+                {sections.map((it) => {
+                  const I = ICONS[it.icon];
+                  return (
+                    <Link key={it.href} href={it.href} className={`more-tile ${isOn(it.href) ? "on" : ""}`} aria-current={isOn(it.href) ? "page" : undefined}>
+                      <span className="more-ico" aria-hidden><I size={24} strokeWidth={1.9} /></span>
+                      <span className="more-label">{it.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>,
         document.body,

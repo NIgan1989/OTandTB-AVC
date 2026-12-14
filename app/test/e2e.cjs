@@ -156,7 +156,10 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await ruk.locator("button", { hasText: "Қазақша" }).click();
   await ruk.waitForSelector("text=Менің қолым");
   await ruk.goto(BASE + "/");
-  assert.match(await ruk.textContent("main"), /Санаттар бойынша/);
+  // Сводки больше нет: сотрудник группы начинает со «Кіріс» (входящие на решение), таблица по организациям во вкладке.
+  assert.match(await ruk.textContent("main h1"), /Кіріс/);
+  await ruk.goto(BASE + "/?tab=orgs");
+  assert.match(await ruk.textContent("main"), /ТОО «ГидТек»/);
   await ruk.screenshot({ path: path.join(SHOTS, "4-dashboard-kk.png"), fullPage: true });
   await tb.goto(BASE + "/");
   await tb.screenshot({ path: path.join(SHOTS, "5-home-mobile.png"), fullPage: true });
@@ -287,13 +290,14 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   // 13. Линейный руководитель подрядчика: видит предписания своей организации и свой профиль с коллегами
   const submaster = await session("submaster");
   assert.equal((await submaster.goto(url)).status(), 200);
-  // На телефоне лишние разделы спрятаны в «Ещё», профиль открывается и по аватару
+  // Подрядчик начинает со своих предписаний; на телефоне остальные разделы в «⋯» наверху, профиль в нижней панели
   await submaster.goto(BASE + "/");
-  await submaster.click(".tabbar button.tab");
+  assert.match(await submaster.textContent("main h1"), /Мои предписания/);
+  await submaster.click(".mtop-end button.mtop-ib");
   await submaster.click('.sheet a[href="/hotworks"]');
   await submaster.waitForURL(BASE + "/hotworks");
   assert.equal(await submaster.locator(".sheet").count(), 0);
-  await submaster.click('.mtop a[href="/profile"]');
+  await submaster.click('.tabbar a[href="/profile"]');
   await submaster.waitForURL(BASE + "/profile");
   const prof = await submaster.textContent("main");
   assert.match(prof, /Линейный руководитель\s*ТОО «ГидТек»/);
