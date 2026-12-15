@@ -595,9 +595,9 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
             </section>
           )}
 
-          {(canReturnPermit(u, p, signed) || canCancelPermit(u, p)) && (
+          {((!p.legacy && canReturnPermit(u, p, signed)) || canCancelPermit(u, p)) && (
             <section className="card">
-              {canReturnPermit(u, p, signed) && (
+              {(!p.legacy && canReturnPermit(u, p, signed)) && (
                 <details>
                   <summary><Undo2 size={16} aria-hidden /> {t(L, "permReturn")}</summary>
                   <p className="hint">{t(L, "permReturnHint")}</p>

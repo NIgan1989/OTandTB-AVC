@@ -1391,18 +1391,24 @@ export async function createPermitAction(_: FormState, fd: FormData): Promise<Fo
   if (!companyId) return err(u, "noAccess");
   const now = nowKz();
   if (old) {
-    await tx(async (query) => {
+    // Наряд могли выдать или допустить, пока его исправляли: проверяем это под блокировкой строки и ничего не меняем.
+    const done = await tx(async (query) => {
+      const [cur] = await query<{ status: string }>("SELECT status FROM permit WHERE id = ? FOR UPDATE", [old.id]);
+      const [iss] = await query("SELECT 1 FROM permit_sign WHERE permit_id = ? AND step = 'ISSUER'", [old.id]);
+      if (cur?.status !== "DRAFT" || iss) return false;
       await query(
         `UPDATE permit SET org_id = ?, company_id = ?, producer_name = ?, producer_info = ?, admitter_name = ?, admitter_position = ?,
            manager_name = ?, manager_position = ?, issuer_name = ?, issuer_position = ?, data = ?,
            scheme_id = COALESCE(?, scheme_id), scheme_mime = COALESCE(?, scheme_mime)
-         WHERE id = ? AND status = 'DRAFT'`,
+         WHERE id = ?`,
         [org.id, companyId, people.producerName, people.producerInfo, people.admitterName, people.admitterPosition,
           people.managerName, people.managerPosition, people.issuerName, people.issuerPosition, JSON.stringify(data),
           stored?.id ?? null, stored?.mime ?? null, old.id]
       );
-      await query("DELETE FROM permit_sign WHERE permit_id = ? AND step <> 'ISSUER'", [old.id]);
+      await query("DELETE FROM permit_sign WHERE permit_id = ?", [old.id]);
+      return true;
     });
+    if (!done) return err(u, "permStepNotNow");
     redirect(`/permits/${old.id}`);
   }
   const id = await tx(async (query) => {
@@ -1478,6 +1484,9 @@ export async function signPermitAction(_: FormState, fd: FormData): Promise<Form
     : AGREE_STEPS.includes(step) && !p.legacy ? p.extra.approvals[AGREE_STEPS.indexOf(step)] : "";
   const now = nowKz();
   const ok = await tx(async (query) => {
+    // Та же блокировка, что при исправлении и возврате: подпись не ляжет на наряд, который в этот момент меняют.
+    const [cur] = await query<{ status: string }>("SELECT status FROM permit WHERE id = ? FOR UPDATE", [p.id]);
+    if (cur?.status !== p.status) return false;
     const ins = await query(
       `INSERT INTO permit_sign (permit_id, step, full_name, position, note, signature, user_id, signed_at)
        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (permit_id, step) DO NOTHING RETURNING id`,
@@ -1502,17 +1511,24 @@ export async function returnPermitAction(_: FormState, fd: FormData): Promise<Fo
   const p = await permitForWork(u, fd);
   if (!p) return err(u, "noAccess");
   const parts = await getPermitParts(p.id);
-  if (!canReturnPermit(u, p, new Set(parts.sign.keys()))) return err(u, "permStepNotNow");
+  // Прежние наряды (до новых правил) выдаются при оформлении, их нельзя вернуть: выдать заново было бы нечем.
+  if (p.legacy || !canReturnPermit(u, p, new Set(parts.sign.keys()))) return err(u, "permStepNotNow");
   const reason = str(fd, "reason", 1000);
   if (!reason) return err(u, "permReturnReason");
   const [row] = await q<{ data: string }>("SELECT data FROM permit WHERE id = ?", [p.id]);
   let data: Record<string, unknown> = {};
   try { data = JSON.parse(row?.data ?? "{}"); } catch { /* пусто */ }
   data.returned = { reason, by: u.name, at: nowKz() };
-  await tx(async (query) => {
-    await query("UPDATE permit SET data = ? WHERE id = ? AND status = 'DRAFT'", [JSON.stringify(data), p.id]);
+  // Записи Приложения Д относятся к прежней редакции наряда: после исправления их вносят заново.
+  const done = await tx(async (query) => {
+    const [cur] = await query<{ status: string }>("SELECT status FROM permit WHERE id = ? FOR UPDATE", [p.id]);
+    if (cur?.status !== "DRAFT") return false;
+    await query("UPDATE permit SET data = ? WHERE id = ?", [JSON.stringify(data), p.id]);
     await query("DELETE FROM permit_sign WHERE permit_id = ?", [p.id]);
+    await query("DELETE FROM permit_annex WHERE permit_id = ?", [p.id]);
+    return true;
   });
+  if (!done) return err(u, "permStepNotNow");
   revalidatePath(`/permits/${p.id}`);
   return { ok: t(u.lang, "permReturned") };
 }
