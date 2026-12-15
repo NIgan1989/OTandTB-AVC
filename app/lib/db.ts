@@ -291,6 +291,29 @@ CREATE TABLE IF NOT EXISTS permit_shift (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS permit_shift_permit ON permit_shift(permit_id);
+-- Приложение к наряду-допуску (Приложение Д) для огневых и газоопасных работ: одна строка на запись любого из пяти пунктов.
+CREATE TABLE IF NOT EXISTS permit_annex (
+  id SERIAL PRIMARY KEY,
+  permit_id INTEGER NOT NULL REFERENCES permit(id),
+  kind TEXT NOT NULL CHECK (kind IN ('AIR','EXTEND','WARN','CONTROL','FIRE')),
+  at TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',
+  signature TEXT NOT NULL,
+  signature2 TEXT,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS permit_annex_permit ON permit_annex(permit_id);
+-- Файлы к наряду кроме схемы: матрица изоляции источников энергии и скан подписанного бумажного экземпляра.
+CREATE TABLE IF NOT EXISTS permit_file (
+  id TEXT PRIMARY KEY,
+  permit_id INTEGER NOT NULL REFERENCES permit(id),
+  kind TEXT NOT NULL CHECK (kind IN ('ISOLATION','SCAN')),
+  mime TEXT NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS permit_file_permit ON permit_file(permit_id);
 CREATE TABLE IF NOT EXISTS doc_section (
   id SERIAL PRIMARY KEY,
   name_ru TEXT NOT NULL,

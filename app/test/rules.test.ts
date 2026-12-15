@@ -259,6 +259,8 @@ test("срок пересмотра документа", () => {
 // ---------- Наряды-допуски ----------
 import {
   canWritePermit, canWritePermitFor, canSeePermit, canCancelPermit, canWorkOnPermit, canSignPermitStep, canAddPermitMember, canAddPermitShift,
+  requiredApprovers, needsAnnex, minCrew, permitPaused, permitRoleConflict, permitIssueBlockers, permitStage, annexMissing, canAddAnnex,
+  canEditPermit, canReturnPermit,
   type PermitRef, type PermitStep,
 } from "../lib/rules.ts";
 
@@ -306,7 +308,8 @@ test("наряд ведут только пока он не закрыт", () =>
 
 test("порядок подписей в наряде как в бланке", () => {
   const s = (...x: PermitStep[]) => new Set<PermitStep>(x);
-  assert.equal(canSignPermitStep("ISSUER", "DRAFT", s(), 0), false);
+  assert.equal(canSignPermitStep("ISSUER", "DRAFT", s(), 0), true);
+  assert.equal(canSignPermitStep("ISSUER", "DRAFT", s("ISSUER"), 0), false);
   assert.equal(canSignPermitStep("ADMIT", "DRAFT", s("ISSUER"), 0), true);
   assert.equal(canSignPermitStep("ADMIT", "DRAFT", s("ISSUER", "ADMIT"), 0), false);
   assert.equal(canSignPermitStep("PRODUCER", "DRAFT", s("ISSUER"), 0), false);
@@ -315,7 +318,9 @@ test("порядок подписей в наряде как в бланке", (
   assert.equal(canSignPermitStep("START", "OPEN", s("ISSUER", "ADMIT", "PRODUCER"), 3), true);
   assert.equal(canSignPermitStep("ACCEPT", "OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START"), 3), false);
   assert.equal(canSignPermitStep("ACCEPT", "OPEN", s("ISSUER", "ADMIT", "PRODUCER", "START", "HANDOVER"), 3), true);
-  assert.equal(canSignPermitStep("AGREE2", "DRAFT", s("ISSUER"), 0), false);
+  assert.equal(canSignPermitStep("AGREE2", "DRAFT", s("ISSUER"), 0), true);
+  assert.equal(canSignPermitStep("AGREE2", "OPEN", s("ISSUER", "ADMIT"), 0), false);
+  assert.equal(canSignPermitStep("START", "OPEN", s("ISSUER", "ADMIT", "PRODUCER"), 2, 3), false);
   assert.equal(canSignPermitStep("MANAGER", "CLOSED", s("ISSUER"), 0), false);
   assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT")), false);
   assert.equal(canAddPermitMember("OPEN", s("ISSUER", "ADMIT", "PRODUCER")), true);
@@ -330,4 +335,53 @@ test("заявку на регистрацию рассматривает адм
   assert.equal(canReviewSignup(tbGroup, 1), true);
   assert.equal(canReviewSignup(subMgr, 1), false);
   assert.equal(canReviewSignup(staffAvc, 1), false);
+});
+
+test("наряд по Правилам ПР-III-ЗУ-01.09-05: согласования, бригада, приложение, перерыв", () => {
+  assert.deepEqual(requiredApprovers(["HOT", "GAS", "EARTH"]), ["OPB", "GSS", "SERVICE"]);
+  assert.deepEqual(requiredApprovers(["HEIGHT"]), []);
+  assert.equal(needsAnnex(["HOT"]), true);
+  assert.equal(needsAnnex(["REPAIR", "HEIGHT"]), false);
+  assert.equal(minCrew(["REPAIR"], false), 1);
+  assert.equal(minCrew(["GAS"], false), 2);
+  assert.equal(minCrew(["GAS"], true), 3);
+  assert.equal(permitPaused("2026-12-01 08:00", "2026-12-10"), false);
+  assert.equal(permitPaused("2026-12-01 08:00", "2026-12-11"), true);
+  assert.equal(permitPaused(null, "2026-12-11"), false);
+});
+
+test("совмещение обязанностей в наряде", () => {
+  const base = { producer: "Иванов", issuer: "Петров", admitter: "Сидоров", manager: "Ким" };
+  assert.equal(permitRoleConflict(base), null);
+  assert.equal(permitRoleConflict({ ...base, admitter: "иванов " }), "producer");
+  assert.equal(permitRoleConflict({ ...base, admitter: "Петров" }), null);
+  assert.equal(permitRoleConflict({ ...base, admitter: "Петров", manager: "Петров" }), "three");
+});
+
+test("этапы наряда и что мешает выдаче", () => {
+  const s = (...x: PermitStep[]) => new Set<PermitStep>(x);
+  const b = permitIssueBlockers({ hasScheme: false, abvrDone: true, approvals: ["OPB"], signed: s("MANAGER") });
+  assert.deepEqual(b, ["scheme", "measures", "agree:OPB"]);
+  assert.deepEqual(permitIssueBlockers({ hasScheme: true, abvrDone: true, approvals: ["OPB"], signed: s("MANAGER", "MEASURES", "AGREE1") }), []);
+  assert.equal(permitStage("DRAFT", s(), false), "PREPARE");
+  assert.equal(permitStage("DRAFT", s("MANAGER"), true), "ISSUE");
+  assert.equal(permitStage("DRAFT", s("ISSUER"), true), "ADMIT");
+  assert.equal(permitStage("OPEN", s("ISSUER", "ADMIT"), true), "ADMIT");
+  assert.equal(permitStage("OPEN", s("ISSUER", "ADMIT", "START"), true), "WORK");
+  assert.equal(permitStage("CLOSED", s(), true), "DONE");
+  assert.deepEqual(annexMissing(new Set(["AIR"]), false), ["WARN"]);
+  assert.deepEqual(annexMissing(new Set(["AIR", "WARN"]), true), ["EXTEND"]);
+  assert.equal(canAddAnnex("AIR", "DRAFT", s()), false);
+  assert.equal(canAddAnnex("AIR", "DRAFT", s("ISSUER")), true);
+  assert.equal(canAddAnnex("FIRE", "CLOSED", s("ISSUER", "START")), true);
+  assert.equal(canAddAnnex("AIR", "CLOSED", s("ISSUER", "START")), false);
+});
+
+test("исправить наряд можно только до выдачи, вернуть — до допуска", () => {
+  const s = (...x: PermitStep[]) => new Set<PermitStep>(x);
+  assert.equal(canEditPermit(subMgr, permit({ status: "DRAFT" }), s("MANAGER")), true);
+  assert.equal(canEditPermit(subMgr, permit({ status: "DRAFT" }), s("ISSUER")), false);
+  assert.equal(canEditPermit(otherSub, permit({ status: "DRAFT" }), s()), false);
+  assert.equal(canReturnPermit(subMgr, permit({ status: "DRAFT" }), s("ISSUER")), true);
+  assert.equal(canReturnPermit(subMgr, permit({ status: "OPEN" }), s("ISSUER", "ADMIT")), false);
 });

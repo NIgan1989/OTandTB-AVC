@@ -1115,3 +1115,65 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .thumb-x:hover { background: var(--red); }
 .photo-hint { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
 .photo-count { color: var(--brand); font-family: var(--head); white-space: nowrap; }
+
+/* ---------- Наряды-допуски по Правилам ПР-III-ЗУ-01.09-05 ---------- */
+/* Шаги длинной формы (как пошаговые формы Remote и Upwork): номер, подпись, пройденные с галочкой. */
+.fsteps-nav { list-style: none; margin: 0 0 14px; padding: 4px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 14px; position: sticky; top: 8px; z-index: 5; box-shadow: var(--shadow); }
+.fsteps-nav button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; font: 600 13px/1.2 var(--head); color: var(--muted); cursor: pointer; }
+.fsteps-nav button.on { background: var(--ink); color: #fff; }
+.fsteps-nav button.done { color: var(--ink); }
+.fsteps-dot { width: 22px; height: 22px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; background: var(--bg); }
+.fsteps-nav button.on .fsteps-dot { background: rgba(255, 255, 255, .2); }
+.fsteps-nav button.done .fsteps-dot { background: var(--green-bg); color: var(--green); }
+.fsteps-foot { display: flex; gap: 10px; justify-content: space-between; margin-top: 4px; }
+.fsteps-foot > .btn:last-child, .fsteps-submit { margin-left: auto; min-width: 160px; }
+.fsteps-submit .btn { width: 100%; }
+.pperson { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.pperson legend { font: 600 14px/1.3 var(--head); padding: 0; margin-bottom: 6px; }
+/* Отметки-«чипсы»: крупная зона нажатия, выбранные залиты фирменным цветом. */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; display: inline-flex; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip span { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 14px; line-height: 1.25; transition: background .15s var(--ease), border-color .15s var(--ease); }
+.chip.wide span { border-radius: 12px; }
+.chip input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--brand-text, #fff); }
+.chip input:checked + span::before { content: ""; flex: none; width: 5px; height: 10px; margin: -3px 10px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.chip input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.abvr-col { border-top: 1px solid var(--line); padding: 10px 0; }
+.abvr-col:first-of-type { border-top: 0; }
+.abvr-col > summary { font: 600 14px/1.3 var(--head); }
+.abvr-col .count { margin-left: 6px; }
+/* Что нужно на текущем этапе: список требований с отметками. */
+.reqs { list-style: none; margin: 4px 0 10px; padding: 0; }
+.reqs li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; color: var(--muted); }
+.reqs li svg { flex: none; margin-top: 1px; }
+.reqs li.ok { color: var(--ink); }
+.reqs li.ok svg { color: var(--green); }
+.note-warn { display: flex; gap: 12px; align-items: flex-start; background: #fff4e5; border-color: #f5d9b0; }
+.note-warn > svg { color: var(--orange); flex: none; margin-top: 2px; }
+.note-warn p { margin: 4px 0 0; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
+.pills.seg { margin: 0 0 12px; }
+.brief-q { margin: 6px 0 10px; font-size: 14px; }
+.brief-q ol { margin: 6px 0 0; padding-left: 20px; }
+.brief-q li { margin: 4px 0; }
+.pfiles { list-style: none; margin: 0 0 10px; padding: 0; }
+.pfiles li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.pfiles li:first-child { border-top: 0; }
+.paper.permit .pt-types { margin: -6px 0 10px; font-size: 13px; }
+.abvr-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid #000; font-size: 11px; margin-top: 4px; }
+.abvr-grid > div { padding: 6px; border-left: 1px solid #000; }
+.abvr-grid > div:first-child { border-left: 0; }
+.abvr-grid b { display: block; margin-bottom: 4px; font-size: 11.5px; }
+.abvr-grid div > div { margin: 2px 0; color: #555; }
+.abvr-grid div > div.on { color: #000; font-weight: 600; }
+.abvr-grid .pre { white-space: pre-wrap; }
+@media (max-width: 700px) {
+  .abvr-grid { grid-template-columns: 1fr 1fr; }
+  .abvr-grid > div { border-left: 0; border-top: 1px solid #000; }
+  .fsteps-nav button { flex-direction: column; gap: 3px; font-size: 11.5px; padding: 6px 2px; }
+}
+@media print {
+  .abvr-page { break-before: page; }
+  .abvr-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

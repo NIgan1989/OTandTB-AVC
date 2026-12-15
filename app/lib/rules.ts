@@ -251,14 +251,72 @@ export function canCancelHotwork(a: Actor, h: HotworkRef): boolean {
   return a.role === "TB" && a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
 }
 
-// ---------- Наряды-допуски на ремонтные и газоопасные работы ----------
-// Бланк ремонтных работ сделан по шаблону «Наряд-допуск на выполнение работ повышенной опасности».
-// Бланк газоопасных работ появится, когда компания пришлёт свой шаблон.
+// ---------- Наряды-допуски на работы повышенной опасности ----------
+// По Правилам оформления и применения нарядов-допусков ПР-III-ЗУ-01.09-05 (с 10.12.2026): один бланк (Приложение В)
+// для всех работ повышенной опасности, вид работ отмечается галочками. Для огневых и газоопасных работ к наряду
+// ведётся Приложение (Приложение Д), к каждому наряду обязательны схема и анализ безопасного выполнения работ (АБВР).
 
 export const PERMIT_KINDS = ["REPAIR", "GAS"] as const;
 export type PermitKind = (typeof PERMIT_KINDS)[number];
-/** Виды нарядов, для которых шаблон уже загружен и форма готова. */
+/** Новые наряды оформляются одним бланком; GAS остался только у прежних записей. */
 export const PERMIT_READY: PermitKind[] = ["REPAIR"];
+
+/** Виды работ повышенной опасности в наряде: огневые, газоопасные, на высоте, с ГПМ, земляные, ремонтные. */
+export const WORK_TYPES = ["HOT", "GAS", "HEIGHT", "LIFT", "EARTH", "REPAIR"] as const;
+export type WorkType = (typeof WORK_TYPES)[number];
+
+/**
+ * Кто согласует наряд в п. 8 (п. 4.4.13): ОПБ при огневых, ГСС при газоопасных, служба БиОТ при огневых внутри
+ * обвалования резервуара, электротехнический персонал при отключении/подключении электрооборудования, начальник
+ * смежного СП, организации, обслуживающие дороги и коммуникации (обязательно при земляных работах).
+ */
+export const APPROVERS = ["OPB", "GSS", "BIOT", "ELEC", "NEIGHBOR", "SERVICE"] as const;
+export type Approver = (typeof APPROVERS)[number];
+
+/** Согласования, без которых наряд не выдать, исходя из видов работ. */
+export function requiredApprovers(types: readonly WorkType[]): Approver[] {
+  const out: Approver[] = [];
+  if (types.includes("HOT")) out.push("OPB");
+  if (types.includes("GAS")) out.push("GSS");
+  if (types.includes("EARTH")) out.push("SERVICE");
+  return out;
+}
+
+/** Приложение к наряду (Приложение Д) обязательно для огневых и газоопасных работ (п. 4.4.11.1). */
+export const needsAnnex = (types: readonly WorkType[]) => types.includes("HOT") || types.includes("GAS");
+
+/**
+ * Сколько исполнителей, кроме производителя работ, нужно внести в бригаду до начала работ.
+ * Работы ведут не менее двух человек вместе с производителем (п. 4.4.9); газоопасные — не менее двух исполнителей,
+ * в шланговых противогазах ПШ-2 или ШССВ — не менее трёх (п. 4.4.9.1).
+ */
+export function minCrew(types: readonly WorkType[], hose: boolean): number {
+  if (types.includes("GAS")) return hose ? 3 : 2;
+  return 1;
+}
+
+/** Периодичность контроля допускающим: не реже 1 раза в 4 часа (п. 5.8.5). */
+export const CONTROL_HOURS = ["1", "2", "4"] as const;
+
+/** Перерыв в работах от 10 календарных дней: наряд закрывают и при необходимости открывают новый (п. 4.4.7.1). */
+export const PERMIT_MAX_PAUSE_DAYS = 10;
+export function permitPaused(lastWorkDay: string | null, today: string): boolean {
+  if (!lastWorkDay) return false;
+  return (Date.parse(today) - Date.parse(lastWorkDay.slice(0, 10))) / 86400000 >= PERMIT_MAX_PAUSE_DAYS;
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase() && a.trim() !== "";
+
+/**
+ * Совмещение обязанностей (п. 4.2.5, 4.2.6): производитель работ не может быть выдающим, допускающим или
+ * ответственным руководителем; один человек может совмещать не более двух из этих трёх обязанностей
+ * (тройное совмещение на сторонние организации не распространяется).
+ */
+export function permitRoleConflict(p: { producer: string; issuer: string; admitter: string; manager: string }): "producer" | "three" | null {
+  if ([p.issuer, p.admitter, p.manager].some((x) => same(x, p.producer))) return "producer";
+  if (same(p.issuer, p.admitter) && same(p.admitter, p.manager)) return "three";
+  return null;
+}
 
 /** Оформлен (ждёт допуска) → открыт (допуск разрешён, работы идут) → закрыт; до закрытия можно аннулировать. */
 export const PERMIT_STATUSES = ["DRAFT", "OPEN", "CLOSED", "CANCELLED"] as const;
@@ -266,14 +324,55 @@ export type PermitStatus = (typeof PERMIT_STATUSES)[number];
 
 /**
  * Подписи по пунктам бланка:
- * ISSUER п. 6 выдал (при оформлении), MANAGER п. 4 ответственный руководитель, MEASURES п. 7 мероприятия выполнил,
- * AGREE1 и AGREE2 п. 8 и 8.1 согласовано, ADMIT п. 9 допуск разрешаю, PRODUCER п. 10 рабочее место принял,
- * START п. 11 бригаду проинструктировал, к работе приступил, HANDOVER п. 13 наряд сдал, ACCEPT п. 13 наряд принял.
+ * MANAGER п. 4 ответственный руководитель (подтверждает квалификацию исполнителей), MEASURES п. 7 мероприятия выполнил,
+ * AGREE1…AGREE6 п. 8 согласовано, ISSUER п. 6 наряд выдал (вместе с ним подписаны АБВР и схема), ADMIT п. 9 допуск разрешаю,
+ * PRODUCER п. 10 рабочее место принял, START п. 11 бригаду проинструктировал, к работе приступил,
+ * HANDOVER п. 13 наряд сдал, ACCEPT п. 13 наряд принял.
  */
-export const PERMIT_STEPS = ["ISSUER", "MANAGER", "MEASURES", "AGREE1", "AGREE2", "ADMIT", "PRODUCER", "START", "HANDOVER", "ACCEPT"] as const;
+export const PERMIT_STEPS = [
+  "MANAGER", "MEASURES", "AGREE1", "AGREE2", "AGREE3", "AGREE4", "AGREE5", "AGREE6", "ISSUER",
+  "ADMIT", "PRODUCER", "START", "HANDOVER", "ACCEPT",
+] as const;
 export type PermitStep = (typeof PERMIT_STEPS)[number];
+export const AGREE_STEPS: PermitStep[] = ["AGREE1", "AGREE2", "AGREE3", "AGREE4", "AGREE5", "AGREE6"];
 /** Подписи, где Ф.И.О. вводится при подписании; в остальных подставляется единый участник наряда. */
-export const PERMIT_FREE_STEPS: PermitStep[] = ["MEASURES", "AGREE1", "AGREE2"];
+export const PERMIT_FREE_STEPS: PermitStep[] = ["MEASURES", ...AGREE_STEPS];
+
+/**
+ * Этапы наряда для подрядных организаций (п. 6.5.1): оформление (заполнение, п. 4, 7, 8) → выдача (п. 6) →
+ * допуск (инструктаж производителя и бригады) → производство работ → завершён.
+ */
+export const PERMIT_STAGES = ["PREPARE", "ISSUE", "ADMIT", "WORK", "DONE"] as const;
+export type PermitStage = (typeof PERMIT_STAGES)[number] | "CANCELLED";
+
+export function permitStage(status: PermitStatus, signed: ReadonlySet<PermitStep>, readyToIssue: boolean): PermitStage {
+  if (status === "CANCELLED") return "CANCELLED";
+  if (status === "CLOSED") return "DONE";
+  if (status === "OPEN") return signed.has("START") ? "WORK" : "ADMIT";
+  if (signed.has("ISSUER")) return "ADMIT";
+  return readyToIssue ? "ISSUE" : "PREPARE";
+}
+
+/**
+ * Чего не хватает, чтобы выдать наряд (п. 4.4.4, 4.4.12, 4.4.13, 6.10.1–6.10.5): схема, АБВР, подпись ответственного
+ * руководителя (п. 4), отметка о выполненных мероприятиях (п. 7) и все нужные согласования (п. 8).
+ */
+export function permitIssueBlockers(x: {
+  hasScheme: boolean;
+  abvrDone: boolean;
+  approvals: readonly Approver[];
+  signed: ReadonlySet<PermitStep>;
+}): string[] {
+  const out: string[] = [];
+  if (!x.hasScheme) out.push("scheme");
+  if (!x.abvrDone) out.push("abvr");
+  if (!x.signed.has("MANAGER")) out.push("manager");
+  if (!x.signed.has("MEASURES")) out.push("measures");
+  x.approvals.forEach((a, i) => {
+    if (!x.signed.has(AGREE_STEPS[i])) out.push(`agree:${a}`);
+  });
+  return out;
+}
 
 export interface PermitRef {
   orgId: number;
@@ -319,24 +418,42 @@ export function canCancelPermit(a: Actor, p: PermitRef): boolean {
   return p.status === "DRAFT" && p.createdBy === a.id;
 }
 
-/** Порядок подписей как в бланке: допуск после выдачи, приёмка места после допуска, закрытие после сдачи. */
-export function canSignPermitStep(step: PermitStep, status: PermitStatus, signed: ReadonlySet<PermitStep>, members: number): boolean {
+/**
+ * Исправлять наряд можно только до выдачи (после допуска дописывать запрещено, п. 4.4.19):
+ * оформивший его или инженер ТБ компании группы. Исправление снимает собранные подписи п. 4, 7, 8.
+ */
+export function canEditPermit(a: Actor, p: PermitRef, signed: ReadonlySet<PermitStep>): boolean {
+  if (p.status !== "DRAFT" || signed.has("ISSUER")) return false;
+  return p.createdBy === a.id || isPermitInspector(a, p);
+}
+
+/** Вернуть наряд на доработку с причиной (п. 6.7) может любой участник, пока допуск не дан. */
+export const canReturnPermit = (a: Actor, p: PermitRef, signed: ReadonlySet<PermitStep>) =>
+  p.status === "DRAFT" && signed.size > 0 && canWorkOnPermit(a, p);
+
+/** Порядок подписей как в бланке: согласования до выдачи, допуск после выдачи, приёмка места после допуска. */
+export function canSignPermitStep(
+  step: PermitStep, status: PermitStatus, signed: ReadonlySet<PermitStep>, members: number, minMembers = 1
+): boolean {
   if (signed.has(step) || status === "CLOSED" || status === "CANCELLED") return false;
   switch (step) {
-    case "ISSUER":
-      return false; // ставится при оформлении
     case "MANAGER":
     case "MEASURES":
     case "AGREE1":
-      return true;
     case "AGREE2":
-      return signed.has("AGREE1");
+    case "AGREE3":
+    case "AGREE4":
+    case "AGREE5":
+    case "AGREE6":
+      return status === "DRAFT";
+    case "ISSUER":
+      return status === "DRAFT";
     case "ADMIT":
       return status === "DRAFT" && signed.has("ISSUER");
     case "PRODUCER":
       return status === "OPEN";
     case "START":
-      return status === "OPEN" && signed.has("PRODUCER") && members > 0;
+      return status === "OPEN" && signed.has("PRODUCER") && members >= minMembers;
     case "HANDOVER":
       return status === "OPEN" && signed.has("START");
     case "ACCEPT":
@@ -347,9 +464,28 @@ export function canSignPermitStep(step: PermitStep, status: PermitStatus, signed
 /** Бригаду инструктируют и вносят после того, как производитель работ принял рабочее место. */
 export const canAddPermitMember = (status: PermitStatus, signed: ReadonlySet<PermitStep>) =>
   status === "OPEN" && signed.has("PRODUCER") && !signed.has("HANDOVER");
-/** Продление наряда при смене бригады, пока работы идут. */
+/** Продление наряда перед каждой сменой, пока работы идут. */
 export const canAddPermitShift = (status: PermitStatus, signed: ReadonlySet<PermitStep>) =>
   status === "OPEN" && signed.has("START") && !signed.has("HANDOVER");
+
+/** Записи Приложения Д: анализ воздуха, подтверждение ОПБ/ГСС, предупреждение начальника смены, контроль допускающим, контроль места огневых работ. */
+export const ANNEX_KINDS = ["AIR", "EXTEND", "WARN", "CONTROL", "FIRE"] as const;
+export type AnnexKind = (typeof ANNEX_KINDS)[number];
+/** Записи Приложения Д можно вносить с выдачи наряда до его закрытия; контроль места огневых работ — и после окончания. */
+export const canAddAnnex = (kind: AnnexKind, status: PermitStatus, signed: ReadonlySet<PermitStep>) => {
+  if (status === "CANCELLED" || (status === "CLOSED" && kind !== "FIRE")) return false;
+  if (kind === "FIRE") return signed.has("START");
+  return signed.has("ISSUER");
+};
+
+/**
+ * Без каких записей Приложения Д на эту дату нельзя начать или продлить огневые/газоопасные работы (п. 4.4.11):
+ * анализ воздушной среды, предупреждение начальника смены, а при продлении — подтверждение ОПБ/ГСС.
+ */
+export function annexMissing(dayKinds: ReadonlySet<AnnexKind>, extension: boolean): AnnexKind[] {
+  const need: AnnexKind[] = extension ? ["AIR", "EXTEND", "WARN"] : ["AIR", "WARN"];
+  return need.filter((k) => !dayKinds.has(k));
+}
 // ---------- Уведомления ----------
 
 export type NotifyEvent = "REPORTED" | "ISSUED" | "REJECTED" | "FIX_SUBMITTED" | "RETURNED" | "ACCEPTED";
