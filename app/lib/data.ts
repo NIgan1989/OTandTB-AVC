@@ -3,6 +3,7 @@ import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
   canManageWorkers, workerCertStates, worstState, type CertState,
   canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canSeePermit, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
+  APPROVERS, WORK_TYPES, type AnnexKind, type Approver, type WorkType,
   type Actor, type BriefingType, type FeedbackStatus, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type PermitStep, type Role, type Status,
 } from "./rules";
 
@@ -534,6 +535,23 @@ export const PERMIT_TEXT_FIELDS = [
 ] as const;
 export type PermitTextField = (typeof PERMIT_TEXT_FIELDS)[number];
 
+/** Анализ безопасного выполнения работ (Приложение Г): отмеченные факторы и меры, свои пункты в «Другие». */
+export interface PermitAbvr {
+  risks: string[];
+  measures: string[];
+  otherRisks: string;
+  otherMeasures: string;
+}
+/** Настройки наряда по Правилам ПР-III-ЗУ-01.09-05, хранятся в data вместе с текстами пунктов. */
+export interface PermitExtra {
+  types: WorkType[];
+  approvals: Approver[];
+  hose: boolean;
+  control: string;
+  abvr: PermitAbvr | null;
+  returned: { reason: string; by: string; at: string } | null;
+}
+
 export interface Permit {
   id: number;
   kind: PermitKind;
@@ -552,6 +570,9 @@ export interface Permit {
   issuerName: string;
   issuerPosition: string;
   data: Partial<Record<PermitTextField, string>>;
+  extra: PermitExtra;
+  /** Наряд оформлен до новых правил: без видов работ, АБВР и этапа выдачи. */
+  legacy: boolean;
   schemeId: string | null;
   schemeMime: string | null;
   startedAt: string | null;
@@ -591,6 +612,38 @@ export interface PermitShift {
   admitSignature: string;
 }
 
+const strs = (v: unknown, allowed?: readonly string[]) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && (!allowed || allowed.includes(x))) : [];
+
+function parseExtra(v: unknown): { extra: PermitExtra; legacy: boolean } {
+  let d: Record<string, unknown> = {};
+  try {
+    const j = JSON.parse(String(v ?? "{}"));
+    if (j && typeof j === "object" && !Array.isArray(j)) d = j;
+  } catch { /* пусто */ }
+  const a = d.abvr as Record<string, unknown> | undefined;
+  const r = d.returned as Record<string, unknown> | undefined;
+  return {
+    legacy: !Array.isArray(d.types),
+    extra: {
+      types: strs(d.types, WORK_TYPES) as WorkType[],
+      approvals: strs(d.approvals, APPROVERS) as Approver[],
+      hose: d.hose === true,
+      control: typeof d.control === "string" ? d.control : "",
+      abvr: a && typeof a === "object" ? {
+        risks: strs(a.risks), measures: strs(a.measures),
+        otherRisks: typeof a.otherRisks === "string" ? a.otherRisks : "",
+        otherMeasures: typeof a.otherMeasures === "string" ? a.otherMeasures : "",
+      } : null,
+      returned: r && typeof r.reason === "string" ? { reason: r.reason, by: String(r.by ?? ""), at: String(r.at ?? "") } : null,
+    },
+  };
+}
+
+/** АБВР заполнен, если отмечен хотя бы один фактор и хотя бы одна мера. */
+export const abvrDone = (a: PermitAbvr | null) =>
+  Boolean(a && (a.risks.length || a.otherRisks.trim()) && (a.measures.length || a.otherMeasures.trim()));
+
 function parseData(v: unknown): Permit["data"] {
   try {
     const d = JSON.parse(String(v ?? "{}"));
@@ -624,6 +677,7 @@ function toPermit(r: Row): Permit {
     issuerName: r.issuer_name as string,
     issuerPosition: r.issuer_position as string,
     data: parseData(r.data),
+    ...parseExtra(r.data),
     schemeId: nul(r.scheme_id),
     schemeMime: nul(r.scheme_mime),
     startedAt: nul(r.started_at),
@@ -655,10 +709,12 @@ export async function getPermit(a: Actor, id: number): Promise<Permit | null> {
 }
 
 export async function getPermitParts(permitId: number) {
-  const [signs, members, shifts] = await Promise.all([
+  const [signs, members, shifts, annex, files] = await Promise.all([
     q("SELECT * FROM permit_sign WHERE permit_id = ? ORDER BY id", [permitId]),
     q("SELECT * FROM permit_member WHERE permit_id = ? ORDER BY id", [permitId]),
     q("SELECT * FROM permit_shift WHERE permit_id = ? ORDER BY id", [permitId]),
+    q("SELECT * FROM permit_annex WHERE permit_id = ? ORDER BY at, id", [permitId]),
+    q("SELECT * FROM permit_file WHERE permit_id = ? ORDER BY created_at", [permitId]),
   ]);
   const sign = new Map<PermitStep, PermitSign>();
   for (const r of signs) {
@@ -678,7 +734,43 @@ export async function getPermitParts(permitId: number) {
       crew: r.crew as number, inName: r.in_name as string, inSignature: r.in_signature as string,
       admitName: r.admit_name as string, admitSignature: r.admit_signature as string,
     })),
+    annex: annex.map((r): PermitAnnex => {
+      let data: Record<string, string> = {};
+      try { data = JSON.parse(String(r.data ?? "{}")); } catch { /* пусто */ }
+      return {
+        id: r.id as number, kind: r.kind as AnnexKind, at: r.at as string, data,
+        signature: r.signature as string, signature2: nul(r.signature2),
+      };
+    }),
+    files: files.map((r) => ({ id: r.id as string, kind: r.kind as "ISOLATION" | "SCAN", mime: r.mime as string, createdAt: r.created_at as string })),
   };
+}
+
+export interface PermitAnnex {
+  id: number;
+  kind: AnnexKind;
+  at: string;
+  data: Record<string, string>;
+  signature: string;
+  signature2: string | null;
+}
+
+/** Для журнала учёта выдачи нарядов (Приложение Е): первое и последнее продление каждого наряда. */
+export async function listPermitShiftSpans(): Promise<Map<number, { first: string; last: string }>> {
+  const rows = await q("SELECT permit_id, MIN(shift_at) AS first, MAX(shift_at) AS last FROM permit_shift GROUP BY permit_id");
+  return new Map(rows.map((r) => [r.permit_id as number, { first: r.first as string, last: r.last as string }]));
+}
+
+/** Подписанные шаги по нарядам: чтобы показать этап наряда в списке без загрузки всех подписей. */
+export async function listPermitSteps(): Promise<Map<number, Set<PermitStep>>> {
+  const rows = await q("SELECT permit_id, step FROM permit_sign");
+  const out = new Map<number, Set<PermitStep>>();
+  for (const r of rows) {
+    const id = r.permit_id as number;
+    if (!out.has(id)) out.set(id, new Set());
+    out.get(id)!.add(r.step as PermitStep);
+  }
+  return out;
 }
 
 /** Имена пользователей для подсказок в полях участников наряда. */

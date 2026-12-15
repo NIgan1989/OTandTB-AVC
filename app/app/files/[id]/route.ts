@@ -38,6 +38,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           } else {
             const [scheme] = await q<{ id: number; scheme_mime: string }>("SELECT id, scheme_mime FROM permit WHERE scheme_id = ?", [id]);
             if (scheme && (await getPermit(u, scheme.id))) mime = scheme.scheme_mime;
+            if (!scheme) {
+              // Матрица изоляции и скан наряда видны тем, кто видит сам наряд.
+              const [pf] = await q<{ permit_id: number; mime: string }>("SELECT permit_id, mime FROM permit_file WHERE id = ?", [id]);
+              if (pf && (await getPermit(u, pf.permit_id))) mime = pf.mime;
+            }
           }
         }
       }
