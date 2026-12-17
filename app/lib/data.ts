@@ -4,7 +4,7 @@ import {
   canManageWorkers, workerCertStates, worstState, type CertState,
   canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canSeePermit, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
   APPROVERS, WORK_TYPES, type AnnexKind, type Approver, type WorkType,
-  type Actor, type BriefingType, type FeedbackStatus, type HotworkKind, type OrgKind, type PermitKind, type PermitStatus, type PermitStep, type Role, type Status,
+  type Actor, type BriefingType, type FeedbackStatus, type HotworkKind, type NewsKind, type OrgKind, type PermitKind, type PermitStatus, type PermitStep, type Role, type Status,
 } from "./rules";
 
 export interface Org {
@@ -1440,4 +1440,71 @@ export async function docsMentionedIn(text: string): Promise<Doc[]> {
   const low = text.toLowerCase();
   if (!low.trim()) return [];
   return (await listDocs()).filter((d) => !d.archived && d.code.length >= 3 && low.includes(d.code.toLowerCase()));
+}
+
+// ---------- Новости и оповещения ----------
+
+export interface News {
+  id: number;
+  userId: number;
+  authorName: string;
+  authorPosition: string;
+  orgName: string;
+  kind: NewsKind;
+  title: string;
+  body: string;
+  showUntil: string | null;
+  archived: boolean;
+  createdAt: string;
+  read: boolean;
+  files: { id: string; mime: string }[];
+}
+
+/** Публикации для всех участников, новые сверху, с отметкой «прочитано» для данного пользователя. */
+export async function listNews(userId: number, opts: { limit?: number; unreadOnly?: boolean } = {}): Promise<News[]> {
+  const rows = await q(
+    `SELECT n.*, u.name AS author_name, u.position AS author_position, o.name AS org_name,
+            (SELECT 1 FROM news_read r WHERE r.news_id = n.id AND r.user_id = ?) AS is_read
+     FROM news n JOIN users u ON u.id = n.user_id JOIN org o ON o.id = u.org_id
+     WHERE n.archived = 0
+     ORDER BY n.id DESC`,
+    [userId]
+  );
+  const ids = rows.map((r) => r.id as number);
+  const files = ids.length
+    ? await q<{ id: string; news_id: number; mime: string }>(
+        `SELECT f.id, f.news_id, f.mime FROM news_file f JOIN news n ON n.id = f.news_id WHERE n.archived = 0 ORDER BY f.id`
+      )
+    : [];
+  const list = rows
+    .map((r) => ({
+      id: r.id as number,
+      userId: r.user_id as number,
+      authorName: r.author_name as string,
+      authorPosition: (r.author_position as string | null) ?? "",
+      orgName: r.org_name as string,
+      kind: r.kind as NewsKind,
+      title: r.title as string,
+      body: r.body as string,
+      showUntil: (r.show_until as string | null) ?? null,
+      archived: !!r.archived,
+      createdAt: r.created_at as string,
+      read: !!r.is_read,
+      files: files.filter((f) => f.news_id === r.id).map((f) => ({ id: f.id, mime: f.mime })),
+    }))
+    .filter((n) => !opts.unreadOnly || !n.read);
+  return opts.limit ? list.slice(0, opts.limit) : list;
+}
+
+export async function unreadNewsCount(userId: number): Promise<number> {
+  const [r] = await q<{ n: number }>(
+    `SELECT COUNT(*)::int AS n FROM news n WHERE n.archived = 0
+       AND NOT EXISTS (SELECT 1 FROM news_read r WHERE r.news_id = n.id AND r.user_id = ?)`,
+    [userId]
+  );
+  return Number(r?.n ?? 0);
+}
+
+export async function markNewsRead(userId: number, ids: number[]): Promise<void> {
+  for (const id of ids) await q("INSERT INTO news_read (news_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING", [id, userId]);
 }

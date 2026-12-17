@@ -1,10 +1,11 @@
 import {
-  BarChart3, BookOpen, CalendarDays, ClipboardList, FileCheck2, GraduationCap, HardHat, Inbox, Library, MessageSquareText, TriangleAlert, User, Users,
+  BarChart3, BookOpen, CalendarDays, ClipboardList, FileCheck2, GraduationCap, HardHat, Inbox, Library, Megaphone, MessageSquareText, TriangleAlert, User, Users,
 } from "lucide-react";
 
 /** Значки разделов: боковая панель, нижняя панель и плитки меню «⋯». */
 export const ICONS = {
   home: Inbox,
+  news: Megaphone,
   items: TriangleAlert,
   calendar: CalendarDays,
   reports: BarChart3,

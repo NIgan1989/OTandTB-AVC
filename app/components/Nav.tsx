@@ -12,6 +12,8 @@ export interface NavItem {
   href: string;
   label: string;
   icon: keyof typeof ICONS;
+  /** Непрочитанное в разделе: число справа в боковой панели и на плитке меню «⋯». */
+  count?: number;
 }
 
 /** Значок раздела; пока страница загружается после нажатия, вместо него крутится индикатор. */
@@ -54,6 +56,7 @@ export function Nav({
       <Glyph icon={it.icon} />
       <span>{it.label}</span>
       {it.icon === "home" && mine > 0 && <span className="count on">{mine}</span>}
+      {it.icon !== "home" && (it.count ?? 0) > 0 && <span className="count on">{it.count}</span>}
     </Link>
   );
 

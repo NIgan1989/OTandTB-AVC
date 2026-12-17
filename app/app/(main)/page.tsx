@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { AlarmClock, ArrowRight, Bell, Building2, CheckCircle2, ClipboardCheck, Clock, Download, HeartPulse, UserCheck, type LucideIcon } from "lucide-react";
 import { ItemList } from "@/components/ItemList";
+import { AlertBanners, NewsDigest } from "@/components/News";
 import { Empty, PageHeader, Pager, pagerLabels, SubTabs, type SubTab } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { listItems, listSignups, listOrgs, listWorkers, needsMyAction, paramedicCoverage, type Item } from "@/lib/data";
+import { listItems, listNews, listSignups, listOrgs, listWorkers, needsMyAction, paramedicCoverage, type Item } from "@/lib/data";
 import { t, tk, type Key } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
-import { canExport, canManageLists, canReviewSignup, canManageWorkers } from "@/lib/rules";
+import { alertActive, canExport, canManageLists, canReviewSignup, canManageWorkers } from "@/lib/rules";
 import { sectionAllowed } from "@/lib/access";
 import { dayInfo, lastMarking, quickLabel, workerTotals } from "@/lib/attendance";
 import { quickAttendanceAction } from "@/app/actions";
@@ -62,6 +63,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const signups = canManageLists(u) || u.role === "ADMIN"
     ? (await listSignups()).filter((x) => canReviewSignup(u, x.companyId)).length
     : 0;
+
+  // Новости и оповещения ТБ: оповещения висят вверху, пока их не закроют; новые новости собраны в карточку.
+  const unreadNews = await listNews(u.id, { unreadOnly: true });
+  const today = todayKz();
+  const alerts = unreadNews.filter((n) => alertActive(n, today)).slice(0, 3);
+  const fresh = unreadNews.filter((n) => n.kind === "NEWS");
 
   let body: React.ReactNode;
   if (tab === "orgs") {
@@ -129,6 +136,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </PageHeader>
 
       <PushToggle publicKey={await vapidPublicKey()} lang={L} variant="banner" />
+      <AlertBanners list={alerts} lang={L} />
 
       {u.requestedRole && (
         <p className="msg banner-link">{t(L, "rolePending").replace("{role}", tk(L, "role", u.requestedRole))}</p>
@@ -185,6 +193,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <ArrowRight size={16} aria-hidden />
         </Link>
       )}
+
+      <NewsDigest list={fresh.slice(0, 3)} total={fresh.length} lang={L} />
 
       <SubTabs tabs={tabs} active={tab} label={t(L, "navHome")} />
       <section className="card flush">{body}</section>
