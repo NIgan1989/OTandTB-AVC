@@ -7,6 +7,7 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
 import { getAct, getItem } from "@/lib/data";
 import { nowKz, todayKz } from "@/lib/db";
+import { listItemClauses } from "@/lib/docClauses";
 import { fmtDate, t } from "@/lib/i18n";
 import { canCollectActSign, canMakeAct, isResponder } from "@/lib/rules";
 
@@ -26,7 +27,13 @@ export default async function ActPage({ params }: { params: Promise<{ id: string
 
   if (!act) {
     if (!canMakeAct(u, it)) notFound();
-    const body = [it.description, it.place && `Место: ${it.place}.`, it.basis && `Основание: ${it.basis}`].filter(Boolean).join("\n");
+    const clauses = await listItemClauses(it.id);
+    const body = [
+      it.description,
+      it.place && `Место: ${it.place}.`,
+      ...clauses.map((c) => `Нарушены требования ${c.ref}: «${c.text}»`),
+      it.basisNote && `Основание: ${it.basisNote}`,
+    ].filter(Boolean).join("\n");
     return (
       <>
         {back}

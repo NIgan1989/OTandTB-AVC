@@ -356,6 +356,29 @@ CREATE TABLE IF NOT EXISTS doc_version (
 );
 CREATE INDEX IF NOT EXISTS doc_section_idx ON doc(section_id);
 CREATE INDEX IF NOT EXISTS doc_version_doc ON doc_version(doc_id);
+ALTER TABLE doc ADD COLUMN IF NOT EXISTS body TEXT NOT NULL DEFAULT '';
+ALTER TABLE doc ADD COLUMN IF NOT EXISTS text_state TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS doc_clause (
+  id SERIAL PRIMARY KEY,
+  doc_id INTEGER NOT NULL REFERENCES doc(id),
+  pos INTEGER NOT NULL,
+  num TEXT NOT NULL,
+  text TEXT NOT NULL,
+  heading INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS doc_clause_doc ON doc_clause(doc_id);
+CREATE TABLE IF NOT EXISTS item_clause (
+  id SERIAL PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES item(id),
+  pos INTEGER NOT NULL,
+  doc_id INTEGER NOT NULL REFERENCES doc(id),
+  num TEXT NOT NULL,
+  text TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  doc_title TEXT NOT NULL,
+  doc_edition TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS item_clause_item ON item_clause(item_id);
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;

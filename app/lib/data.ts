@@ -38,7 +38,10 @@ export interface Item {
   categoryKk: string;
   place: string;
   description: string;
+  /** Полное основание: пункты из базы инструкций и текст, дописанный инженером ТБ. */
   basis: string;
+  /** Только текст, дописанный инженером ТБ вручную. */
+  basisNote: string;
   measures: string;
   due: string | null;
   immediate: boolean;
@@ -133,7 +136,8 @@ export async function listSignups(): Promise<SignupRow[]> {
 
 const ITEM_SQL = `
   SELECT i.*, r.name AS reporter_name, c.name AS company_name, t.name AS target_name,
-         cat.name_ru AS cat_ru, cat.name_kk AS cat_kk, ib.name AS issued_by_name
+         cat.name_ru AS cat_ru, cat.name_kk AS cat_kk, ib.name AS issued_by_name,
+         (SELECT string_agg(ic.ref, '; ' ORDER BY ic.pos) FROM item_clause ic WHERE ic.item_id = i.id) AS clause_refs
   FROM item i
   JOIN users r ON r.id = i.reporter_id
   JOIN org c ON c.id = i.company_id
@@ -159,7 +163,8 @@ function toItem(r: Row, today: string): Item {
     categoryKk: r.cat_kk as string,
     place: r.place as string,
     description: r.description as string,
-    basis: r.basis as string,
+    basis: [r.clause_refs as string | null, r.basis as string].filter(Boolean).join("; "),
+    basisNote: r.basis as string,
     measures: r.measures as string,
     due,
     immediate: !!r.immediate,
@@ -1166,6 +1171,10 @@ export interface Doc extends DocFile {
   reviewOn: string | null;
   summary: string;
   archived: boolean;
+  /** Текст инструкции, из которого собраны пункты. */
+  body: string;
+  /** '' ещё не читали файл, 'ok' пункты есть, 'none' текст не найден (скан, Excel). */
+  textState: string;
   createdByName: string;
   createdAt: string;
   updatedByName: string | null;
@@ -1213,6 +1222,8 @@ function toDoc(r: Row): Doc {
     reviewOn: (r.review_on as string | null) ?? null,
     summary: r.summary as string,
     archived: !!r.archived,
+    body: (r.body as string) ?? "",
+    textState: (r.text_state as string) ?? "",
     createdByName: r.created_by_name as string,
     createdAt: r.created_at as string,
     updatedByName: (r.updated_by_name as string | null) ?? null,

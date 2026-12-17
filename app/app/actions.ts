@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, PERMIT_TEXT_FIELDS } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
 import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
@@ -30,6 +30,9 @@ import {
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { SECTIONS, sectionAllowed } from "@/lib/access";
 import { addDays, EDIT_BACK_DAYS, isDay } from "@/lib/attendance";
+import { extractDocMeta, type DocMeta } from "@/lib/docMeta";
+import { fileText } from "@/lib/clauses";
+import { attachClauses, getClauseHits, readDocText, setDocText, suggestClauses, type ClauseHit } from "@/lib/docClauses";
 import { docMime, isAcceptableDoc, isAcceptableImage, isAcceptableScheme, isAcceptableVideo, saveDocFile, saveUpload } from "@/lib/storage";
 
 export type FormState = { error?: string; ok?: string } | null;
@@ -261,6 +264,7 @@ export async function createItemAction(_: FormState, fd: FormData): Promise<Form
   const issueNow = fd.get("issueNow") === "1" && canIssueFor(u, companyId);
   const term = issueNow ? dueFrom(fd) : null;
   if (issueNow && !term) return err(u, "needDue");
+  const clauses = issueNow ? await clausesFrom(fd) : [];
   const now = nowKz();
   const id = await tx(async (query) => {
     const [{ id: itemId }] = await query<{ id: number }>(
@@ -278,6 +282,7 @@ export async function createItemAction(_: FormState, fd: FormData): Promise<Form
         now, issueNow ? now : null, issueNow ? u.id : null,
       ]
     );
+    if (issueNow) await attachClauses(query, itemId, clauses);
     await logEvent(query, itemId, u.id, "REPORTED");
     if (issueNow) await logEvent(query, itemId, u.id, "ISSUED");
     return itemId;
@@ -288,12 +293,16 @@ export async function createItemAction(_: FormState, fd: FormData): Promise<Form
   redirect(`/items/${id}`);
 }
 
+/** Пункты инструкций, отмеченные в форме предписания. */
+const clausesFrom = (fd: FormData) => getClauseHits(fd.getAll("clause").map(Number));
+
 export async function issueAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   const it = await getItem(u, Number(fd.get("id")));
   if (!it || !canIssue(u, it)) return err(u, "noAccess");
   const term = dueFrom(fd);
   if (!term) return err(u, "needDue");
+  const clauses = await clausesFrom(fd);
   const done = await tx(async (query) => {
     const number = await nextNumber(query);
     const changed = await query(
@@ -301,7 +310,10 @@ export async function issueAction(_: FormState, fd: FormData): Promise<FormState
        WHERE id=? AND status='REPORTED' RETURNING id`,
       [number, str(fd, "basis"), str(fd, "measures"), term.due, term.immediate, fd.get("stopWork") === "1" ? 1 : 0, nowKz(), u.id, it.id]
     );
-    if (changed.length) await logEvent(query, it.id, u.id, "ISSUED");
+    if (changed.length) {
+      await attachClauses(query, it.id, clauses);
+      await logEvent(query, it.id, u.id, "ISSUED");
+    }
     return changed.length > 0;
   });
   if (done) notifyLater(it.id, "ISSUED", u.id);
@@ -1222,30 +1234,61 @@ async function sectionFrom(fd: FormData): Promise<number | null> {
   return r?.id ?? null;
 }
 
+/** Раздел реестра по содержанию документа: ищется по названию раздела. */
+function sectionForKind(kind: DocMeta["kind"], sections: { id: number; nameRu: string }[]): number | null {
+  const want = kind === "fire" ? /пожар/i : kind === "prom" ? /промышл/i : /охран|труд/i;
+  return (sections.find((s) => want.test(s.nameRu)) ?? sections[0])?.id ?? null;
+}
+
+/**
+ * Добавление документов в реестр: инженер ТБ только прикладывает файлы (можно несколько сразу).
+ * Номер, название, кем утверждён, редакция, даты, раздел, ключевые слова и пункты
+ * читаются из текста файла. Без файла документ добавляется ссылкой с названием.
+ */
 export async function createDocAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   if (!canManageDocs(u)) return err(u, "noAccess");
-  const sectionId = await sectionFrom(fd);
-  const title = str(fd, "title", 300);
-  if (!sectionId || !title) return err(u, "required");
-  const src = await docSourceFrom(fd);
-  if (src.kind === "bad") return err(u, "docFileBad");
-  if (src.kind === "none") return err(u, "docNeedFile");
-  const [{ id }] = await q<{ id: number }>(
-    `INSERT INTO doc (section_id, code, title, issuer, edition, effective_on, review_on, summary, link,
-                      file_id, file_mime, file_name, file_size, created_by, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
-    [
-      sectionId, str(fd, "code", 100), title, str(fd, "issuer", 200), str(fd, "edition", 100),
-      dateOrNull(fd, "effectiveOn"), dateOrNull(fd, "reviewOn"), str(fd, "summary", 2000),
-      src.kind === "link" ? src.url : null,
-      src.kind === "file" ? src.id : null, src.kind === "file" ? src.mime : null,
-      src.kind === "file" ? src.name : null, src.kind === "file" ? src.size : null,
-      u.id, nowKz(),
-    ]
-  );
+  const files = fd.getAll("file").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
+  const link = str(fd, "link", 500);
+  if (files.length === 0 && !link) return err(u, "docNeedFile");
+  const mimes = files.map((f) => docMime(f));
+  if (mimes.some((m) => !m)) return err(u, "docFileBad");
+  if (files.length === 0 && !/^https:\/\/[^\s<>"']+$/i.test(link)) return err(u, "docFileBad");
+  const chosen = fd.get("sectionId") === "auto" ? null : await sectionFrom(fd);
+  const sections = await listDocSections();
+  const insert = async (m: DocMeta, file: { id: string; mime: string; name: string; size: number } | null, url: string | null) => {
+    const [{ id }] = await q<{ id: number }>(
+      `INSERT INTO doc (section_id, code, title, issuer, edition, effective_on, review_on, summary, link,
+                        file_id, file_mime, file_name, file_size, created_by, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+      [
+        chosen ?? sectionForKind(m.kind, sections), m.code.slice(0, 100), m.title.slice(0, 300), m.issuer.slice(0, 200),
+        m.edition.slice(0, 100), m.effectiveOn, m.reviewOn, m.summary.slice(0, 2000), url,
+        file?.id ?? null, file?.mime ?? null, file?.name ?? null, file?.size ?? null, u.id, nowKz(),
+      ]
+    );
+    return id;
+  };
+  const ids: number[] = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const mime = mimes[i]!;
+    const text = await fileText(Buffer.from(await f.arrayBuffer()), mime);
+    const saved = await saveDocFile(f, mime);
+    const id = await insert(extractDocMeta(text, f.name), saved, null);
+    if (text.trim()) await setDocText(id, text);
+    else await q("UPDATE doc SET text_state = 'none' WHERE id = ?", [id]);
+    ids.push(id);
+  }
+  if (files.length === 0) {
+    const title = str(fd, "title", 300);
+    if (!title) return err(u, "required");
+    const id = await insert(extractDocMeta(title, title), null, link);
+    await q("UPDATE doc SET text_state = 'none' WHERE id = ?", [id]);
+    ids.push(id);
+  }
   revalidatePath("/", "layout");
-  redirect(`/docs/${id}`);
+  redirect(ids.length === 1 ? `/docs/${ids[0]}?added=1` : `/docs?added=${ids.length}`);
 }
 
 /**
@@ -1288,8 +1331,60 @@ export async function updateDocAction(_: FormState, fd: FormData): Promise<FormS
       ]
     );
   });
+  // Новая редакция: пункты собираются заново из нового файла.
+  if (src.kind !== "none") await refreshDocText(d.id, fd, src.kind === "file" ? src : null);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, src.kind === "none" ? "saved" : "docNewEditionSaved") };
+}
+
+const MAX_BODY = 400_000;
+
+/** Пункты документа: из вставленного текста, а если его нет, из файла (PDF, Word). */
+async function refreshDocText(docId: number, fd: FormData, file: { id: string; mime: string } | null) {
+  const pasted = String(fd.get("body") ?? "").slice(0, MAX_BODY);
+  const text = pasted.trim() ? pasted : await readDocText(file?.id ?? null, file?.mime ?? null);
+  if (text.trim()) {
+    await setDocText(docId, text);
+  } else {
+    await q("DELETE FROM doc_clause WHERE doc_id = ?", [docId]);
+    await q("UPDATE doc SET body = '', text_state = 'none' WHERE id = ?", [docId]);
+  }
+}
+
+/** Инженер ТБ правит или вставляет текст инструкции: пункты собираются заново. */
+export async function setDocBodyAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageDocs(u)) return err(u, "noAccess");
+  const d = await getDoc(Number(fd.get("id")));
+  if (!d) return err(u, "noAccess");
+  const text = String(fd.get("body") ?? "").slice(0, MAX_BODY);
+  const n = text.trim() ? await setDocText(d.id, text) : 0;
+  if (!text.trim()) {
+    await q("DELETE FROM doc_clause WHERE doc_id = ?", [d.id]);
+    await q("UPDATE doc SET body = '', text_state = 'none' WHERE id = ?", [d.id]);
+  }
+  await q("UPDATE doc SET updated_by = ?, updated_at = ? WHERE id = ?", [u.id, nowKz(), d.id]);
+  revalidatePath("/", "layout");
+  return n > 0 ? { ok: t(u.lang, "clausesSaved").replace("{n}", String(n)) } : err(u, "clausesNone");
+}
+
+/** Повторно прочитать пункты из приложенного файла (например, после правки текста вручную). */
+export async function rereadDocAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageDocs(u)) return err(u, "noAccess");
+  const d = await getDoc(Number(fd.get("id")));
+  if (!d) return err(u, "noAccess");
+  const text = await readDocText(d.fileId, d.fileMime);
+  if (!text.trim()) return err(u, "clausesNone");
+  const n = await setDocText(d.id, text);
+  revalidatePath("/", "layout");
+  return n > 0 ? { ok: t(u.lang, "clausesSaved").replace("{n}", String(n)) } : err(u, "clausesNone");
+}
+
+/** Подбор пунктов инструкций для формы предписания (вызывается из браузера по мере ввода). */
+export async function searchClausesAction(query: string): Promise<ClauseHit[]> {
+  await requireUser();
+  return suggestClauses(String(query ?? "").slice(0, 2000), 6);
 }
 
 /** Документ, утративший силу, уходит в архив; из архива его можно вернуть. */

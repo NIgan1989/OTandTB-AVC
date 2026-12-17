@@ -9,8 +9,12 @@ import { useEffect, useRef, useState } from "react";
  * а форма получает файл как обычно. После выбора видно имя и размер файла.
  */
 export function FileDrop({
-  name, accept, required, label, hint,
+  name, accept, required, label, hint, multiple = false, many = "",
 }: {
+  /** Можно выбрать сразу несколько файлов. */
+  multiple?: boolean;
+  /** Подпись для нескольких файлов: «Выбрано файлов: {n}». */
+  many?: string;
   name: string;
   accept?: string;
   required?: boolean;
@@ -40,9 +44,15 @@ export function FileDrop({
         name={name}
         accept={accept}
         required={required}
+        multiple={multiple}
         onChange={(e) => {
-          const f = e.currentTarget.files?.[0];
-          setFile(f ? { name: f.name, size: size(f.size) } : null);
+          const list = [...(e.currentTarget.files ?? [])];
+          const f = list[0];
+          if (list.length > 1) {
+            setFile({ name: many.replace("{n}", String(list.length)), size: list.map((x) => x.name).join(", ") });
+          } else {
+            setFile(f ? { name: f.name, size: size(f.size) } : null);
+          }
           setOver(false);
         }}
         onDragEnter={() => setOver(true)}

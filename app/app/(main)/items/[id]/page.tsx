@@ -1,3 +1,4 @@
+import { BookOpenText } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { acknowledgeAction, issueAction, rejectAction, reviewAction, submitFixAction } from "@/app/actions";
@@ -10,6 +11,7 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { requireUser } from "@/lib/auth";
 import { docsMentionedIn, getAct, getItem, listEvents, listPhotos } from "@/lib/data";
 import { todayKz } from "@/lib/db";
+import { listItemClauses } from "@/lib/docClauses";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { canAcknowledge, canIssue, canMakeAct, canReview, canSubmitFix } from "@/lib/rules";
 
@@ -21,7 +23,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const photos = await listPhotos(it.id);
   const events = await listEvents(it.id);
   const act = await getAct(it.id);
-  const basisDocs = await docsMentionedIn(it.basis);
+  const basisDocs = await docsMentionedIn(it.basisNote);
+  const clauses = await listItemClauses(it.id);
   const before = photos.filter((p) => p.kind === "BEFORE");
   const after = photos.filter((p) => p.kind === "AFTER");
   const countdown = dueCountdown(it.due, it.status, todayKz(), L);
@@ -58,10 +61,26 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <div><dt>{t(L, "place")}</dt><dd>{it.place}</dd></div>
           <div><dt>{t(L, "due")}</dt><dd>{dueText(it, L) || "—"}</dd></div>
           <div className="full"><dt>{t(L, "description")}</dt><dd>{it.description}</dd></div>
-          {it.basis && (
+          {(clauses.length > 0 || it.basisNote) && (
             <div className="full">
               <dt>{t(L, "basis")}</dt>
-              <dd>{it.basis}</dd>
+              {clauses.length > 0 && (
+                <ul className="iclauses">
+                  {clauses.map((c) => (
+                    <li key={`${c.docId}-${c.num}`}>
+                      <Link href={c.current ? `/docs/${c.docId}?n=${encodeURIComponent(c.num)}#p-${c.num}` : `/docs/${c.docId}`} className="iclause-ref">
+                        <BookOpenText size={16} aria-hidden />
+                        <span>{c.ref}</span>
+                      </Link>
+                      <blockquote>{c.text}</blockquote>
+                      <small className="muted">
+                        {c.docTitle}{c.docEdition ? `, ${c.docEdition}` : ""}{!c.current ? ` · ${t(L, "clauseOld")}` : ""}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {it.basisNote && <dd>{it.basisNote}</dd>}
               {basisDocs.length > 0 && (
                 <div className="doc-links" aria-label={t(L, "docMentioned")}>
                   {basisDocs.map((d) => (
@@ -101,7 +120,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <h2>{t(L, "issue")}</h2>
           <ActionForm action={issueAction}>
             <input type="hidden" name="id" value={it.id} />
-            <IssueFields lang={L} today={todayKz()} />
+            <IssueFields lang={L} today={todayKz()} context={it.description} />
             <button className="btn wide" data-fab>{t(L, "issue")}</button>
           </ActionForm>
           <details className="mt">
