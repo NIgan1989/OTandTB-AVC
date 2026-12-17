@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { listItems, listNews, listSignups, listOrgs, listWorkers, needsMyAction, paramedicCoverage, type Item } from "@/lib/data";
 import { t, tk, type Key } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
-import { alertActive, canExport, canManageLists, canReviewSignup, canManageWorkers } from "@/lib/rules";
+import { alertActive, canExport, canManageLists, canMarkAttendance, canReviewSignup, canManageWorkers } from "@/lib/rules";
 import { sectionAllowed } from "@/lib/access";
 import { dayInfo, lastMarking, quickLabel, workerTotals } from "@/lib/attendance";
 import { quickAttendanceAction } from "@/app/actions";
@@ -58,7 +58,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const seesWorkers = (await sectionAllowed(u, "workers")) && allOrgs.some((o) => canManageWorkers(u, o));
   const todayInfo = await dayInfo(todayKz());
   const totals = await workerTotals();
-  const toMark = allOrgs.filter((o) => canManageWorkers(u, o) && (totals.get(o.id) ?? 0) > 0 && !todayInfo.some((i) => i.orgId === o.id));
+  const toMark = allOrgs.filter((o) => canMarkAttendance(u, o) && (totals.get(o.id) ?? 0) > 0 && !todayInfo.some((i) => i.orgId === o.id));
   // Для каждой неотмеченной организации готовим «как в прошлый раз»: отметить одним нажатием.
   const quick = await Promise.all(toMark.slice(0, 10).map(async (o) => ({ org: o, total: totals.get(o.id) ?? 0, last: await lastMarking(o.id, todayKz()) })));
   const justMarked = sp.marked !== undefined ? allOrgs.find((o) => o.id === Number(sp.org)) : undefined;

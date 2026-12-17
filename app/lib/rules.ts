@@ -598,6 +598,11 @@ export function shouldRemindOverdue(a: Actor, it: ItemRef, daysOverdue: number, 
 /** Список сотрудников организации ведут её руководители и ТБ, а также ТБ и руководители компании группы над ней. */
 export const canManageWorkers = (a: Actor, org: OrgRef) => canConductBriefing(a, org);
 
+/** Выход на работу отмечают только субподрядчики: компании группы и партнёры (развозка и т. п.) не отмечают. */
+export const tracksAttendance = (org: OrgRef) => org.kind === "SUBCONTRACTOR";
+/** Кто может отметить выход за организацию. */
+export const canMarkAttendance = (a: Actor, org: OrgRef) => tracksAttendance(org) && canManageWorkers(a, org);
+
 /**
  * Кому напоминать отметить выход за организацию: её собственным руководителям и ТБ,
  * а если своих нет (подрядчика ведёт компания группы), руководителям и ТБ компании группы над ней.

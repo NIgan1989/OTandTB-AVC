@@ -11,7 +11,7 @@ import { todayKz } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
 import { reportOrgs } from "@/lib/reports";
-import { canManageWorkers } from "@/lib/rules";
+import { canManageWorkers, tracksAttendance } from "@/lib/rules";
 
 // Календарь выхода на работу: виден всем пользователям. В клетке дня число вышедших людей,
 // под календарём разбивка выбранного дня по организациям.
@@ -44,18 +44,20 @@ export default async function CalendarPage({
   const info = (await dayInfo(day)).sort((a, b) => b.count - a.count);
   const totals = await workerTotals();
   const missing = day <= today
-    ? orgs.filter((o) => o.kind !== "GROUP_COMPANY" && (totals.get(o.id) ?? 0) > 0 && !info.some((i) => i.orgId === o.id))
+    ? orgs.filter((o) => tracksAttendance(o) && (totals.get(o.id) ?? 0) > 0 && !info.some((i) => i.orgId === o.id))
     : [];
   const dayPeople = info.reduce((s, i) => s + i.count, 0);
   const dayMax = Math.max(1, ...info.map((i) => i.count));
 
   const markable = orgs.filter((o) => canManageWorkers(u, o));
+  // Отмечают только субподрядчики; свои компании и партнёры не отмечают.
+  const canMark = markable.some(tracksAttendance);
   // Фамилии: своя организация или организации в пределах выданных отчётов.
   const ra = await reportActor(u);
   const reports = !!ra;
   const reportIds = new Set(ra ? (await reportOrgs(ra)).map((o) => o.id) : []);
   const canNames = (orgId: number) => reportIds.has(orgId) || markable.some((o) => o.id === orgId);
-  const notMarkedMine = day === today ? markable.filter((o) => !info.some((i) => i.orgId === o.id) && (totals.get(o.id) ?? 0) > 0) : [];
+  const notMarkedMine = day === today ? markable.filter((o) => tracksAttendance(o)).filter((o) => !info.some((i) => i.orgId === o.id) && (totals.get(o.id) ?? 0) > 0) : [];
   const workersOpen = await sectionAllowed(u, "workers");
 
   const sel = Number(sp.org) || 0;
@@ -76,7 +78,7 @@ export default async function CalendarPage({
         {reports && (
           <Link href={urlWith("/reports", { tab: "att", from, to })} className="btn ghost small"><BarChart3 size={16} aria-hidden />{t(L, "navReports")}</Link>
         )}
-        {markable.length > 0 && (
+        {canMark && (
           <Link href={urlWith("/calendar/mark", { d: day <= today ? day : today })} className="btn small"><UserCheck size={16} aria-hidden />{t(L, "calMark")}</Link>
         )}
       </PageHeader>
@@ -151,7 +153,7 @@ export default async function CalendarPage({
               icon={CircleDashed}
               title={day > today ? t(L, "calFuture") : t(L, "calNoData")}
               text={day > today ? undefined : t(L, "calNoDataText")}
-              href={markable.length > 0 && day <= today ? urlWith("/calendar/mark", { d: day }) : undefined}
+              href={canMark && day <= today ? urlWith("/calendar/mark", { d: day }) : undefined}
               action={t(L, "calMark")}
               compact
             />

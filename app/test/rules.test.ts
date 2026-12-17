@@ -433,3 +433,12 @@ test("напоминание об отметке выхода: свои руко
   assert.deepEqual(attendanceMarkers(sub, [tb, admin, boss, worker, otherTb]).map((u) => u.id), [3]);
   assert.deepEqual(attendanceMarkers(sub, [tb, admin, worker, otherTb]).map((u) => u.id), [1]);
 });
+
+import { canMarkAttendance } from "../lib/rules.ts";
+
+test("выход отмечают только субподрядчики, свои компании и партнёры нет", () => {
+  const tb = { id: 1, role: "TB" as const, orgId: 10, orgKind: "GROUP_COMPANY" as const, orgParentId: null, groupWide: true };
+  assert.equal(canMarkAttendance(tb, { id: 20, kind: "SUBCONTRACTOR", parentId: 10 }), true);
+  assert.equal(canMarkAttendance(tb, { id: 10, kind: "GROUP_COMPANY", parentId: null }), false);
+  assert.equal(canMarkAttendance(tb, { id: 30, kind: "PARTNER", parentId: 10 }), false);
+});
