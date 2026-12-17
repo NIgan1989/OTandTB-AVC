@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Modal } from "@/components/Modal";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2, UserCheck, UserMinus } from "lucide-react";
 import { deleteWorkerAction, toggleWorkerAction, updateWorkerAction } from "@/app/actions";
@@ -50,14 +51,13 @@ export default async function EditWorkerPage({ params }: { params: Promise<{ id:
           <input type="hidden" name="id" value={w.id} />
           <button className="btn ghost small">{w.active ? <UserMinus size={16} aria-hidden /> : <UserCheck size={16} aria-hidden />}{t(L, w.active ? "wkDismiss" : "wkRestore")}</button>
         </form>
-        <details className="danger-zone mt">
-          <summary><Trash2 size={16} aria-hidden />{t(L, "wkDelete")}</summary>
+        <Modal id="m-wk-del" title={t(L, "wkDelete")} closeLabel={t(L, "close")} triggerClass="btn ghost small danger-text" trigger={<><Trash2 size={16} aria-hidden />{t(L, "wkDelete")}</>}>
           <p className="hint">{t(L, "wkDeleteHint")}</p>
           <ActionForm action={deleteWorkerAction}>
             <input type="hidden" name="id" value={w.id} />
             <button className="btn danger">{t(L, "wkDeleteConfirm")}</button>
           </ActionForm>
-        </details>
+        </Modal>
       </section>
     </div>
   );

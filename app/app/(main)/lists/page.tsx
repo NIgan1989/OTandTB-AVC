@@ -1,4 +1,4 @@
-import { Award, Briefcase, Building2, FolderTree, KeyRound, Plus, Settings, Tags, Users } from "lucide-react";
+import { Award, Briefcase, Building2, FolderTree, KeyRound, Pencil, Plus, Settings, Tags, Users } from "lucide-react";
 import Link from "next/link";
 import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
@@ -94,7 +94,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       <form action={toggleActiveAction}>
         <input type="hidden" name="table" value={table} />
         <input type="hidden" name="id" value={id} />
-        <button className="btn ghost small">{t(L, active ? "disable" : "enable")}</button>
+        <button className="btn ghost small" title={active ? t(L, table === "org" ? "disableHintOrg" : table === "user" ? "disableHintUser" : "disableHintOther") : undefined}>{t(L, active ? "disable" : "enable")}</button>
       </form>
     ) : null;
 
@@ -248,15 +248,14 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                   <td>
                     {tk(L, "role", x.role)}{x.groupWide ? ` · ${t(L, "groupWide")}` : ""}
                     {canEditRole(x) && x.active && (
-                      <details className="role-edit">
-                        <summary>{t(L, "roleChange")}</summary>
+                      <Modal id={`m-role-${x.id}`} title={t(L, "roleChange")} closeLabel={t(L, "close")} triggerClass="btn ghost small role-btn" trigger={<>{t(L, "roleChange")}</>}>
                         <ActionForm action={reviewSignupAction}>
                           <input type="hidden" name="id" value={x.id} />
                           <OrgRolePicker orgs={signupPick.get(companyOfOrg(x.orgId)) ?? []} orgLabel={t(L, "org")} roleLabel={t(L, "role")}
                             defaultOrg={x.orgId} defaultRole={x.role} />
                           <button className="btn small" name="decision" value="approve">{t(L, "save")}</button>
                         </ActionForm>
-                      </details>
+                      </Modal>
                     )}
                   </td>
                   <td>{x.orgName}</td>
@@ -409,24 +408,27 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <ul className="list">
           {profRows.slice(from, to).map((p) => (
             <li key={p.id} className={p.active ? "" : "off"} style={{ padding: "10px 0" }}>
-              <details>
-                <summary>
+              <div className="prof-row">
+                <div className="prof-name">
                   <b>{docName(L, p)}</b>{p.paramedic && <> · <span className="pill blue">{t(L, "profParamedic")}</span></>}
-                  <div className="small muted" style={{ fontWeight: 400 }}>
+                  <div className="small muted">
                     {p.certTypeIds.map((id) => docName(L, certTypes.find((c) => c.id === id) ?? { nameRu: "", nameKk: "" })).join(", ")}
                   </div>
-                </summary>
-                <ActionForm action={updateProfessionAction}>
-                  <input type="hidden" name="id" value={p.id} />
-                  <span className="small muted">{t(L, "profCerts")}</span>
-                  <CertChecks selected={p.certTypeIds} />
-                  <label className="check"><input type="checkbox" name="paramedic" value="1" defaultChecked={p.paramedic} /><span>{t(L, "profParamedic")}</span></label>
-                  <div className="row">
-                    <button className="btn small">{t(L, "save")}</button>
-                  </div>
-                </ActionForm>
-                <div className="mt"><Toggle table="profession" id={p.id} active={p.active} /></div>
-              </details>
+                </div>
+                <Toggle table="profession" id={p.id} active={p.active} />
+                <Modal id={`m-prof-${p.id}`} title={docName(L, p)} closeLabel={t(L, "close")} triggerClass="icon-btn sm" trigger={<Pencil size={16} aria-label={t(L, "edit")} />}>
+                  <ActionForm action={updateProfessionAction}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <span className="small muted">{t(L, "profCerts")}</span>
+                    <CertChecks selected={p.certTypeIds} />
+                    <label className="check"><input type="checkbox" name="paramedic" value="1" defaultChecked={p.paramedic} /><span>{t(L, "profParamedic")}</span></label>
+                    <div className="form-actions modal-foot">
+                      <ModalCancel label={t(L, "cancel")} />
+                      <button className="btn submit">{t(L, "save")}</button>
+                    </div>
+                  </ActionForm>
+                </Modal>
+              </div>
             </li>
           ))}
         </ul>

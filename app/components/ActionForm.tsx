@@ -24,12 +24,18 @@ export function ActionForm({
   useEffect(() => {
     if (!state?.ok) return;
     ref.current?.reset();
-    // Окно с этой формой (components/Modal) закрывается само после успешного сохранения.
-    ref.current?.dispatchEvent(new CustomEvent("action-ok", { bubbles: true }));
     setToast(state.ok);
     const timer = setTimeout(() => setToast(null), 3800);
     return () => clearTimeout(timer);
   }, [state]);
+  // Окно с этой формой (components/Modal) закрывается само, когда отправка завершилась без ошибки.
+  // Часть действий при успехе возвращает null (без сообщения), поэтому смотрим на завершение отправки.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (pending || !sent.current) return;
+    sent.current = false;
+    if (!state?.error) ref.current?.dispatchEvent(new CustomEvent("action-ok", { bubbles: true }));
+  }, [pending, state]);
   return (
     <form
       ref={ref}
@@ -39,6 +45,7 @@ export function ActionForm({
         e.preventDefault();
         if (pending) return;
         const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+        sent.current = true;
         startTransition(() => dispatch(fd));
       }}
     >

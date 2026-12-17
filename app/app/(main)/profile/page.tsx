@@ -1,4 +1,5 @@
 import { Empty, PageHeader } from "@/components/ui";
+import { Modal } from "@/components/Modal";
 import { BellRing, GraduationCap, HardHat, LogOut, Send } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { telegramEnabled } from "@/lib/telegram";
@@ -158,16 +159,15 @@ export default async function ProfilePage() {
       <section className="card" id="account">
         <h2>{t(L, "account")}</h2>
         <p className="small muted" style={{ marginTop: -4 }}>{t(L, "email")}: <b>{u.login}</b></p>
-        <details>
-          <summary>{t(L, "changeEmail")}</summary>
+        <div className="btn-row">
+        <Modal id="m-email" title={t(L, "changeEmail")} closeLabel={t(L, "close")} triggerClass="btn ghost small" trigger={<>{t(L, "changeEmail")}</>}>
           <ActionForm action={changeEmailAction}>
             <label className="field"><span>{t(L, "email")}</span><input type="email" name="email" required autoComplete="email" autoCapitalize="none" maxLength={100} /></label>
             <label className="field"><span>{t(L, "currentPassword")}</span><PasswordInput name="current" autoComplete="current-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
             <button className="btn">{t(L, "save")}</button>
           </ActionForm>
-        </details>
-        <details>
-          <summary>{t(L, "changePassword")}</summary>
+        </Modal>
+        <Modal id="m-password" title={t(L, "changePassword")} closeLabel={t(L, "close")} triggerClass="btn ghost small" trigger={<>{t(L, "changePassword")}</>}>
           <ActionForm action={changePasswordAction}>
             <label className="field"><span>{t(L, "currentPassword")}</span><PasswordInput name="current" autoComplete="current-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
             <label className="field"><span>{t(L, "newPassword")}</span><PasswordInput name="next" minLength={8} autoComplete="new-password" show={t(L, "showPassword")} hide={t(L, "hidePassword")} /></label>
@@ -175,7 +175,8 @@ export default async function ProfilePage() {
             <p className="hint" style={{ marginTop: -4 }}>{t(L, "passwordRuleHint")}</p>
             <button className="btn">{t(L, "save")}</button>
           </ActionForm>
-        </details>
+        </Modal>
+        </div>
       </section>
 
       <section className="card signout">

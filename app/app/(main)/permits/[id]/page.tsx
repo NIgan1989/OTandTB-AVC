@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Modal } from "@/components/Modal";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Circle, FileText, FlaskConical, LayoutTemplate, ListChecks, Paperclip, PauseCircle, Pencil, Undo2 } from "lucide-react";
 import {
@@ -288,8 +289,7 @@ function SignForm({ p, step, L, saved, open = false, extra }: {
     : tk(L, "permStep", step);
   const now = nowKz().slice(0, 16).replace(" ", "T");
   return (
-    <details className="permit-step" open={open}>
-      <summary>{title}</summary>
+    <Modal id={`m-step-${step}`} title={title} closeLabel={t(L, "close")} triggerClass={`btn step-btn ${open ? "" : "ghost"}`} trigger={<>{title}</>}>
       <ActionForm action={signPermitAction}>
         <input type="hidden" name="id" value={p.id} />
         <input type="hidden" name="step" value={step} />
@@ -332,7 +332,7 @@ function SignForm({ p, step, L, saved, open = false, extra }: {
         <SignaturePad saved={saved} labels={sig} />
         <button className="btn wide mt">{t(L, "brSign")}</button>
       </ActionForm>
-    </details>
+    </Modal>
   );
 }
 
@@ -368,8 +368,7 @@ function AnnexForm({ p, kind, L, open }: { p: Permit; kind: AnnexKind; L: Lang; 
   const now = nowKz().slice(0, 16).replace(" ", "T");
   const two = kind === "AIR" || kind === "FIRE";
   return (
-    <details className="permit-step" open={open}>
-      <summary>{tk(L, "annex", kind)}</summary>
+    <Modal id={`m-annex-${kind}`} title={tk(L, "annex", kind)} closeLabel={t(L, "close")} triggerClass={`btn step-btn ${open ? "" : "ghost"}`} trigger={<>{tk(L, "annex", kind)}</>}>
       <ActionForm action={addPermitAnnexAction}>
         <input type="hidden" name="id" value={p.id} />
         <input type="hidden" name="kind" value={kind} />
@@ -387,7 +386,7 @@ function AnnexForm({ p, kind, L, open }: { p: Permit; kind: AnnexKind; L: Lang; 
         {two && <div className="field"><span>{tk(L, "annexSig2", kind)}</span><SignaturePad name="signature2" labels={sig} /></div>}
         <button className="btn wide mt">{t(L, "permAnnexAdd")}</button>
       </ActionForm>
-    </details>
+    </Modal>
   );
 }
 
@@ -554,8 +553,7 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
 
           {work && canAddPermitMember(p.status, signed) && (
             <section className="card">
-              <details open={members.length < minM && signed.has("PRODUCER")}>
-                <summary>11. {t(L, "permAddMember")} ({members.length})</summary>
+              <Modal id="m-member" title={<>11. {t(L, "permAddMember")} ({members.length})</>} closeLabel={t(L, "close")} triggerClass="btn ghost small" trigger={<>11. {t(L, "permAddMember")} ({members.length})</>}>
                 <p className="hint">{t(L, "permBrigadeHint")}</p>
                 <ActionForm action={addPermitMemberAction}>
                   <input type="hidden" name="id" value={p.id} />
@@ -572,14 +570,13 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
                   </div>
                   <button className="btn wide">{t(L, "permAddMember")}</button>
                 </ActionForm>
-              </details>
+              </Modal>
             </section>
           )}
 
           {work && canAddPermitShift(p.status, signed) && !paused && (
             <section className="card">
-              <details>
-                <summary>12. {t(L, "permAddShift")} ({shifts.length})</summary>
+              <Modal id="m-shift" title={<>12. {t(L, "permAddShift")} ({shifts.length})</>} closeLabel={t(L, "close")} triggerClass="btn ghost small" trigger={<>12. {t(L, "permAddShift")} ({shifts.length})</>}>
                 <p className="hint">{t(L, annexOn ? "permShiftHintAnnex" : "permShiftHint")}</p>
                 <ActionForm action={addPermitShiftAction}>
                   <input type="hidden" name="id" value={p.id} />
@@ -595,22 +592,21 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
                   <SignaturePad name="admitSignature" labels={sig} />
                   <button className="btn wide mt">{t(L, "permAddShift")}</button>
                 </ActionForm>
-              </details>
+              </Modal>
             </section>
           )}
 
           {((!p.legacy && canReturnPermit(u, p, signed)) || canCancelPermit(u, p)) && (
             <section className="card">
               {(!p.legacy && canReturnPermit(u, p, signed)) && (
-                <details>
-                  <summary><Undo2 size={16} aria-hidden /> {t(L, "permReturn")}</summary>
+                <Modal id="m-return" title={t(L, "permReturn")} closeLabel={t(L, "close")} triggerClass="btn ghost small" trigger={<><Undo2 size={16} aria-hidden /> {t(L, "permReturn")}</>}>
                   <p className="hint">{t(L, "permReturnHint")}</p>
                   <ActionForm action={returnPermitAction}>
                     <input type="hidden" name="id" value={p.id} />
                     <label className="field"><span>{t(L, "permReturnReason")}</span><textarea name="reason" rows={2} required maxLength={1000} /></label>
                     <button className="btn ghost wide">{t(L, "permReturn")}</button>
                   </ActionForm>
-                </details>
+                </Modal>
               )}
               {canCancelPermit(u, p) && (
                 <ActionForm action={cancelPermitAction} className="mt">
@@ -623,8 +619,7 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
 
           {!p.legacy && canWritePermit(u) && (
             <section className="card">
-              <details>
-                <summary><LayoutTemplate size={16} aria-hidden /> {t(L, "permTplAsTemplate")}</summary>
+              <Modal id="m-tpl" title={t(L, "permTplAsTemplate")} closeLabel={t(L, "close")} triggerClass="btn ghost small" trigger={<><LayoutTemplate size={16} aria-hidden /> {t(L, "permTplAsTemplate")}</>}>
                 <p className="hint">{t(L, "permTplAsHint")}</p>
                 <ActionForm action={savePermitAsTemplateAction}>
                   <input type="hidden" name="id" value={p.id} />
@@ -634,7 +629,7 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
                   </label>
                   <button className="btn ghost wide">{t(L, "permTplAsTemplate")}</button>
                 </ActionForm>
-              </details>
+              </Modal>
             </section>
           )}
         </>
@@ -681,8 +676,7 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
           {canWritePermit(u) && p.status !== "CANCELLED" && (["SCHEME", "ISOLATION", "SCAN"] as const)
             .filter((w) => (w === "SCAN" ? signed.has("ISSUER") : p.legacy ? work : p.status === "DRAFT" && !signed.has("ISSUER")))
             .map((w) => (
-              <details key={w} className="permit-step" open={w === "SCHEME" && !p.schemeId}>
-                <summary>{tk(L, "pfileUp", w)}</summary>
+              <Modal id={`m-file-${w}`} key={w} title={tk(L, "pfileUp", w)} closeLabel={t(L, "close")} triggerClass="btn ghost step-btn" trigger={<>{tk(L, "pfileUp", w)}</>}>
                 <p className="hint">{tk(L, "pfileHint", w)}</p>
                 <ActionForm action={uploadPermitSchemeAction}>
                   <input type="hidden" name="id" value={p.id} />
@@ -690,7 +684,7 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
                   <FileDrop name="scheme" required accept="image/jpeg,image/png,image/webp,application/pdf" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
                   <button className="btn ghost wide mt">{tk(L, "pfileUp", w)}</button>
                 </ActionForm>
-              </details>
+              </Modal>
             ))}
         </section>
       )}

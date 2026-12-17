@@ -28,6 +28,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   async function sign(page, last = false) {
     const canvas = last ? page.locator(".sigpad canvas").last() : page.locator(".sigpad canvas").first();
     await canvas.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400); // окно выезжает с анимацией, ждём, пока поле подписи встанет на место
     const box = await canvas.boundingBox();
     await page.mouse.move(box.x + 30, box.y + 90);
     await page.mouse.down();
@@ -179,14 +180,16 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await subtb.waitForURL(/\/briefings\/\d+$/);
   const brUrl = subtb.url();
   // Видео к инструктажу: сначала ссылка, затем файл; чужая организация файл не получает
-  const vForm0 = subtb.locator("form", { has: subtb.locator('input[name="videoUrl"]') });
+  await subtb.click('button[class*="btn"]:has-text("видео")'); // форма видео открывается всплывающим окном
+  const vForm0 = subtb.locator("#m-video form");
   await vForm0.locator('input[name="videoUrl"]').fill("javascript:alert(1)");
   await vForm0.locator("button.btn").click();
   await subtb.waitForSelector(".msg.err");
   await vForm0.locator('input[name="videoUrl"]').fill("https://example.com/video");
   await vForm0.locator("button.btn").click();
   await subtb.waitForSelector('a[href="https://example.com/video"]');
-  await subtb.locator("summary", { hasText: "Заменить видео" }).click();
+  await subtb.waitForFunction(() => !document.querySelector("dialog[open]"));
+  await subtb.locator("button", { hasText: "Заменить видео" }).click();
   await subtb.locator('input[name="video"]').setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(5000, 7) });
   await subtb.locator("form", { has: subtb.locator('input[name="videoUrl"]') }).locator("button.btn").click();
   await subtb.waitForSelector("video.video");

@@ -1,4 +1,5 @@
 import { BookOpenText } from "lucide-react";
+import { Modal } from "@/components/Modal";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { acknowledgeAction, issueAction, rejectAction, reviewAction, submitFixAction } from "@/app/actions";
@@ -123,8 +124,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <IssueFields lang={L} today={todayKz()} context={it.description} />
             <button className="btn wide" data-fab>{t(L, "issue")}</button>
           </ActionForm>
-          <details className="mt">
-            <summary>{t(L, "reject")}</summary>
+          <Modal id="m-reject" title={t(L, "reject")} closeLabel={t(L, "close")} triggerClass="btn ghost danger-text wide mt" trigger={<>{t(L, "reject")}</>}>
             <ActionForm action={rejectAction}>
               <input type="hidden" name="id" value={it.id} />
               <label className="field">
@@ -133,7 +133,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               </label>
               <button className="btn danger wide">{t(L, "reject")}</button>
             </ActionForm>
-          </details>
+          </Modal>
         </section>
       )}
 

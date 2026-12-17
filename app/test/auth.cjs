@@ -86,13 +86,14 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
 
   // Изменить роль можно и в общем списке; администратора ТБ поменять не может.
   const row = tbp.locator("tr", { hasText: "petr@example.kz" });
-  await row.locator("summary", { hasText: "Изменить роль" }).click();
-  await row.locator('select[name="role"]').selectOption({ label: "Руководитель подрядчика" });
-  await row.locator("button", { hasText: "Сохранить" }).click();
-  await tbp.waitForSelector(".msg.ok");
+  await row.locator("button", { hasText: "Изменить роль" }).click();
+  const roleDlg = tbp.locator("dialog[open]");
+  await roleDlg.locator('select[name="role"]').selectOption({ label: "Руководитель подрядчика" });
+  await roleDlg.locator("button", { hasText: "Сохранить" }).click();
+  await tbp.waitForFunction(() => !document.querySelector("dialog[open]"));
   await reg.goto(BASE + "/profile");
   assert.match(await reg.locator(".profile-head").textContent(), /Руководитель подрядчика/);
-  assert.equal(await tbp.locator("tr", { hasText: "andrei.grakov@avc.kz" }).locator("summary").count(), 0);
+  assert.equal(await tbp.locator("tr", { hasText: "andrei.grakov@avc.kz" }).locator("button.role-btn").count(), 0);
 
   // Вход по почте в любом регистре.
   const again = await page();

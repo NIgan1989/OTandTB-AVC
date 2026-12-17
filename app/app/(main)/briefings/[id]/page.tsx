@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Modal } from "@/components/Modal";
 import { notFound } from "next/navigation";
 import { addAttendeeAction, closeBriefingAction, setBriefingVideoAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -51,8 +52,7 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
             <p><a className="btn ghost" href={b.videoUrl} target="_blank" rel="noopener noreferrer">{t(L, "brVideoOpen")}</a></p>
           )}
           {editable && (
-            <details className="mt" open={!b.videoId && !b.videoUrl}>
-              <summary>{t(L, b.videoId || b.videoUrl ? "brVideoReplace" : "brVideoSave")}</summary>
+            <Modal id="m-video" title={t(L, b.videoId || b.videoUrl ? "brVideoReplace" : "brVideoSave")} closeLabel={t(L, "close")} triggerClass="btn ghost small mt" trigger={<>{t(L, b.videoId || b.videoUrl ? "brVideoReplace" : "brVideoSave")}</>}>
               <p className="hint">{t(L, "brVideoHint")}</p>
               <ActionForm action={setBriefingVideoAction}>
                 <input type="hidden" name="id" value={b.id} />
@@ -66,7 +66,7 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
                 </label>
                 <button className="btn">{t(L, "brVideoSave")}</button>
               </ActionForm>
-            </details>
+            </Modal>
           )}
         </section>
       )}
