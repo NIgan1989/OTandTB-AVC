@@ -10,7 +10,7 @@ import { fmtDate, t } from "@/lib/i18n";
 import { canManageDocs, isReviewDue } from "@/lib/rules";
 
 // База инструкций заказчика: разделы вкладками, поиск по номеру, названию и ключевым словам, архив отдельно.
-export default async function DocsPage({ searchParams }: { searchParams: Promise<{ s?: string; q?: string; p?: string }> }) {
+export default async function DocsPage({ searchParams }: { searchParams: Promise<{ s?: string; q?: string; p?: string; added?: string }> }) {
   const u = await requireUser();
   const L = u.lang;
   const sp = await searchParams;
@@ -22,7 +22,7 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
   const query = (sp.q ?? "").trim();
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (d: Doc) => {
-    const hay = `${d.code} ${d.title} ${d.summary} ${d.issuer} ${d.edition}`.toLowerCase();
+    const hay = `${d.code} ${d.title} ${d.summary} ${d.issuer} ${d.edition} ${d.body}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   };
   const inTab = (v: string) => (d: Doc) => (v === "archive" ? d.archived : !d.archived && (v === "" || String(d.sectionId) === v));
@@ -53,6 +53,9 @@ export default async function DocsPage({ searchParams }: { searchParams: Promise
           </>
         )}
       </PageHeader>
+      {Number(sp.added) > 1 && manage && (
+        <p className="msg ok" role="status">{t(L, "docAddedMany").replace("{n}", String(Number(sp.added)))}</p>
+      )}
 
       <div className="tabs" role="tablist">
         {tabs.map(([v, label]) => (
