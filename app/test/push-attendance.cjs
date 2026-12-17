@@ -52,10 +52,12 @@ const PHONE = { width: 390, height: 844 }, DESK = { width: 1440, height: 900 };
   // Уволить и удалить
   await sub.goto(BASE + "/workers?q=Тестовый"); await sub.locator(".wk-row").first().click();
   await sub.waitForURL(/workers\/\d+/);
+  await sub.locator(".qa-btn", { hasText: "Изменить" }).click(); await sub.waitForURL(/workers\/\d+\/edit/);
   await sub.locator("text=Отметить как уволенного").click(); await sub.waitForTimeout(800);
   await sub.goto(BASE + "/workers?f=gone"); await sub.waitForSelector(".wk-row");
   await shot(sub, "gone-phone");
   await sub.locator(".wk-row").first().click(); await sub.waitForURL(/workers\/\d+/);
+  await sub.locator(".qa-btn", { hasText: "Изменить" }).click(); await sub.waitForURL(/workers\/\d+\/edit/);
   await sub.locator("summary", { hasText: "Удалить из базы" }).click();
   await shot(sub, "delete-phone", true);
   await sub.click("text=Да, удалить"); await sub.waitForURL(/deleted=/);

@@ -1392,3 +1392,57 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .prefill-note { display: flex; align-items: center; gap: 8px; background: var(--brand-soft); color: var(--ink); margin: 0 0 12px; }
 .prefill-note svg { color: var(--brand); flex: none; }
 .danger-zone > summary:has(svg) { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* ── Карточка-профиль (сотрудник, позиция склада, документ): шапка с данными и кнопками ── */
+.avatar.xl { width: 64px; height: 64px; font-size: 22px; }
+.avatar.green { background: #2f7a4d; }
+.avatar.orange { background: var(--orange); }
+.avatar.red { background: var(--red); }
+.avatar.grey { background: #8a8b86; }
+.wk-hero { padding-bottom: 14px; }
+.wk-hero-top { display: flex; gap: 16px; align-items: center; }
+.wk-hero-text { min-width: 0; flex: 1; }
+.wk-hero-text h1 { margin: 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.wk-hero-sub { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
+.wk-hero-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wk-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+.wk-facts dt { font: 600 11.5px/1.3 var(--head); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.wk-facts dd { margin: 3px 0 0; font-size: 14.5px; overflow-wrap: anywhere; }
+@media (min-width: 900px) { .wk-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Кнопки действий: на компьютере в строку, на телефоне круглые значки с подписью */
+.qa { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.qa-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border-radius: 12px; text-decoration: none;
+  font: 600 13.5px/1.2 var(--head); color: var(--ink); background: var(--bg); border: 1px solid transparent;
+  transition: background .18s var(--ease), border-color .18s, transform .15s var(--ease);
+}
+.qa-btn:hover { border-color: var(--line); background: var(--hover); }
+.qa-btn:active { transform: scale(.97); }
+.qa-btn .qa-ico { display: inline-flex; color: var(--brand); }
+.qa-btn .qa-ico svg { width: 18px; height: 18px; }
+.qa-btn.primary { background: var(--brand); color: var(--brand-text); }
+.qa-btn.primary .qa-ico { color: inherit; }
+.qa-btn.primary:hover { background: var(--brand-dark); }
+
+/* Строки документов в карточке сотрудника */
+.card-head.pad { padding: 10px 6px 4px; margin: 0 0 4px; align-items: flex-start; }
+.stock-list.pad { padding: 0 6px; }
+.wk-docs { list-style: none; margin: 0; padding: 0; }
+.wk-docs li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 6px; border-top: 1px solid var(--line); }
+.wk-docs li:first-child { border-top: 0; }
+.wk-docs li.bad { box-shadow: inset 3px 0 0 var(--red); padding-left: 12px; }
+.wk-docs li.soon { box-shadow: inset 3px 0 0 var(--orange); padding-left: 12px; }
+.wd-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.wd-main b { font-size: 14.5px; font-weight: 600; }
+.wd-pill { margin-top: 4px; }
+.wd-side { display: flex; align-items: center; gap: 8px; flex: none; }
+.icon-btn.sm { width: 34px; height: 34px; color: var(--muted); text-decoration: none; }
+.icon-btn.sm:hover { color: var(--brand); background: var(--hover); }
+.small.miss { color: var(--orange); font-weight: 600; }
+.wk-link { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+.form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+.form-actions .btn { min-width: 140px; }
+
+/* Строки списка сотрудников: инициалы слева */
+.wk-row .avatar { margin-top: 1px; }

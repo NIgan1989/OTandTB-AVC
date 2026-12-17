@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, History, Search, Sparkles } from "lucide-react";
-import { rereadDocAction, setDocBodyAction, toggleDocArchiveAction, updateDocAction } from "@/app/actions";
+import { ExternalLink, History, Pencil, Search, Sparkles } from "lucide-react";
+import { rereadDocAction, setDocBodyAction } from "@/app/actions";
+import { SavedToast } from "@/components/SavedToast";
 import { ActionForm } from "@/components/ActionForm";
-import { DocFields, docHref, docKind, fileSize } from "@/components/Docs";
+import { docHref, docKind, fileSize } from "@/components/Docs";
 import { CardHead, Pager, pagerLabels } from "@/components/ui";
 import { ensureDocTexts, listDocClauses } from "@/lib/docClauses";
 import { PAGE_SIZE, pageOf, urlWith } from "@/lib/paging";
 import { requireUser } from "@/lib/auth";
-import { getDoc, listDocs, listDocSections, listDocVersions } from "@/lib/data";
+import { getDoc, listDocs, listDocVersions } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
 import { canManageDocs, isReviewDue } from "@/lib/rules";
@@ -17,7 +18,7 @@ export default async function DocPage({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ cq?: string; cp?: string; n?: string; added?: string }>;
+  searchParams: Promise<{ cq?: string; cp?: string; n?: string; added?: string; saved?: string }>;
 }) {
   const u = await requireUser();
   const L = u.lang;
@@ -42,12 +43,12 @@ export default async function DocPage({
   const readable = d.fileMime === "application/pdf" || (d.fileMime ?? "").includes("wordprocessingml");
   const manage = canManageDocs(u);
   const versions = await listDocVersions(d.id);
-  const sections = manage ? await listDocSections() : [];
   const k = docKind(d);
   const href = docHref(d);
   const due = isReviewDue(d, todayKz());
   return (
     <>
+      {sp.saved && <SavedToast text={t(L, sp.saved === "edition" ? "docNewEditionSaved" : "saved")} />}
       <p className="back"><Link href={`/docs?s=${d.archived ? "archive" : d.sectionId}`}>{t(L, "navDocs")}</Link></p>
       <div className="ph">
         <div className="ph-text">
@@ -57,6 +58,8 @@ export default async function DocPage({
         <span className="row">
           {d.archived && <span className="pill">{t(L, "docArchived")}</span>}
           {due && <span className="pill orange">{t(L, "docReviewDue")}</span>}
+          {/* Кнопка стоит рядом с заголовком, а не в шапке, чтобы на телефоне не уходить в меню «⋯». */}
+          {manage && <Link href={`/docs/${d.id}/edit`} className="btn ghost small"><Pencil size={16} aria-hidden />{t(L, "edit")}</Link>}
         </span>
       </div>
 
@@ -87,6 +90,7 @@ export default async function DocPage({
               </>
             );
           })()}
+          {manage && <p className="mt"><Link href={`/docs/${d.id}/edit`} className="btn small"><Pencil size={16} aria-hidden />{t(L, "edit")}</Link></p>}
           {dup && (
             <p className="mt"><span className="pill orange">{t(L, "docDupCode")}</span> <Link href={`/docs/${dup.id}`} className="link">{dup.code} · {dup.title}</Link></p>
           )}
@@ -177,18 +181,6 @@ export default async function DocPage({
             )}
           </section>
 
-          {manage && (
-            <section className="card">
-              <details open={added}>
-                <summary>{t(L, "docEdit")}</summary>
-                <ActionForm action={updateDocAction}>
-                  <input type="hidden" name="id" value={d.id} />
-                  <DocFields lang={L} sections={sections} doc={d} editing />
-                  <button className="btn">{t(L, "save")}</button>
-                </ActionForm>
-              </details>
-            </section>
-          )}
         </div>
 
         <div>
@@ -214,14 +206,6 @@ export default async function DocPage({
               </ul>
             )}
           </section>
-          {manage && (
-            <section className="card">
-              <ActionForm action={toggleDocArchiveAction}>
-                <input type="hidden" name="id" value={d.id} />
-                <button className={`btn ${d.archived ? "ghost" : "danger"} wide`}>{t(L, d.archived ? "docRestore" : "docToArchive")}</button>
-              </ActionForm>
-            </section>
-          )}
         </div>
       </div>
     </>
