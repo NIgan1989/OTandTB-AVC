@@ -37,10 +37,18 @@ const TOKEN = "test-feedback-token-0123456789";
   await tb.waitForSelector(".fb .gallery img");
   assert.match(await tb.textContent("main"), /Фильтр по статусу сбрасывается/);
 
-  // Раздел открыт всем: рядовой сотрудник тоже видит его и замечания
+  // Раздел открыт всем, но чужие замечания и скриншоты не видны; владелец (admin) видит все
   const pto = await session("pto");
   assert.equal((await pto.goto(BASE + "/feedback")).status(), 200);
   assert.ok((await pto.locator('a[href="/feedback"]').count()) > 0);
+  await pto.waitForSelector("text=Замечаний пока нет");
+  assert.doesNotMatch(await pto.textContent("main"), /Фильтр по статусу сбрасывается/);
+  const shotSrc = await tb.locator(".fb .gallery img").first().getAttribute("src");
+  assert.equal((await pto.goto(BASE + shotSrc)).status(), 404);
+  const owner = await session("admin");
+  await owner.goto(BASE + "/feedback");
+  assert.match(await owner.textContent("main"), /Фильтр по статусу сбрасывается/);
+  assert.equal((await owner.goto(BASE + shotSrc)).status(), 200);
 
   // Бот: без ключа нельзя, с ключом видит замечание, скриншот и может ответить
   assert.equal((await fetch(BASE + "/api/feedback")).status, 403);
