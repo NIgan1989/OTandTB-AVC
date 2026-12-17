@@ -731,7 +731,7 @@ export async function returnPpeAction(_: FormState, fd: FormData): Promise<FormS
 
 // ---------- СИЗ: правка и удаление записей журналов ----------
 
-type MoveRow = { id: number; ppe_id: number; kind: string; qty: number; lend_id: number | null; reason: string };
+type MoveRow = { id: number; ppe_id: number; kind: string; qty: number; lend_id: number | null; reason: string; recipient_name: string; worker_id: number | null };
 
 /** Знак движения для остатка: приход и возврат прибавляют, остальное вычитает. */
 const moveSign = (kind: string) => (kind === "IN" || kind === "RETURN" ? 1 : -1);
@@ -739,7 +739,7 @@ const moveSign = (kind: string) => (kind === "IN" || kind === "RETURN" ? 1 : -1)
 /** Запись журнала СИЗ под блокировкой склада, если пользователь ведёт этот склад. */
 async function lockedMove(u: SessionUser, query: Q, id: number) {
   await query("SELECT pg_advisory_xact_lock(7303)");
-  const [m] = await query<MoveRow>("SELECT id, ppe_id, kind, qty, lend_id, reason FROM ppe_move WHERE id = ? AND removed = 0", [id]);
+  const [m] = await query<MoveRow>("SELECT id, ppe_id, kind, qty, lend_id, reason, recipient_name, worker_id FROM ppe_move WHERE id = ? AND removed = 0", [id]);
   if (!m) return null;
   const p = (await listPpe(u, query, true)).find((x) => x.id === m.ppe_id);
   if (!p) return null;
@@ -765,11 +765,14 @@ export async function editPpeMoveAction(_: FormState, fd: FormData): Promise<For
   const from = String(fd.get("dateFrom") ?? "");
   const to = String(fd.get("dateTo") ?? "");
   const toOrg = fd.has("toOrgId") ? await getOrg(Number(fd.get("toOrgId"))) : undefined;
-  const workerId = fd.has("recipientName") ? await ppeWorker(u, fd, name) : null;
+  const picked = fd.has("recipientName") ? await ppeWorker(u, fd, name) : null;
   const result = await tx(async (query) => {
     const found = await lockedMove(u, query, id);
     if (!found) return "noAccess" as const;
     const { m, p, returned } = found;
+    // Получатель не менялся: привязка к сотруднику остаётся прежней, даже если он уже уволен.
+    const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+    const workerId = norm(m.recipient_name) === norm(name) && !Number(fd.get("workerId")) ? m.worker_id : picked;
     if (m.reason === "RECOUNT" || m.reason === "DELETE") return "ppeMoveLocked" as const;
     if (p.stock + moveSign(m.kind) * (qty - m.qty) < 0) return "ppeNotEnough" as const;
     const now = nowKz();
