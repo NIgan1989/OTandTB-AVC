@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Undo2 } from "lucide-react";
+import { ArrowLeft, Pencil, Undo2 } from "lucide-react";
 import { returnPpeAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { CardHead, PageHeader } from "@/components/ui";
 import { listPpeMoves } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
-import { fmtDay, LendPill, loadPpe } from "../../shared";
+import { fmtDay, LendPill, loadPpe, MoveEdit } from "../../shared";
 
 /** Одна передача субподрядчику: подробности, возвраты и форма возврата. */
 export default async function PpeLendItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +26,7 @@ export default async function PpeLendItemPage({ params }: { params: Promise<{ id
       <Link href="/ppe/lend" className="link back-m" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{t(L, "ppeLendList")}</Link>
       <PageHeader title={`${t(L, "ppeLendNo")} №${m.id}`} sub={`${m.toOrgName} · ${fmtDay(m.dateFrom)} – ${fmtDay(m.dateTo)}`}>
         <LendPill L={L} m={m} today={today} />
+        <Link href={`/ppe/move/${m.id}`} className="btn ghost small" data-more><Pencil size={16} aria-hidden />{t(L, "ppeMoveOpen")}</Link>
       </PageHeader>
       <div className="ppe-issue">
         <section className="card">
@@ -73,6 +74,7 @@ export default async function PpeLendItemPage({ params }: { params: Promise<{ id
                       <div className="small muted">{r.issuedBy}{r.note ? ` · ${r.note}` : ""}</div>
                     </div>
                     <span className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(r.createdAt)}</span>
+                    <MoveEdit L={L} id={r.id} />
                   </li>
                 ))}
               </ul>

@@ -188,6 +188,9 @@ export default async function WorkerPage({
                   </div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {m.signature && <img className="sigimg phone-hide" src={m.signature} alt={t(L, "signature")} style={{ marginTop: 0, maxWidth: 90 }} />}
+                  {ppeOpen && (
+                    <Link href={`/ppe/move/${m.id}`} className="icon-btn sm" title={t(L, "ppeMoveOpen")} aria-label={t(L, "ppeMoveOpen")}><Pencil size={16} aria-hidden /></Link>
+                  )}
                 </li>
               ))}
             </ul>
