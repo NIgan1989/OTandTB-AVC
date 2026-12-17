@@ -1,6 +1,7 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
+import { ThemeToggle } from "./ThemeToggle";
 import { usePathname } from "next/navigation";
 import { MobileTop } from "@/components/MobileTop";
 import { MobileEnhance } from "@/components/MobileEnhance";
@@ -31,7 +32,7 @@ function isActive(path: string, href: string): boolean {
  * на телефоне верхняя строка с «⋯» и нижняя панель с кнопкой «Сообщить» по центру и профилем справа.
  */
 export function Nav({
-  items, appName, newLabel, moreLabel, closeLabel, menuLabel, backLabel, user, mine, actionsLabel,
+  items, appName, newLabel, moreLabel, themeLabels, closeLabel, menuLabel, backLabel, user, mine, actionsLabel,
 }: {
   /** Сколько дел ждут действия пользователя: число на значке «Задачи». */
   mine: number;
@@ -40,6 +41,7 @@ export function Nav({
   appName: string;
   newLabel: string;
   moreLabel: string;
+  themeLabels: { dark: string; light: string };
   closeLabel: string;
   menuLabel: string;
   backLabel: string;
@@ -83,6 +85,7 @@ export function Nav({
         </Link>
         <nav className="side-nav">
           <div className="side-cap">{menuLabel}</div>{items.filter((i) => i.icon !== "profile").map((it) => row(it, "side-link"))}</nav>
+        <ThemeToggle className="side-link side-theme" darkLabel={themeLabels.dark} lightLabel={themeLabels.light} />
         <Link href="/profile" className={`side-user ${isActive(path, "/profile") ? "on" : ""}`}>
           <span className="avatar" aria-hidden>{user.initials}</span>
           <span className="who">
@@ -98,7 +101,7 @@ export function Nav({
         appName={appName}
         backLabel={backLabel}
         sections={rest}
-        labels={{ more: moreLabel, actions: actionsLabel, close: closeLabel }}
+        labels={{ more: moreLabel, actions: actionsLabel, close: closeLabel, dark: themeLabels.dark, light: themeLabels.light }}
       />
       <MobileEnhance />
 

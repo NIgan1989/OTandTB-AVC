@@ -18,6 +18,8 @@ import "@fontsource/montserrat/cyrillic-ext-600.css";
 import "@fontsource/montserrat/cyrillic-ext-700.css";
 import "./globals.css";
 import "./mobile.css";
+import "./glass.css";
+import { THEME_SCRIPT } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "Безопасность труда",
@@ -34,12 +36,15 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Содержимое под вырезом и закруглёнными углами экрана; отступы задают env(safe-area-inset-*).
   viewportFit: "cover",
-  themeColor: "#FFFFFF",
+  themeColor: "#E3E2DE",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="ru" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
