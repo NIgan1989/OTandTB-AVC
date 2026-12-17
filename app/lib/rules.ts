@@ -78,8 +78,6 @@ export function isResponder(a: Actor, it: ItemRef): boolean {
 
 export function canSeeItem(a: Actor, it: ItemRef): boolean {
   if (a.role === "ADMIN") return true;
-  // Заводской ТБ смотрит нарушения по всему заводу (только просмотр).
-  if (a.role === "PLANT_TB") return true;
   if (it.reporterId === a.id) return true;
   if (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role)) {
     if (a.groupWide || it.companyId === a.orgId || it.targetOrgId === a.orgId) return true;
@@ -114,7 +112,8 @@ export function homeCompanyId(a: Actor): number | null {
 
 /** На какие организации пользователь может сообщить о нарушении. */
 export function canReportOn(a: Actor, org: OrgRef): boolean {
-  if (a.role === "ADMIN" || a.orgKind === "GROUP_COMPANY") return true;
+  // Заводской ТБ сообщает о нарушениях любой организации на заводе; видит потом только свои сообщения.
+  if (a.role === "ADMIN" || a.role === "PLANT_TB" || a.orgKind === "GROUP_COMPANY") return true;
   return org.id === a.orgId || org.id === a.orgParentId;
 }
 
@@ -522,16 +521,21 @@ export function annexMissing(dayKinds: ReadonlySet<AnnexKind>, extension: boolea
 export type NotifyEvent = "REPORTED" | "ISSUED" | "REJECTED" | "FIX_SUBMITTED" | "RETURNED" | "ACCEPTED";
 
 /**
- * Кому сообщить о шаге по записи. Администратор не получает поток уведомлений,
- * автор действия не получает сообщение о собственном шаге.
+ * Кому сообщить о шаге по записи. Автор действия не получает сообщение о собственном шаге.
+ * Отчёт об устранении и закрытие доходят до всех, кто должен знать итог: ТБ компании, подавшего нарушение
+ * и администраторов. Остальные шаги администраторам не шлём, чтобы не было потока.
  */
 export function shouldNotify(a: Actor, it: ItemRef, event: NotifyEvent, actorId: number): boolean {
-  if (a.id === actorId || a.role === "ADMIN") return false;
+  if (a.id === actorId) return false;
+  if (a.role === "ADMIN") return event === "FIX_SUBMITTED" || event === "ACCEPTED";
   switch (event) {
     case "REPORTED":
-    case "FIX_SUBMITTED":
       return isInspector(a, it);
+    case "FIX_SUBMITTED":
+      return isInspector(a, it) || a.id === it.reporterId;
     case "ISSUED":
+      // Подавший видит, что по его сообщению выдано предписание
+      return isResponder(a, it) || a.id === it.reporterId;
     case "RETURNED":
       return isResponder(a, it);
     case "ACCEPTED":
