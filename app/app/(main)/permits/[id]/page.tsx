@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Circle, FileText, FlaskConical, ListChecks, Paperclip, PauseCircle, Pencil, Undo2 } from "lucide-react";
+import { CheckCircle2, Circle, FileText, FlaskConical, LayoutTemplate, ListChecks, Paperclip, PauseCircle, Pencil, Undo2 } from "lucide-react";
 import {
-  addPermitAnnexAction, addPermitMemberAction, addPermitShiftAction, cancelPermitAction, returnPermitAction,
+  addPermitAnnexAction, addPermitMemberAction, addPermitShiftAction, cancelPermitAction, returnPermitAction, savePermitAsTemplateAction,
   signPermitAction, uploadPermitSchemeAction,
 } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { FileDrop } from "@/components/FileDrop";
 import { PdfPages } from "@/components/PdfPages";
 import { PermitSteps } from "@/components/PermitSteps";
+import { PermitDownloads } from "@/components/PermitDownloads";
 import { PrintButton } from "@/components/PrintButton";
 import { SignaturePad } from "@/components/SignaturePad";
 import { PageHeader, SubTabs, type SubTab } from "@/components/ui";
@@ -447,6 +448,9 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
       sub={<>{p.orgName} · <span className={`pill dot ${STAGE_TONE[stage]}`}>{tk(L, "pstage", stage)}</span></>}
     >
       {tab === "blank" && <PrintButton label={t(L, "print")} />}
+      {tab === "blank" && (
+        <PermitDownloads fileName={`Наряд-допуск ${p.number}`} labels={{ pdf: t(L, "downloadPdf"), word: t(L, "downloadWord"), busy: t(L, "preparing") }} />
+      )}
       {canEditPermit(u, p, signed) && !p.legacy && (
         <Link href={`/permits/new?edit=${p.id}`} className="btn ghost small" data-more><Pencil size={16} aria-hidden />{t(L, "permEdit")}</Link>
       )}
@@ -614,6 +618,23 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
                   <button className="btn danger small">{t(L, "permCancel")}</button>
                 </ActionForm>
               )}
+            </section>
+          )}
+
+          {!p.legacy && canWritePermit(u) && (
+            <section className="card">
+              <details>
+                <summary><LayoutTemplate size={16} aria-hidden /> {t(L, "permTplAsTemplate")}</summary>
+                <p className="hint">{t(L, "permTplAsHint")}</p>
+                <ActionForm action={savePermitAsTemplateAction}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <label className="field">
+                    <span>{t(L, "permTplName")}</span>
+                    <input type="text" name="templateName" maxLength={120} defaultValue={(p.data.place ?? "").split("\n")[0].slice(0, 80)} placeholder={t(L, "permTplNameHint")} />
+                  </label>
+                  <button className="btn ghost wide">{t(L, "permTplAsTemplate")}</button>
+                </ActionForm>
+              </details>
             </section>
           )}
         </>

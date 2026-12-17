@@ -33,6 +33,8 @@ export interface Actor {
   orgKind: OrgKind;
   orgParentId: number | null;
   groupWide: boolean;
+  /** Ф.И.О. пользователя: по нему находятся наряды, где он указан участником. */
+  name?: string;
 }
 
 export interface ItemRef {
@@ -379,6 +381,8 @@ export interface PermitRef {
   companyId: number;
   createdBy: number;
   status: PermitStatus;
+  /** Ф.И.О. выдающего, допускающего, ответственного руководителя и производителя работ. */
+  people?: readonly string[];
 }
 
 /** Наряд оформляют руководители, ТБ и линейные руководители; рядовой работник и механик наряд не выдают. */
@@ -392,11 +396,25 @@ export function canWritePermitFor(a: Actor, org: OrgRef): boolean {
   return a.groupWide || org.parentId === a.orgId;
 }
 
+/** Инженеры ТБ и администратор видят всю историю нарядов в своей зоне. */
+export const seesAllPermits = (a: Actor) => a.role === "ADMIN" || a.role === "TB" || a.role === "SUB_TB";
+
+const samePerson = (a: string, b: string) => {
+  const n = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  return n(a) !== "" && n(a) === n(b);
+};
+
+/**
+ * История нарядов у каждого своя: оформленные им и те, где он указан участником.
+ * Инженер ТБ видит все наряды своей организации (ТБ компании группы ещё и субподрядчиков), администратор все.
+ */
 export function canSeePermit(a: Actor, p: PermitRef): boolean {
   if (a.role === "ADMIN" || p.createdBy === a.id) return true;
   if (a.role === "STAFF") return false;
-  if (p.orgId === a.orgId) return true;
-  return a.orgKind === "GROUP_COMPANY" && (a.groupWide || p.companyId === a.orgId);
+  const inScope = p.orgId === a.orgId || (a.orgKind === "GROUP_COMPANY" && (a.groupWide || p.companyId === a.orgId));
+  if (!inScope) return false;
+  if (seesAllPermits(a)) return true;
+  return Boolean(a.name && p.people?.some((n) => samePerson(n, a.name!)));
 }
 
 /** Собирать подписи, добавлять бригаду и продления можно, пока наряд не закрыт, на устройстве того, кто ведёт наряд. */
