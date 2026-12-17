@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 import { sectionAllowed } from "@/lib/access";
 import { canManageLists, canUseFeedback } from "@/lib/rules";
-import { listItems, needsMyAction } from "@/lib/data";
+import { listItems, needsMyAction, unreadNewsCount } from "@/lib/data";
 
 function initials(name: string): string {
   const parts = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
@@ -17,6 +17,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const L = u.lang;
   const items: NavItem[] = [
     { href: "/", label: t(L, "navHome"), icon: "home" },
+    { href: "/news", label: t(L, "navNews"), icon: "news", count: await unreadNewsCount(u.id) },
     { href: "/items", label: t(L, "navItems"), icon: "items" },
     { href: "/calendar", label: t(L, "navCalendar"), icon: "calendar" },
   ];

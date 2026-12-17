@@ -1261,3 +1261,54 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .xs.compact { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
 .xs.compact .xs-notes { display: none; }
 .xs.compact .xs-actions { margin-top: 12px; }
+
+/* Новости и оповещения ТБ (Deel «Recent news», WhatsApp «Introducing…», Weverse «Notice»). */
+.news-list li.news { display: flex; gap: 12px; padding: 16px 0; scroll-margin-top: 84px; }
+.news-list li.news:target { background: var(--brand-soft); border-radius: 14px; margin: 0 -12px; padding: 16px 12px; }
+.news-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--blue-bg); color: var(--blue); display: flex; align-items: center; justify-content: center; }
+.news.alert .news-ico, .news-alert .news-ico { background: var(--red-bg); color: var(--red); }
+.news-main { flex: 1; min-width: 0; }
+.news-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 28px; }
+.news-menu { margin-left: auto; position: relative; }
+.news-menu > summary { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+.news-menu[open] > summary { margin: 0; }
+.news-menu > summary::-webkit-details-marker { display: none; }
+.news-pop { position: absolute; right: 0; top: 38px; z-index: 5; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); white-space: nowrap; }
+.news-title { margin: 8px 0 4px; font: 600 16px/1.35 var(--head); overflow-wrap: anywhere; }
+.news-body { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.news-more > summary, .news-menu > summary { list-style: none; cursor: pointer; padding: 0; min-height: 0; color: inherit; font: inherit; }
+.news-more > summary { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.news-more > summary::before, .news-menu > summary::before { content: none; display: none; }
+.news-more > summary::-webkit-details-marker { display: none; }
+.news-more[open] > summary { display: none; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.news-main .gallery { margin-top: 10px; }
+.news-meta { margin-top: 8px; }
+
+.news-alerts { display: grid; gap: 10px; margin-bottom: 14px; }
+.news-alerts .card { margin: 0; }
+.news-alert { display: flex; align-items: flex-start; gap: 12px; border-color: rgba(180, 35, 24, .35); box-shadow: inset 4px 0 0 var(--red), var(--shadow); }
+.news-alert-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; color: var(--ink); text-decoration: none; }
+.news-alert-text b { font: 600 15px/1.3 var(--head); overflow-wrap: anywhere; }
+.news-alert form { flex: none; margin: -6px -6px 0 0; }
+
+.news-digest { margin-bottom: 16px; }
+.news-digest .card-head { margin-bottom: 4px; }
+.news-rows { list-style: none; margin: 0; padding: 0; }
+.news-rows li + li { border-top: 1px solid var(--line); }
+.news-rows a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 0; color: var(--ink); text-decoration: none; }
+.news-rows a:active { opacity: .7; }
+.news-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+.news-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.news-row-text b { font: 600 14.5px/1.3 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news-rows svg { flex: none; color: var(--muted); }
+
+/* Срок показа нужен только оповещению. */
+.news-form:not(:has(input[name="kind"][value="ALERT"]:checked)) .news-until { display: none; }
+.news-until small { display: block; margin-top: 4px; }
+
+/* Непрочитанное в меню «⋯» на телефоне. */
+.more-ico { position: relative; }
+.more-ico .tab-badge { top: -6px; left: auto; right: -8px; margin: 0; }
+.mtop-dot { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); border: 2px solid var(--surface); }

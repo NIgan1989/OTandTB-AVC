@@ -410,6 +410,27 @@ CREATE TABLE IF NOT EXISTS feedback_file (
   mime TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS feedback_file_fb ON feedback_file(feedback_id);
+CREATE TABLE IF NOT EXISTS news (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL DEFAULT 'NEWS' CHECK (kind IN ('NEWS','ALERT')),
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  show_until TEXT,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS news_file (
+  id TEXT PRIMARY KEY,
+  news_id INTEGER NOT NULL REFERENCES news(id),
+  mime TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS news_file_news ON news_file(news_id);
+CREATE TABLE IF NOT EXISTS news_read (
+  news_id INTEGER NOT NULL REFERENCES news(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  PRIMARY KEY (news_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS cert_type (
   id SERIAL PRIMARY KEY,
   name_ru TEXT NOT NULL,

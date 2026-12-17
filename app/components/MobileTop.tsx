@@ -178,6 +178,7 @@ export function MobileTop({
             onClick={() => setMenu(true)}
           >
             <Ellipsis size={22} aria-hidden />
+            {sections.some((x) => (x.count ?? 0) > 0) && <span className="mtop-dot" aria-hidden />}
           </button>
         )}
       </div>
@@ -228,7 +229,10 @@ export function MobileTop({
                   const I = ICONS[it.icon];
                   return (
                     <Link key={it.href} href={it.href} className={`more-tile ${isOn(it.href) ? "on" : ""}`} aria-current={isOn(it.href) ? "page" : undefined}>
-                      <span className="more-ico" aria-hidden><I size={24} strokeWidth={1.9} /></span>
+                      <span className="more-ico" aria-hidden>
+                        <I size={24} strokeWidth={1.9} />
+                        {(it.count ?? 0) > 0 && <span className="tab-badge">{it.count! > 99 ? "99+" : it.count}</span>}
+                      </span>
                       <span className="more-label">{it.label}</span>
                     </Link>
                   );

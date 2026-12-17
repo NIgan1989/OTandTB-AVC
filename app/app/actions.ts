@@ -4,13 +4,14 @@ import bcrypt from "bcryptjs";
 import { after } from "next/server";
 import crypto from "node:crypto";
 import { headers } from "next/headers";
-import { appUrl, botUsername, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
+import { appUrl, botUsername, broadcastNews, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
 import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
+import { markNewsRead } from "@/lib/data";
 import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
 import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
@@ -25,7 +26,7 @@ import {
   canWritePermit, canEditPermit, canReturnPermit, canAddAnnex, annexMissing, minCrew, needsAnnex, permitIssueBlockers, permitPaused,
   permitRoleConflict, requiredApprovers, AGREE_STEPS, ANNEX_KINDS, APPROVERS, CONTROL_HOURS, WORK_TYPES,
   PERMIT_FREE_STEPS, PERMIT_STEPS, type AnnexKind, type PermitStep,
-  canUseFeedback, canReviewSignup, BASE_ROLE,
+  canUseFeedback, canReviewSignup, BASE_ROLE, canPublishNews, canArchiveNews, NEWS_KINDS, type NewsKind,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { SECTIONS, sectionAllowed } from "@/lib/access";
@@ -1828,4 +1829,50 @@ export async function setAccessAction(_: FormState, fd: FormData): Promise<FormS
   });
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "saved") };
+}
+
+// ---------- Новости и оповещения ----------
+
+export async function publishNewsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canPublishNews(u)) return err(u, "noAccess");
+  const kind = str(fd, "kind") as NewsKind;
+  const title = str(fd, "title", 200);
+  const body = str(fd, "body", 5000);
+  if (!NEWS_KINDS.includes(kind) || !title) return err(u, "required");
+  const until = dateOrNull(fd, "showUntil");
+  if (until && until < todayKz()) return err(u, "newsBadUntil");
+  const photos = imagesFrom(fd);
+  const [{ id }] = await q<{ id: number }>(
+    "INSERT INTO news (user_id, kind, title, body, show_until, created_at) VALUES (?,?,?,?,?,?) RETURNING id",
+    [u.id, kind, title, body, kind === "ALERT" ? until : null, nowKz()]
+  );
+  for (const f of photos) {
+    const saved = await saveUpload(f);
+    await q("INSERT INTO news_file (id, news_id, mime) VALUES (?,?,?)", [saved.id, id, saved.mime]);
+  }
+  // Автор свою публикацию уже видел.
+  await markNewsRead(u.id, [id]);
+  if (fd.get("telegram") === "1") {
+    after(() => broadcastNews({ id, kind, title, body, authorId: u.id }).catch((e) => console.warn("[notify]", e)));
+  }
+  revalidatePath("/", "layout");
+  redirect("/news");
+}
+
+/** Отметить публикации прочитанными: кнопка «×» на оповещении и «Прочитано» в ленте. */
+export async function readNewsAction(fd: FormData): Promise<void> {
+  const u = await requireUser();
+  const ids = fd.getAll("id").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200);
+  await markNewsRead(u.id, ids);
+  revalidatePath("/", "layout");
+}
+
+export async function archiveNewsAction(fd: FormData): Promise<void> {
+  const u = await requireUser();
+  const id = Number(fd.get("id"));
+  const [n] = await q<{ user_id: number }>("SELECT user_id FROM news WHERE id = ?", [id]);
+  if (!n || !canArchiveNews(u, n.user_id)) return;
+  await q("UPDATE news SET archived = 1 WHERE id = ?", [id]);
+  revalidatePath("/", "layout");
 }

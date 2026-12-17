@@ -167,3 +167,25 @@ export function overdueMessages(u: { lang: Lang }, list: Item[], today: string):
   out.push(cur.trimEnd());
   return out;
 }
+
+const NEWS_HEAD: Record<"NEWS" | "ALERT", Record<Lang, string>> = {
+  NEWS: { ru: "📰 Новость", kk: "📰 Жаңалық" },
+  ALERT: { ru: "📣 Оповещение от инженера ТБ", kk: "📣 ҚТ инженерінің хабарландыруы" },
+};
+
+/** Рассылка публикации всем, кто подключил бота, кроме автора. */
+export async function broadcastNews(n: { id: number; kind: "NEWS" | "ALERT"; title: string; body: string; authorId: number }): Promise<number> {
+  if (!telegramEnabled()) return 0;
+  const users = (await telegramUsers()).filter((u) => u.id !== n.authorId);
+  const base = appUrl();
+  const body = n.body.length > 900 ? n.body.slice(0, 900) + "…" : n.body;
+  const sent = await Promise.all(
+    users.map((u) => {
+      const lines = [NEWS_HEAD[n.kind][u.lang], "", `<b>${esc(n.title)}</b>`];
+      if (body) lines.push(esc(body));
+      if (base) lines.push("", `${base}/news#n${n.id}`);
+      return sendMessage(u.chatId, lines.join("\n"));
+    })
+  );
+  return sent.filter(Boolean).length;
+}
