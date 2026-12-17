@@ -34,8 +34,9 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      {/* Ссылка видна и на телефоне: верхняя строка не знает, что форма открыта поверх сводки (адрес тот же, ?tab=new). */}
       {tab === "new" && (
-        <Link href={date === today ? "/hotworks" : `/hotworks?date=${date}`} className="link back-m noprint" style={{ marginBottom: 10 }}>
+        <Link href={date === today ? "/hotworks" : `/hotworks?date=${date}`} className="link noprint" style={{ display: "inline-flex", alignItems: "center", gap: 4, marginBottom: 10 }}>
           <ArrowLeft size={15} aria-hidden />{t(L, "hotTabDay")}
         </Link>
       )}
