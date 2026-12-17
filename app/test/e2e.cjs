@@ -299,7 +299,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await sub.fill('input[name="place"]', "Р-н УПВ, а/д № 15");
   await sub.fill('input[name="responsible"]', "Исайкин");
   await sub.locator("form", { has: sub.locator('input[name="place"]') }).locator("button.btn.wide").click();
-  await sub.waitForSelector(".paper td:has-text('Исайкин')");
+  await sub.waitForSelector(".hw-card:has-text('Исайкин')");
   await tb.goto(BASE + "/hotworks");
   const hot = await tb.textContent(".paper");
   assert.match(hot, /Сведения о месте проведения огневых и газоопасных работ/);
@@ -308,7 +308,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await mech.goto(BASE + "/hotworks");
   assert.doesNotMatch(await mech.textContent(".paper"), /Исайкин/);
   assert.equal((await pto.goto(BASE + "/hotworks")).status(), 404);
-  await tb.locator(".paper button.btn.danger").click();
+  await tb.locator(".hw-card .hw-cancel").click();
   await tb.waitForSelector("text=На эту дату заявок нет");
 
   // 13. Линейный руководитель подрядчика: видит предписания своей организации и свой профиль с коллегами
@@ -400,7 +400,6 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   await tbDesk.goto(BASE + "/items/new");
   await tbDesk.selectOption('select[name="categoryId"]', { label: "Пожарная безопасность" });
   await tbDesk.fill('textarea[name="description"]', "Курение рабочих возле резервуара");
-  await tbDesk.locator("details:not(.ph-hint) summary").first().click();
   await tbDesk.waitForSelector(".cpick-row");
   assert.match(await tbDesk.textContent(".cpick-row"), /п\. 1\.1 · ИПБ-007-2025/);
   await tbDesk.locator(".cpick-row").first().click();

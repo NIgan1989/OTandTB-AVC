@@ -115,7 +115,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <h2>{t(L, "orgs")}</h2>
         {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
         <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden /><span className="ap-add">{t(L, "add")}</span><span className="ap-close">{t(L, "cancel")}</span></summary>
           <ActionForm action={addOrgAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -195,7 +195,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <h2>{t(L, "users")}</h2>
         {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
         <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden /><span className="ap-add">{t(L, "add")}</span><span className="ap-close">{t(L, "cancel")}</span></summary>
           <ActionForm action={addUserAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "fullName")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -262,7 +262,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <h2>{t(L, "categories")}</h2>
         {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
         <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden /><span className="ap-add">{t(L, "add")}</span><span className="ap-close">{t(L, "cancel")}</span></summary>
           <ActionForm action={addCategoryAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
@@ -293,7 +293,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <h2>{t(L, "docSections")}</h2>
         {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
         <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "docSectionAdd")}</summary>
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden /><span className="ap-add">{t(L, "docSectionAdd")}</span><span className="ap-close">{t(L, "cancel")}</span></summary>
           <ActionForm action={addDocSectionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
@@ -324,7 +324,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <h2>{t(L, "certTypes")}</h2>
         {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
         <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden /><span className="ap-add">{t(L, "add")}</span><span className="ap-close">{t(L, "cancel")}</span></summary>
           <ActionForm action={addCertTypeAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
@@ -372,7 +372,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <h2>{t(L, "professions")}</h2>
         {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
         <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden /><span className="ap-add">{t(L, "add")}</span><span className="ap-close">{t(L, "cancel")}</span></summary>
           <ActionForm action={addProfessionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
