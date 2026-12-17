@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, ClipboardList, Handshake, PackageMinus, PackagePlus, Pencil, UserCheck, type LucideIcon } from "lucide-react";
+import { Boxes, ClipboardList, Handshake, PackageMinus, Pencil, UserCheck, type LucideIcon } from "lucide-react";
 import { TabBody } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -24,13 +24,12 @@ export async function loadPpe() {
 type Tab = "stock" | "issue" | "lend" | "writeoff" | "journal" | "receive";
 
 /** Подстраницы раздела СИЗ вкладками. */
-export function PpeTabs({ active, L, ppe, issues }: { active: Tab; L: Lang; ppe: PpeRow[]; issues: number }) {
+export function PpeTabs({ active, L, ppe, issues, actions }: { active: Tab; L: Lang; ppe: PpeRow[]; issues: number; actions?: React.ReactNode }) {
   const low = ppe.filter((p) => p.low).length;
   // Сначала то, что смотрят (склад, журнал), затем операции. «Выдать» — главная кнопка справа от вкладок.
   const tabs: [Tab, string, string, number | null, boolean, LucideIcon][] = [
     ["stock", "/ppe", t(L, "ppeTabStock"), ppe.length, low > 0, Boxes],
     ["journal", "/ppe/journal", t(L, "ppeTabJournal"), issues, false, ClipboardList],
-    ["receive", "/ppe/receive", t(L, "ppeTabReceive"), null, false, PackagePlus],
     ["lend", "/ppe/lend", t(L, "ppeTabLend"), null, false, Handshake],
     ["writeoff", "/ppe/writeoff", t(L, "ppeTabWriteoff"), null, false, PackageMinus],
     ["issue", "/ppe/issue", t(L, "ppeIssueShort"), null, false, UserCheck],
@@ -47,7 +46,7 @@ export function PpeTabs({ active, L, ppe, issues }: { active: Tab; L: Lang; ppe:
           ))}
       </nav>
       {/* На телефоне эта кнопка становится центральной кнопкой нижней панели. */}
-      {active !== "issue" && (
+      {actions ? <div className="tabs-actions">{actions}</div> : active !== "issue" && (
         <Link href="/ppe/issue" data-fab className="btn small">
           <UserCheck size={18} aria-hidden />{t(L, "ppeIssueShort")}
         </Link>

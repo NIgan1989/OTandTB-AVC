@@ -24,6 +24,8 @@ export function ActionForm({
   useEffect(() => {
     if (!state?.ok) return;
     ref.current?.reset();
+    // Окно с этой формой (components/Modal) закрывается само после успешного сохранения.
+    ref.current?.dispatchEvent(new CustomEvent("action-ok", { bubbles: true }));
     setToast(state.ok);
     const timer = setTimeout(() => setToast(null), 3800);
     return () => clearTimeout(timer);

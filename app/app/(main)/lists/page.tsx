@@ -9,7 +9,7 @@ import {
 } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
-import { PanelCancel } from "@/components/PanelCancel";
+import { Modal, ModalCancel } from "@/components/Modal";
 import { InlineProject } from "@/components/InlineProject";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
@@ -116,9 +116,8 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "orgs" && (
       <section className="card">
         <h2>{t(L, "orgs")}</h2>
-        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
-        <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+        {/* Кнопка «Добавить» наверху карточки открывает форму во всплывающем окне. */}
+        <Modal id="m-list-1" title={t(L, "orgs")} closeLabel={t(L, "close")} triggerClass="btn small add-btn" trigger={<><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</>}>
           <ActionForm action={addOrgAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -138,11 +137,11 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
               <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={300} /></label>
             </div>
             <div className="form-actions">
-              <PanelCancel label={t(L, "cancel")} />
-              <button className="btn">{t(L, "add")}</button>
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn submit">{t(L, "add")}</button>
             </div>
           </ActionForm>
-        </details>
+        </Modal>
         <datalist id="org-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist>
         {search}
         <div className="scroll">
@@ -205,9 +204,8 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "users" && (
       <section className="card">
         <h2>{t(L, "users")}</h2>
-        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
-        <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+        {/* Кнопка «Добавить» наверху карточки открывает форму во всплывающем окне. */}
+        <Modal id="m-list-2" title={t(L, "users")} closeLabel={t(L, "close")} triggerClass="btn small add-btn" trigger={<><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</>}>
           <ActionForm action={addUserAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "fullName")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -231,11 +229,11 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
               <label className="check"><input type="checkbox" name="groupWide" value="1" /><span>{t(L, "groupWide")}</span></label>
             )}
             <div className="form-actions">
-              <PanelCancel label={t(L, "cancel")} />
-              <button className="btn">{t(L, "add")}</button>
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn submit">{t(L, "add")}</button>
             </div>
           </ActionForm>
-        </details>
+        </Modal>
         {search}
         <div className="scroll">
           <table>
@@ -275,20 +273,19 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "categories" && (
       <section className="card">
         <h2>{t(L, "categories")}</h2>
-        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
-        <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+        {/* Кнопка «Добавить» наверху карточки открывает форму во всплывающем окне. */}
+        <Modal id="m-list-3" title={t(L, "categories")} closeLabel={t(L, "close")} triggerClass="btn small add-btn" trigger={<><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</>}>
           <ActionForm action={addCategoryAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
               <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
             </div>
             <div className="form-actions">
-              <PanelCancel label={t(L, "cancel")} />
-              <button className="btn">{t(L, "add")}</button>
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn submit">{t(L, "add")}</button>
             </div>
           </ActionForm>
-        </details>
+        </Modal>
         <div className="scroll">
           <table>
             <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
@@ -309,20 +306,19 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "docs" && (
       <section className="card" id="doc-sections">
         <h2>{t(L, "docSections")}</h2>
-        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
-        <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "docSectionAdd")}</summary>
+        {/* Кнопка «Добавить» наверху карточки открывает форму во всплывающем окне. */}
+        <Modal id="m-list-4" title={t(L, "docSections")} closeLabel={t(L, "close")} triggerClass="btn small add-btn" trigger={<><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "docSectionAdd")}</>}>
           <ActionForm action={addDocSectionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
               <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
             </div>
             <div className="form-actions">
-              <PanelCancel label={t(L, "cancel")} />
-              <button className="btn">{t(L, "add")}</button>
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn submit">{t(L, "add")}</button>
             </div>
           </ActionForm>
-        </details>
+        </Modal>
         <div className="scroll">
           <table>
             <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
@@ -343,9 +339,8 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "certs" && (
       <section className="card" id="cert-types">
         <h2>{t(L, "certTypes")}</h2>
-        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
-        <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+        {/* Кнопка «Добавить» наверху карточки открывает форму во всплывающем окне. */}
+        <Modal id="m-list-5" title={t(L, "certTypes")} closeLabel={t(L, "close")} triggerClass="btn small add-btn" trigger={<><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</>}>
           <ActionForm action={addCertTypeAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
@@ -360,11 +355,11 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             </div>
             <label className="check"><input type="checkbox" name="forAll" value="1" /><span>{t(L, "certForAll")}</span></label>
             <div className="form-actions">
-              <PanelCancel label={t(L, "cancel")} />
-              <button className="btn">{t(L, "add")}</button>
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn submit">{t(L, "add")}</button>
             </div>
           </ActionForm>
-        </details>
+        </Modal>
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}</p>
         <div className="scroll">
           <table>
@@ -394,9 +389,8 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "profs" && (
       <section className="card" id="professions">
         <h2>{t(L, "professions")}</h2>
-        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
-        <details className="add-panel">
-          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+        {/* Кнопка «Добавить» наверху карточки открывает форму во всплывающем окне. */}
+        <Modal id="m-list-6" title={t(L, "professions")} closeLabel={t(L, "close")} triggerClass="btn small add-btn" trigger={<><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</>}>
           <ActionForm action={addProfessionAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
@@ -406,11 +400,11 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             <CertChecks selected={[]} />
             <label className="check"><input type="checkbox" name="paramedic" value="1" /><span>{t(L, "profParamedic")}</span></label>
             <div className="form-actions">
-              <PanelCancel label={t(L, "cancel")} />
-              <button className="btn">{t(L, "add")}</button>
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn submit">{t(L, "add")}</button>
             </div>
           </ActionForm>
-        </details>
+        </Modal>
         {search}
         <ul className="list">
           {profRows.slice(from, to).map((p) => (

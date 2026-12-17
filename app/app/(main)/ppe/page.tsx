@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { AlertTriangle, Boxes, ClipboardList, PackageOpen, PackagePlus, SearchX, UserCheck } from "lucide-react";
+import { AlertTriangle, Boxes, ClipboardList, PackageOpen, PackagePlus, Pencil, SearchX, Trash2, UserCheck } from "lucide-react";
+import { AutoOpen, OpenModal } from "@/components/Modal";
+import { listWorkerRefs } from "@/lib/data";
+import { AddPpeModal, DeletePpeModal, EditPpeModal, IssueModal, MODAL, ReceiveModal } from "./forms";
 import { Empty, PageHeader, Pager, Stat } from "@/components/ui";
 import { nowKz } from "@/lib/db";
 import { t } from "@/lib/i18n";
 import { loadPpe, pageOf, PpeTabs } from "./shared";
 
 /** СИЗ, вкладка «Склад»: показатели и остатки постранично. */
-export default async function PpeStockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string; p?: string; deleted?: string }> }) {
-  const { L, ppe, issues, many } = await loadPpe();
+export default async function PpeStockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string; p?: string; deleted?: string; open?: string; ppe?: string }> }) {
+  const { u, L, orgs, ppe, issues, many } = await loadPpe();
+  const workers = await listWorkerRefs(u);
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const onlyLow = sp.low === "1";
@@ -16,6 +20,13 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
   const given30 = issues.filter((i) => i.createdAt >= since).reduce((s, i) => s + i.qty, 0);
   const people = new Set(issues.map((i) => i.recipientName.trim().toLowerCase())).size;
 
+  // Ссылки из карточек (?open=receive&ppe=5) сразу открывают нужное окно.
+  const pre = ppe.find((p) => p.id === Number(sp.ppe));
+  const open =
+    sp.open === "add" || (sp.open === "receive" && ppe.length === 0) ? { target: MODAL.add, values: undefined }
+    : sp.open === "receive" ? { target: MODAL.receive, values: pre ? { ppeId: pre.id } : undefined }
+    : sp.open === "issue" && pre && pre.stock > 0 ? { target: MODAL.issue, values: { ppeId: pre.id } }
+    : null;
   const ql = q.toLowerCase();
   const rows = ppe.filter((p) => (!onlyLow || p.low) && (!ql || `${p.name} ${p.orgName}`.toLowerCase().includes(ql)));
   const { page, pages, from, to } = pageOf(sp.p, rows.length);
@@ -31,7 +42,13 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
-      <PpeTabs active="stock" L={L} ppe={ppe} issues={issues.length} />
+      <PpeTabs active="stock" L={L} ppe={ppe} issues={issues.length}
+        actions={<>
+          <AddPpeModal L={L} orgs={orgs} orgId={u.orgId} />
+          {ppe.some((p) => p.stock > 0) && <IssueModal L={L} ppe={ppe} many={many} workers={workers} formKey={issues.length} trigger />}
+        </>} />
+      {ppe.length > 0 && <><ReceiveModal L={L} ppe={ppe} many={many} /><EditPpeModal L={L} /><DeletePpeModal L={L} /></>}
+      {open && <AutoOpen target={open.target} values={open.values} />}
       {sp.deleted === "1" && <p className="msg ok" role="status">{t(L, "ppeDeleted")}</p>}
 
       <div className="stats tight">
@@ -43,7 +60,7 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
 
       <section className={`card ${lowCount && !onlyLow ? "alert" : ""}`}>
         {ppe.length === 0 ? (
-          <Empty icon={PackageOpen} title={t(L, "ppeEmpty")} text={t(L, "ppeEmptyText")} href="/ppe/receive" action={t(L, "ppeAdd")} />
+          <Empty icon={PackageOpen} title={t(L, "ppeEmpty")} text={t(L, "ppeEmptyText")} href="/ppe?open=add" action={t(L, "ppeAdd")} />
         ) : (
           <>
             <form className="search-row">
@@ -71,9 +88,12 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
                       <b>{p.stock}</b> {p.unit}
                       {p.low && <div><span className="pill red">{t(L, "ppeLow")}</span></div>}
                     </div>
-                    {p.stock > 0
-                      ? <Link href={`/ppe/issue?ppe=${p.id}`} className="btn ghost small">{t(L, "ppeIssueShort")}</Link>
-                      : <Link href={`/ppe/receive?ppe=${p.id}`} className="btn ghost small">{t(L, "ppeTabReceive")}</Link>}
+                    <div className="sl-actions">
+                      {p.stock > 0 && <OpenModal target={MODAL.issue} values={{ ppeId: p.id }}>{t(L, "ppeIssueShort")}</OpenModal>}
+                      <OpenModal target={MODAL.receive} values={{ ppeId: p.id }}>{t(L, "ppeTabReceive")}</OpenModal>
+                      <OpenModal target={MODAL.edit} className="icon-btn" title={t(L, "edit")}
+                        values={{ id: p.id, name: p.name, unit: p.unit, minQty: p.minQty, "ph:actual": p.stock }}><Pencil size={16} aria-hidden /></OpenModal>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -104,9 +124,14 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
                           <b>{p.stock}</b> {p.unit} {p.low && <span className="pill red">{t(L, "ppeLow")}</span>}
                         </td>
                         <td className="num">
-                          <span className="row-actions">
-                            {p.low && <Link href={`/ppe/receive?ppe=${p.id}`} className="link"><PackagePlus size={14} aria-hidden />{t(L, "ppeTabReceive")}</Link>}
-                            {p.stock > 0 && <Link href={`/ppe/issue?ppe=${p.id}`} className="link">{t(L, "ppeIssueShort")} →</Link>}
+                          <span className="row-actions tight">
+                            {p.stock > 0 && <OpenModal target={MODAL.issue} values={{ ppeId: p.id }}><UserCheck size={15} aria-hidden />{t(L, "ppeIssueShort")}</OpenModal>}
+                            <OpenModal target={MODAL.receive} values={{ ppeId: p.id }}><PackagePlus size={15} aria-hidden />{t(L, "ppeTabReceive")}</OpenModal>
+                            <OpenModal target={MODAL.edit} className="icon-btn" title={t(L, "edit")}
+                              values={{ id: p.id, name: p.name, unit: p.unit, minQty: p.minQty, "ph:actual": p.stock }}><Pencil size={16} aria-hidden /></OpenModal>
+                            {p.lent > 0
+                              ? <button type="button" className="icon-btn" disabled title={t(L, "ppeLentBlock")}><Trash2 size={16} aria-hidden /></button>
+                              : <OpenModal target={MODAL.del} className="icon-btn danger" title={t(L, "ppeDelete")} values={{ id: p.id, title: p.name }}><Trash2 size={16} aria-hidden /></OpenModal>}
                           </span>
                         </td>
                       </tr>
