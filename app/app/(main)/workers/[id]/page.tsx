@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardList, FileText, HardHat, HeartPulse, Plus, Printer, UserCheck } from "lucide-react";
-import { addCertAction, removeCertAction, toggleWorkerAction, updateWorkerAction } from "@/app/actions";
+import { ArrowLeft, ClipboardList, FileText, HardHat, HeartPulse, Plus, Printer, Trash2, UserCheck, UserMinus } from "lucide-react";
+import { addCertAction, deleteWorkerAction, removeCertAction, toggleWorkerAction, updateWorkerAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { CardHead, Empty, PageHeader } from "@/components/ui";
 import { CertPill, nameOf, ProfessionChecks } from "@/components/Workers";
@@ -205,10 +205,23 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
             <button className="btn">{t(L, "save")}</button>
           </ActionForm>
         </details>
-        <form action={toggleWorkerAction} className="mt">
+      </section>
+
+      <section className="card">
+        <CardHead title={t(L, "wkLeaveTitle")} />
+        <p className="hint" style={{ marginTop: -6 }}>{t(L, w.active ? "wkDismissHint" : "wkRestoreHint")}</p>
+        <form action={toggleWorkerAction}>
           <input type="hidden" name="id" value={w.id} />
-          <button className="btn ghost small">{t(L, w.active ? "wkDismiss" : "wkRestore")}</button>
+          <button className="btn ghost small">{w.active ? <UserMinus size={16} aria-hidden /> : <UserCheck size={16} aria-hidden />}{t(L, w.active ? "wkDismiss" : "wkRestore")}</button>
         </form>
+        <details className="danger-zone mt">
+          <summary><Trash2 size={16} aria-hidden />{t(L, "wkDelete")}</summary>
+          <p className="hint">{t(L, "wkDeleteHint")}</p>
+          <ActionForm action={deleteWorkerAction}>
+            <input type="hidden" name="id" value={w.id} />
+            <button className="btn danger">{t(L, "wkDeleteConfirm")}</button>
+          </ActionForm>
+        </details>
       </section>
     </>
   );

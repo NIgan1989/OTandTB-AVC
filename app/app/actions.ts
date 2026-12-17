@@ -4,14 +4,14 @@ import bcrypt from "bcryptjs";
 import { after } from "next/server";
 import crypto from "node:crypto";
 import { headers } from "next/headers";
-import { appUrl, botUsername, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
+import { appUrl, botUsername, deliver, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
 import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getPermitTemplate, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listWorkerRefs, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getPermitTemplate, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listWorkerRefs, listDocSections, PERMIT_TEXT_FIELDS, telegramUsers } from "@/lib/data";
 import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
@@ -29,7 +29,8 @@ import {
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { SECTIONS, sectionAllowed } from "@/lib/access";
-import { addDays, EDIT_BACK_DAYS, isDay } from "@/lib/attendance";
+import { addDays, EDIT_BACK_DAYS, isDay, repeatLastMarking, saveAttendance } from "@/lib/attendance";
+import { pushToUser, removeSubscription, saveSubscription } from "@/lib/push";
 import { extractDocMeta, type DocMeta } from "@/lib/docMeta";
 import { fileText } from "@/lib/clauses";
 import { attachClauses, getClauseHits, readDocText, setDocText, suggestClauses, type ClauseHit } from "@/lib/docClauses";
@@ -175,20 +176,19 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   redirect("/");
 }
 
-/** Сообщить в Telegram администраторам и ТБ компании о запросе роли. */
+/** Сообщить администраторам и ТБ компании о запросе роли: в Telegram и пушем. */
 async function notifySignup(companyId: number, name: string, orgName: string, role: Role) {
-  if (!telegramEnabled()) return;
-  const rows = await q<{ tg_chat_id: string; lang: string }>(
-    `SELECT u.tg_chat_id, u.lang FROM users u JOIN org o ON o.id = u.org_id
-     WHERE u.active = 1 AND u.tg_chat_id IS NOT NULL
-       AND (u.role = 'ADMIN' OR (u.role = 'TB' AND o.kind = 'GROUP_COMPANY' AND (u.group_wide = 1 OR u.org_id = ?)))`,
-    [companyId]
-  );
+  const users = (await telegramUsers()).filter((x) => canReviewSignup(x, companyId));
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const link = appUrl() ? `\n${appUrl()}/lists?tab=users` : "";
-  for (const r of rows) {
-    const L = r.lang === "kk" ? "kk" : "ru";
-    await sendMessage(r.tg_chat_id, `<b>${t(L, "roleRequestNew")}</b>\n${esc(name)}\n${esc(orgName)} · ${tk(L, "role", role)}${link}`);
+  for (const r of users) {
+    const L = r.lang;
+    await deliver(r, `<b>${t(L, "roleRequestNew")}</b>\n${esc(name)}\n${esc(orgName)} · ${tk(L, "role", role)}${link}`, {
+      title: t(L, "roleRequestNew"),
+      body: `${name}\n${orgName} · ${tk(L, "role", role)}`,
+      url: "/lists?tab=users",
+      tag: "signup",
+    });
   }
 }
 
@@ -997,13 +997,13 @@ async function setProfessions(query: Q, workerId: number, ids: number[]) {
 /** Тот же человек в организации: по ИИН, а если его нет, по ФИО без учёта регистра. */
 async function findWorker(query: Q, orgId: number, iin: string, name: string): Promise<number | null> {
   if (iin) {
-    const r = await query<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND iin = ?", [orgId, iin]);
+    const r = await query<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND iin = ? AND removed = 0", [orgId, iin]);
     if (r[0]) return r[0].id;
   }
   // Запись без ИИН с тем же ФИО считается тем же человеком, если такая запись одна.
   // Записи с другим известным ИИН — это другие люди.
   const r = await query<{ id: number }>(
-    `SELECT id FROM worker WHERE org_id = ? AND lower(full_name) = lower(?) ${iin ? "AND iin = ''" : ""}`,
+    `SELECT id FROM worker WHERE org_id = ? AND removed = 0 AND lower(full_name) = lower(?) ${iin ? "AND iin = ''" : ""}`,
     [orgId, name]
   );
   return r.length === 1 || (!iin && r.length > 0) ? r[0].id : null;
@@ -1067,6 +1067,20 @@ export async function toggleWorkerAction(fd: FormData) {
   if (!w) return;
   await q("UPDATE worker SET active = 1 - active WHERE id = ?", [w.id]);
   revalidatePath("/", "layout");
+}
+
+/**
+ * Удалить сотрудника из базы организации. Удаляют те же, кто ведёт список: руководители и ТБ подрядчика
+ * и ТБ компании группы над ним. Прошлые отметки выхода, выдача СИЗ и карты «Қорғау» остаются в журналах.
+ */
+export async function deleteWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
+  const w = await getWorker(u, Number(fd.get("id")));
+  if (!w) return err(u, "noAccess");
+  await q("UPDATE worker SET removed = 1, active = 0 WHERE id = ?", [w.id]);
+  revalidatePath("/", "layout");
+  redirect(`/workers?deleted=${encodeURIComponent(w.fullName.slice(0, 80))}`);
 }
 
 export async function addCertAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -1990,32 +2004,40 @@ export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<
   if (!isDay(day) || day > today) return err(u, "calBadDay");
   if (!canManageLists(u) && day < addDays(today, -EDIT_BACK_DAYS)) return err(u, "calTooOld");
   const ids = [...new Set(fd.getAll("w").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const own = await q<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND active = 1 AND id = ANY(?::int[])", [org.id, ids]);
-  const ok = own.map((r) => r.id);
-  await tx(async (query) => {
-    // Снимаются только отметки действующих сотрудников: уволенные в списке не показываются, их прошлые отметки остаются.
-    await query(
-      `DELETE FROM attendance WHERE org_id = ? AND day = ? AND NOT (worker_id = ANY(?::int[]))
-       AND worker_id IN (SELECT id FROM worker WHERE active = 1)`,
-      [org.id, day, ok]
-    );
-    const now = nowKz();
-    await query(
-      `INSERT INTO attendance_day (org_id, day, marked_by, marked_at) VALUES (?,?,?,?)
-       ON CONFLICT (org_id, day) DO UPDATE SET marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
-      [org.id, day, u.id, now]
-    );
-    for (const id of ok) {
-      // Если сотрудника в этот день уже отметила другая организация, отметка переходит к этой.
-      await query(
-        `INSERT INTO attendance (day, worker_id, org_id, marked_by, marked_at) VALUES (?,?,?,?,?)
-         ON CONFLICT (day, worker_id) DO UPDATE SET org_id = excluded.org_id, marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
-        [day, id, org.id, u.id, now]
-      );
-    }
-  });
-  revalidatePath("/calendar");
-  return { ok: t(u.lang, "calSaved").replace("{n}", String(ok.length)) };
+  const n = await saveAttendance(u.id, org.id, day, ids);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "calSaved").replace("{n}", String(n)) };
+}
+
+/** Одно нажатие на «Задачах»: сегодня вышли те же, что в прошлый раз. */
+export async function quickAttendanceAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const org = await getOrg(Number(fd.get("orgId")));
+  if (!org || !canManageWorkers(u, org)) return err(u, "noAccess");
+  const r = await repeatLastMarking(u.id, org.id, todayKz());
+  if (!r) return err(u, "calNothingToRepeat");
+  revalidatePath("/", "layout");
+  redirect(`/?marked=${r.n}&org=${org.id}`);
+}
+
+// ---------- Пуш-уведомления ----------
+
+export async function savePushAction(sub: { endpoint: string; p256dh: string; auth: string }): Promise<boolean> {
+  const u = await requireUser();
+  const ok = (v: unknown, max: number) => typeof v === "string" && v.length > 0 && v.length <= max;
+  if (!ok(sub?.endpoint, 1000) || !sub.endpoint.startsWith("https://") || !ok(sub.p256dh, 200) || !ok(sub.auth, 100)) return false;
+  await saveSubscription(u.id, sub);
+  return true;
+}
+
+export async function removePushAction(endpoint: string): Promise<void> {
+  const u = await requireUser();
+  if (typeof endpoint === "string") await removeSubscription(u.id, endpoint);
+}
+
+export async function testPushAction(): Promise<number> {
+  const u = await requireUser();
+  return pushToUser(u.id, { title: t(u.lang, "pushTestTitle"), body: t(u.lang, "pushTestBody"), url: "/profile", tag: "test" });
 }
 
 // ---------- Доступ к разделам ----------

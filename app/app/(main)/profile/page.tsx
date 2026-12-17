@@ -2,6 +2,8 @@ import { Empty, PageHeader } from "@/components/ui";
 import { BellRing, GraduationCap, HardHat, LogOut, Send } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { telegramEnabled } from "@/lib/telegram";
+import { PushToggle } from "@/components/PushToggle";
+import { vapidPublicKey } from "@/lib/push";
 import {
   changeEmailAction, changePasswordAction, connectTelegramAction, disconnectTelegramAction, logoutAction, logoutAllAction, testTelegramAction, removeSignatureAction, saveSignatureAction, setLangAction,
 } from "@/app/actions";
@@ -53,6 +55,8 @@ export default async function ProfilePage() {
           <button name="lang" value="kk" className={`pill ${L === "kk" ? "on" : ""}`} style={{ border: 0, cursor: "pointer" }}>Қазақша</button>
         </form>
       </section>
+
+      <PushToggle publicKey={await vapidPublicKey()} lang={L} variant="card" />
 
       <section className="card tg-card">
         <div className="card-head">

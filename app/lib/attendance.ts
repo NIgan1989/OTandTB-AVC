@@ -1,4 +1,4 @@
-import { q } from "./db";
+import { nowKz, q, tx } from "./db";
 import { t, type Lang } from "./i18n";
 
 // Выход на работу. Число людей по организациям видят все пользователи, фамилии видят те,
@@ -124,3 +124,65 @@ export function dayTitle(L: Lang, day: string): string {
   return `${t(L, "calWeekdaysLong").split(",")[weekday(day)]}, ${d} ${t(L, "calMonthsGen").split(",")[m - 1]}`;
 }
 
+
+// ---------- Сохранение отметки ----------
+
+/**
+ * Записать, кто из действующих сотрудников организации вышел в этот день. Права проверяет вызывающий.
+ * Возвращает число отмеченных.
+ */
+export async function saveAttendance(userId: number, orgId: number, day: string, workerIds: number[]): Promise<number> {
+  const own = await q<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND active = 1 AND id = ANY(?::int[])", [orgId, workerIds]);
+  const ok = own.map((r) => r.id);
+  await tx(async (query) => {
+    // Снимаются только отметки действующих сотрудников: уволенные в списке не показываются, их прошлые отметки остаются.
+    await query(
+      `DELETE FROM attendance WHERE org_id = ? AND day = ? AND NOT (worker_id = ANY(?::int[]))
+       AND worker_id IN (SELECT id FROM worker WHERE active = 1)`,
+      [orgId, day, ok]
+    );
+    const now = nowKz();
+    await query(
+      `INSERT INTO attendance_day (org_id, day, marked_by, marked_at) VALUES (?,?,?,?)
+       ON CONFLICT (org_id, day) DO UPDATE SET marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
+      [orgId, day, userId, now]
+    );
+    for (const id of ok) {
+      // Если сотрудника в этот день уже отметила другая организация, отметка переходит к этой.
+      await query(
+        `INSERT INTO attendance (day, worker_id, org_id, marked_by, marked_at) VALUES (?,?,?,?,?)
+         ON CONFLICT (day, worker_id) DO UPDATE SET org_id = excluded.org_id, marked_by = excluded.marked_by, marked_at = excluded.marked_at`,
+        [day, id, orgId, userId, now]
+      );
+    }
+  });
+  return ok.length;
+}
+
+export async function isMarked(orgId: number, day: string): Promise<boolean> {
+  return (await q("SELECT 1 AS x FROM attendance_day WHERE org_id = ? AND day = ?", [orgId, day])).length > 0;
+}
+
+/** Прошлая отметка организации, которую можно повторить одним нажатием: день и кто из действующих сотрудников вышел. */
+export async function lastMarking(orgId: number, before: string): Promise<{ day: string; ids: number[] } | null> {
+  const day = await lastMarkedDay(orgId, before);
+  if (!day) return null;
+  const rows = await q<{ worker_id: number }>(
+    "SELECT a.worker_id FROM attendance a JOIN worker w ON w.id = a.worker_id WHERE a.org_id = ? AND a.day = ? AND w.active = 1",
+    [orgId, day]
+  );
+  return { day, ids: rows.map((r) => r.worker_id) };
+}
+
+/** Отметить сегодня тех же, кто вышел в прошлый раз. Возвращает число отмеченных или null, если повторять нечего. */
+export async function repeatLastMarking(userId: number, orgId: number, day: string): Promise<{ n: number; from: string } | null> {
+  const last = await lastMarking(orgId, day);
+  if (!last) return null;
+  return { n: await saveAttendance(userId, orgId, day, last.ids), from: last.day };
+}
+
+/** Надпись кнопки «как в прошлый раз»: «Как вчера · 14 чел.» или «Как 12.12 · 14 чел.». */
+export function quickLabel(L: Lang, lastDay: string, n: number, today: string): string {
+  const d = lastDay === addDays(today, -1) ? t(L, "calYesterday").toLowerCase() : `${lastDay.slice(8, 10)}.${lastDay.slice(5, 7)}`;
+  return t(L, "calQuickBtn").replace("{d}", d).replace("{n}", String(n));
+}

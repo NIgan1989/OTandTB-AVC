@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Stethoscope, Users, type LucideIcon } from "lucide-react";
+import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Stethoscope, Trash2, Users, UserX, type LucideIcon } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { CardHead, Empty, PageHeader, Pager, pagerLabels, Stat, TabBody } from "@/components/ui";
 import { pageOf } from "@/lib/paging";
@@ -10,7 +10,7 @@ import { listCertTypes, listOrgs, listProfessions, listWorkers, paramedicCoverag
 import { t } from "@/lib/i18n";
 import { canManageWorkers } from "@/lib/rules";
 
-export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ f?: string; org?: string; q?: string; p?: string }> }) {
+export default async function WorkersPage({ searchParams }: { searchParams: Promise<{ f?: string; org?: string; q?: string; p?: string; deleted?: string }> }) {
   const u = await requireUser();
   const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
   if (orgs.length === 0) notFound();
@@ -19,7 +19,9 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
   const f = sp.f ?? "all";
   const orgId = Number(sp.org) || 0;
   const query = (sp.q ?? "").trim().toLowerCase();
-  const all = await listWorkers(u);
+  const everyone = await listWorkers(u, { includeInactive: true });
+  const all = everyone.filter((w) => w.active);
+  const gone = everyone.filter((w) => !w.active && (!orgId || w.orgId === orgId));
   const types = await listCertTypes();
   const profs = await listProfessions();
   const cover = await paramedicCoverage(u, all);
@@ -32,8 +34,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
     if (v === "para") return w.paramedic;
     return true;
   };
-  const list = inOrg
-    .filter(test(f))
+  const list = (f === "gone" ? gone : inOrg.filter(test(f)))
     .filter((w) => !query || `${w.fullName} ${w.iin} ${w.position}`.toLowerCase().includes(query));
   const cov = f === "cover";
   const { page, pages, from, to } = pageOf(sp.p, list.length);
@@ -50,6 +51,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
     ["soon", t(L, "wkSoonTab"), AlarmClock],
     ["para", t(L, "wkParamedics"), Stethoscope],
   ];
+  const tabCount = (v: string) => (v === "gone" ? gone.length : inOrg.filter(test(v)).length);
   const typeName = (id: number) => nameOf(L, types.find((x) => x.id === id) ?? { nameRu: "", nameKk: "" });
   const profName = (id: number) => {
     const p = profs.find((x) => x.id === id);
@@ -58,6 +60,9 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      {sp.deleted && (
+        <p className="msg ok banner-link" role="status"><Trash2 size={16} aria-hidden /> {t(L, "wkDeleted").replace("{name}", sp.deleted.slice(0, 80))}</p>
+      )}
       <PageHeader title={t(L, "navWorkers")} hint={t(L, "wkSub")}>
         <Link href="/workers/import" className="btn ghost small"><FileSpreadsheet size={16} aria-hidden />{t(L, "wkImport")}</Link>
         <Link href="/workers/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "wkAdd")}</Link>
@@ -80,13 +85,16 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
 
       <div className="tabs ico" role="tablist">
         {tabs.map(([v, label, icon]) => {
-          const n = inOrg.filter(test(v)).length;
+          const n = tabCount(v);
           return (
             <Link key={v} href={qs({ f: v })} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined} title={label}>
               <TabBody icon={icon} label={label} count={n} red={v === "bad" && n > 0 && f !== v} />
             </Link>
           );
         })}
+        <Link href={qs({ f: "gone" })} className={f === "gone" ? "on" : ""} aria-current={f === "gone" ? "page" : undefined} title={t(L, "wkGoneTab")}>
+          <TabBody icon={UserX} label={t(L, "wkGoneTab")} count={gone.length} />
+        </Link>
         <Link href={qs({ f: "cover", q: undefined })} className={cov ? "on" : ""} aria-current={cov ? "page" : undefined} title={t(L, "wkParaTitle")}>
           <TabBody icon={HeartPulse} label={t(L, "wkParaTitle")} count={noPara.length} red={noPara.length > 0 && !cov} />
         </Link>
@@ -112,7 +120,9 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
       </div>
 
       <section className="card flush">
-        {list.length === 0 ? (
+        {list.length === 0 && f === "gone" ? (
+          <Empty icon={UserX} title={t(L, "wkGoneNone")} text={t(L, "wkGoneNoneText")} />
+        ) : list.length === 0 ? (
           <Empty
             icon={all.length === 0 ? Users : SearchX}
             title={all.length === 0 ? t(L, "wkNone") : t(L, "itemsNoneFilter")}
@@ -123,7 +133,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         ) : (
           <ul className="list">
             {list.slice(from, to).map((w) => {
-              const problems = [...w.states].filter(([, s]) => s !== "OK");
+              const problems = w.active ? [...w.states].filter(([, s]) => s !== "OK") : [];
               return (
                 <li key={w.id}>
                   <Link href={`/workers/${w.id}`} className="item wk-row">
@@ -143,7 +153,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
                     </div>
                     <div className="wk-side">
                       {w.paramedic && <span className={`pill ${w.paramedicOk ? "blue" : "red"}`}><HeartPulse size={13} aria-hidden />{t(L, "profParamedic")}</span>}
-                      <CertPill state={w.state} lang={L} />
+                      {w.active ? <CertPill state={w.state} lang={L} /> : <span className="pill">{t(L, "wkInactive")}</span>}
                     </div>
                   </Link>
                 </li>
