@@ -94,7 +94,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       <form action={toggleActiveAction}>
         <input type="hidden" name="table" value={table} />
         <input type="hidden" name="id" value={id} />
-        <button className="btn ghost small">{t(L, active ? "disable" : "enable")}</button>
+        <button className="btn ghost small" title={active ? t(L, table === "org" ? "disableHintOrg" : table === "user" ? "disableHintUser" : "disableHintOther") : undefined}>{t(L, active ? "disable" : "enable")}</button>
       </form>
     ) : null;
 
