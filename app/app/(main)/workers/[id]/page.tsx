@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardList, FileText, HeartPulse, Plus, Printer } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileText, HardHat, HeartPulse, Plus, Printer, UserCheck } from "lucide-react";
 import { addCertAction, removeCertAction, toggleWorkerAction, updateWorkerAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { CardHead, Empty, PageHeader } from "@/components/ui";
 import { CertPill, nameOf, ProfessionChecks } from "@/components/Workers";
 import { requireUser } from "@/lib/auth";
-import { getWorker, listCertTypes, listKorgau, listProfessions } from "@/lib/data";
+import { getWorker, listCertTypes, listKorgau, listProfessions, listWorkerPpe } from "@/lib/data";
+import { sectionAllowed } from "@/lib/access";
 import { KG_TYPES } from "@/lib/korgau";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
-import { certState } from "@/lib/rules";
+import { certState, lendState } from "@/lib/rules";
 import { FileDrop } from "@/components/FileDrop";
 
 export default async function WorkerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +30,8 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
     return ka - kb;
   });
   const cards = await listKorgau(w.id);
+  const ppe = await listWorkerPpe(w);
+  const ppeOpen = await sectionAllowed(u, "ppe");
   const latest = (typeId: number) => w.certs.find((c) => c.typeId === typeId);
   const fileLink = (c: { fileId: string | null; fileMime: string | null }) =>
     c.fileId ? (
@@ -71,6 +74,36 @@ export default async function WorkerPage({ params }: { params: Promise<{ id: str
               );
             })}
           </div>
+        )}
+      </section>
+
+      <section className="card" id="ppe">
+        <CardHead title={<>{t(L, "wkPpe")} <span className="count">{ppe.length}</span></>}>
+          {ppe.length > 10 && ppeOpen && <Link href={`/ppe/journal?q=${encodeURIComponent(w.fullName)}`} className="link">{t(L, "wkPpeAll")} →</Link>}
+          {ppeOpen && w.active && <Link href={`/ppe/issue?worker=${w.id}`} className="btn small"><UserCheck size={16} aria-hidden />{t(L, "wkPpeIssue")}</Link>}
+        </CardHead>
+        {ppe.length === 0 ? (
+          <Empty icon={HardHat} title={t(L, "wkPpeNone")} compact />
+        ) : (
+          <ul className="stock-list">
+            {ppe.slice(0, 10).map((m) => (
+              <li key={m.id}>
+                <div className="sl-name">
+                  <b>{m.ppeName}</b>
+                  <span className="small muted">{fmtDate(m.createdAt)} · {t(L, "ppeIssuedBy")}: {m.issuedBy}</span>
+                </div>
+                <div className="sl-qty">
+                  <b>{m.qty}</b> {m.unit}
+                  {m.kind === "LEND" && (() => {
+                    const st = lendState(m, today);
+                    return <div><span className={`pill ${st === "RETURNED" ? "green" : st === "OVERDUE" ? "red" : "orange"}`}>{t(L, "mk_LEND")} · {t(L, `lst_${st}`)}</span></div>;
+                  })()}
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {m.signature && <img className="sigimg phone-hide" src={m.signature} alt={t(L, "signature")} style={{ marginTop: 0, maxWidth: 90 }} />}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

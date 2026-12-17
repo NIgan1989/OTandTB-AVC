@@ -222,8 +222,9 @@ export async function buildReport(tab: ReportTab, a: Actor, L: Lang, args: Repor
     }
 
     case "ppe": {
-      const stock = (await listPpe(a)).filter((p) => scope.has(p.orgId));
-      const issues = (await listPpeIssues(stock)).filter((i) => inRange(i.createdAt, from, to));
+      const allStock = (await listPpe(a, undefined, true)).filter((p) => scope.has(p.orgId));
+      const stock = allStock.filter((p) => p.active);
+      const issues = (await listPpeIssues(allStock)).filter((i) => inRange(i.createdAt, from, to));
       const byItem = new Map<string, { unit: string; qty: number; n: number }>();
       const byOrg = new Map<string, { n: number; qty: number }>();
       for (const i of issues) {

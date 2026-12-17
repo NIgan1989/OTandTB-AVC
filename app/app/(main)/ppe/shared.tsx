@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Boxes, ClipboardList, PackagePlus, UserCheck, type LucideIcon } from "lucide-react";
+import { Boxes, ClipboardList, Handshake, PackageMinus, PackagePlus, UserCheck, type LucideIcon } from "lucide-react";
 import { TabBody } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { listOrgs, listPpe, listPpeIssues, type PpeRow } from "@/lib/data";
-import { t, type Lang } from "@/lib/i18n";
-import { canManagePpe } from "@/lib/rules";
+import { listOrgs, listPpe, listPpeIssues, type PpeMove, type PpeRow } from "@/lib/data";
+import { t, tk, type Lang } from "@/lib/i18n";
+import { canManagePpe, lendState } from "@/lib/rules";
 
 export { PAGE_SIZE, pageOf } from "@/lib/paging";
 
@@ -14,12 +14,14 @@ export async function loadPpe() {
   const u = await requireUser();
   const orgs = (await listOrgs()).filter((o) => canManagePpe(u, o));
   if (orgs.length === 0) notFound();
-  const ppe = await listPpe(u);
-  const issues = await listPpeIssues(ppe);
-  return { u, L: u.lang, orgs, ppe, issues, many: orgs.length > 1 };
+  // Удалённые позиции нужны журналам: их история не пропадает.
+  const all = await listPpe(u, undefined, true);
+  const ppe = all.filter((p) => p.active);
+  const issues = await listPpeIssues(all);
+  return { u, L: u.lang, orgs, all, ppe, issues, many: orgs.length > 1 };
 }
 
-type Tab = "stock" | "issue" | "journal" | "receive";
+type Tab = "stock" | "issue" | "lend" | "writeoff" | "journal" | "receive";
 
 /** Подстраницы раздела СИЗ вкладками. */
 export function PpeTabs({ active, L, ppe, issues }: { active: Tab; L: Lang; ppe: PpeRow[]; issues: number }) {
@@ -27,6 +29,8 @@ export function PpeTabs({ active, L, ppe, issues }: { active: Tab; L: Lang; ppe:
   const tabs: [Tab, string, string, number | null, boolean, LucideIcon][] = [
     ["stock", "/ppe", t(L, "ppeTabStock"), ppe.length, low > 0, Boxes],
     ["issue", "/ppe/issue", t(L, "ppeIssueShort"), null, false, UserCheck],
+    ["lend", "/ppe/lend", t(L, "ppeTabLend"), null, false, Handshake],
+    ["writeoff", "/ppe/writeoff", t(L, "ppeTabWriteoff"), null, false, PackageMinus],
     ["journal", "/ppe/journal", t(L, "ppeTabJournal"), issues, false, ClipboardList],
     ["receive", "/ppe/receive", t(L, "ppeTabReceive"), null, false, PackagePlus],
   ];
@@ -62,4 +66,27 @@ export function PpeSelect({ list, L, many, value }: { list: PpeRow[]; L: Lang; m
       ))}
     </select>
   );
+}
+
+/** Строка движения склада: вид, кто и что, со знаком количества. */
+export function moveText(L: Lang, m: PpeMove): string {
+  switch (m.kind) {
+    case "IN": return m.reason === "RECOUNT" ? tk(L, "pwr", "RECOUNT") : m.note;
+    case "OUT": return [m.recipientName, m.recipientPosition].filter(Boolean).join(", ");
+    case "WRITEOFF": return [tk(L, "pwr", m.reason), m.docNo && `№ ${m.docNo}`, m.note].filter(Boolean).join(" · ");
+    case "LEND": return [m.toOrgName, m.recipientName, `${fmtDay(m.dateFrom)} – ${fmtDay(m.dateTo)}`].filter(Boolean).join(" · ");
+    case "RETURN": return [`${t(L, "ppeLendNo")} №${m.lendId}`, m.note].filter(Boolean).join(" · ");
+  }
+}
+
+export const moveSign = (m: PpeMove) => (m.kind === "IN" || m.kind === "RETURN" ? "+" : "−");
+export const moveTone: Record<PpeMove["kind"], string> = { IN: "green", RETURN: "green", OUT: "blue", LEND: "orange", WRITEOFF: "red" };
+
+const fmtDay = (d: string | null) => (d ? d.split("-").reverse().join(".") : "");
+export { fmtDay };
+
+/** Отметка состояния передачи субподрядчику. */
+export function LendPill({ L, m, today }: { L: Lang; m: Pick<PpeMove, "qty" | "returned" | "dateTo">; today: string }) {
+  const s = lendState(m, today);
+  return <span className={`pill ${s === "RETURNED" ? "green" : s === "OVERDUE" ? "red" : "orange"}`}>{tk(L, "lst", s)}</span>;
 }

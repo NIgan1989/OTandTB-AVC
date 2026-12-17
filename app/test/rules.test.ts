@@ -394,3 +394,13 @@ test("исправить наряд можно только до выдачи, �
   assert.equal(canReturnPermit(subMgr, permit({ status: "DRAFT" }), s("ISSUER")), true);
   assert.equal(canReturnPermit(subMgr, permit({ status: "OPEN" }), s("ISSUER", "ADMIT")), false);
 });
+
+import { lendState } from "../lib/rules.ts";
+
+test("lendState: на руках, просрочено, возвращено", () => {
+  const today = "2026-12-17";
+  assert.equal(lendState({ qty: 5, returned: 0, dateTo: "2026-12-31" }, today), "OPEN");
+  assert.equal(lendState({ qty: 5, returned: 2, dateTo: "2026-12-16" }, today), "OVERDUE");
+  assert.equal(lendState({ qty: 5, returned: 5, dateTo: "2026-12-01" }, today), "RETURNED");
+  assert.equal(lendState({ qty: 5, returned: 0, dateTo: today }, today), "OPEN");
+});
