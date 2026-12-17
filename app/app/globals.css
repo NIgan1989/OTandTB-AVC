@@ -1671,3 +1671,14 @@ input.switch:checked::after { transform: translateX(18px); }
 input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* Заголовок и пояснение не заходят под кнопку «Добавить» в углу карточки. */
 .card:has(> .add-btn) > h2, .card:has(> .add-btn) > .hint { padding-right: 150px; }
+/* Замечания: строка списка со значком статуса, текстом и ответом разработчика. */
+.dir-list.fb-list > li { grid-template-columns: 40px minmax(0, 1fr); align-items: start; }
+.fb-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dir-ico.green { background: var(--green-bg); color: var(--green); }
+.dir-ico.orange { background: var(--orange-bg); color: var(--orange); }
+.fb-list .fb-text { max-width: 900px; }
+/* Выбор сотрудников по ФИО: поле поиска и метки выбранных с крестиком. */
+.wk-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wk-picked .pill { background: var(--blue-bg); color: var(--blue); white-space: normal; }
+.wk-picked .pill button { border: 0; background: none; color: inherit; padding: 2px; margin-right: -4px; display: inline-flex; cursor: pointer; border-radius: 50%; }
+.wk-picked .pill button:hover { background: rgba(0,0,0,.08); }
