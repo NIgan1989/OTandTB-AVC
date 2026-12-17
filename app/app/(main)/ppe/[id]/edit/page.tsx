@@ -18,11 +18,11 @@ export default async function EditPpePage({ params }: { params: Promise<{ id: st
     <div className="form-wrap">
       <Link href={back} className="link back-m" style={{ marginBottom: 10 }}><ArrowLeft size={15} aria-hidden />{p.name}</Link>
       <PageHeader title={t(L, "ppeEdit")} sub={p.name} />
-      {/* Одна карточка: данные позиции и пересчёт остатка, одна кнопка «Сохранить» (как в Shopify/Midday). */}
-      <ActionForm action={updatePpeAction}>
-        <input type="hidden" name="id" value={p.id} />
-        <input type="hidden" name="back" value={back} />
-        <section className="card">
+      {/* Одна карточка: данные позиции, пересчёт остатка, кнопки и удаление (как в Shopify/Midday). */}
+      <section className="card edit-card">
+        <ActionForm action={updatePpeAction}>
+          <input type="hidden" name="id" value={p.id} />
+          <input type="hidden" name="back" value={back} />
           <div className="fields-row ppe-row">
             <label className="field"><span>{t(L, "ppeItem")}</span><input type="text" name="name" required maxLength={200} defaultValue={p.name} /></label>
             <label className="field"><span>{t(L, "ppeUnit")}</span><input type="text" name="unit" maxLength={20} defaultValue={p.unit} /></label>
@@ -37,15 +37,14 @@ export default async function EditPpePage({ params }: { params: Promise<{ id: st
             <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={300} /></label>
           </div>
           <p className="hint">{t(L, "ppeRecountHint")}</p>
-        </section>
-        <div className="form-actions">
-          <Link href={back} className="btn ghost">{t(L, "cancel")}</Link>
-          <button className="btn submit">{t(L, "save")}</button>
-        </div>
-      </ActionForm>
+          <div className="form-actions">
+            <Link href={back} className="btn ghost">{t(L, "cancel")}</Link>
+            <button className="btn submit">{t(L, "save")}</button>
+          </div>
+        </ActionForm>
 
-      <details className="danger-zone flat">
-        <summary><Trash2 size={16} aria-hidden />{t(L, "ppeDelete")}</summary>
+        <details className="danger-zone flat card-foot">
+          <summary><Trash2 size={16} aria-hidden />{t(L, "ppeDelete")}</summary>
           <p className="hint">
             {t(L, "ppeDeleteHint")} {p.lent > 0 ? t(L, "ppeLentOut") : p.stock > 0 ? `${t(L, "ppeDeleteStock")}: ${p.stock} ${p.unit}.` : ""}
           </p>
@@ -56,7 +55,8 @@ export default async function EditPpePage({ params }: { params: Promise<{ id: st
               <button className="btn danger">{t(L, "ppeDeleteConfirm")}</button>
             </ActionForm>
           )}
-      </details>
+        </details>
+      </section>
     </div>
   );
 }

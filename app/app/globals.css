@@ -1556,3 +1556,6 @@ details.add-panel[open] > summary { display: none; }
 .card .fields-row + .hint { margin-top: -4px; }
 .danger-zone.flat { margin: 18px 2px 0; padding: 0; }
 .danger-zone.flat > summary { display: inline-flex; font: 600 14px/1.2 var(--head); }
+/* Удаление внизу той же карточки, через разделитель. */
+.danger-zone.flat.card-foot { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.edit-card .form-actions { margin-top: 16px; }
