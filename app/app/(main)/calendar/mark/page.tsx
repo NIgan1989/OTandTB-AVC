@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FileSpreadsheet, Info, Users } from "lucide-react";
 import { AttendancePicker } from "@/components/AttendancePicker";
 import { FilterSelect } from "@/components/FilterSelect";
+import { ExcelSample } from "@/components/ExcelSample";
 import { Empty, PageHeader } from "@/components/ui";
 import { sectionAllowed } from "@/lib/access";
 import { addDays, dayTitle, EDIT_BACK_DAYS, isDay, lastMarkedDay, markedIds } from "@/lib/attendance";
@@ -79,6 +80,7 @@ export default async function MarkPage({ searchParams }: { searchParams: Promise
             href={workersOpen ? "/workers/import" : undefined}
             action={t(L, "wkImport")}
           />
+          {workersOpen && <ExcelSample lang={L} compact />}
         </section>
       ) : (
         <>

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Download, FileSpreadsheet, Lightbulb, Upload } from "lucide-react";
 import { importWorkersAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { ExcelSample } from "@/components/ExcelSample";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { listCertTypes, listOrgs } from "@/lib/data";
@@ -19,6 +20,7 @@ export default async function ImportWorkersPage() {
     [t(L, "impColName"), t(L, "impColNameHint"), true],
     [t(L, "impColIin"), t(L, "impColIinHint"), false],
     [t(L, "impColPos"), t(L, "impColPosHint"), false],
+    [t(L, "impColPhone"), t(L, "impColPhoneHint"), false],
     [t(L, "impColProf"), t(L, "impColProfHint"), false],
     [t(L, "impColOrg"), t(L, "impColOrgHint"), false],
     [`${types.slice(0, 2).map((x) => x.nameRu).join(", ")}${types.length > 2 ? "…" : ""} ${t(L, "impColDocSuffix")}`, t(L, "impColDocHint"), false],
@@ -54,6 +56,10 @@ export default async function ImportWorkersPage() {
           </div>
         </li>
       </ol>
+
+      <section className="card">
+        <ExcelSample lang={L} docCol={types[0] ? `${types[0].nameRu} до` : undefined} download={false} />
+      </section>
 
       <ActionForm action={importWorkersAction}>
         <section className="card">
