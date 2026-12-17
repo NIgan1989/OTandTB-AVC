@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarCheck, Download, FileCheck2, FileSpreadsheet, Flame, GraduationCap, HardHat, KeyRound, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { CalendarCheck, Download, FileCheck2, ClipboardList, FileSpreadsheet, GraduationCap, HardHat, KeyRound, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { PrintButton } from "@/components/PrintButton";
 import { Empty, PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
@@ -18,7 +18,7 @@ const TAB_LABEL: Record<ReportTab, Key> = {
 };
 
 const TAB_ICON: Record<ReportTab, LucideIcon> = {
-  att: CalendarCheck, items: TriangleAlert, briefings: GraduationCap, ppe: HardHat, hot: Flame, permits: FileCheck2, workers: Users,
+  att: CalendarCheck, items: TriangleAlert, briefings: GraduationCap, ppe: HardHat, hot: ClipboardList, permits: FileCheck2, workers: Users,
 };
 
 // Отчёты по всем разделам: период, организация, показатели и таблицы. Печать и выгрузка в Excel.

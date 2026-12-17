@@ -1,5 +1,5 @@
 import {
-  BarChart3, BookOpen, CalendarDays, FileCheck2, Flame, GraduationCap, HardHat, Inbox, Library, MessageSquareText, TriangleAlert, User, Users,
+  BarChart3, BookOpen, CalendarDays, ClipboardList, FileCheck2, GraduationCap, HardHat, Inbox, Library, MessageSquareText, TriangleAlert, User, Users,
 } from "lucide-react";
 
 /** Значки разделов: боковая панель, нижняя панель и плитки меню «⋯». */
@@ -11,7 +11,7 @@ export const ICONS = {
   workers: Users,
   briefings: GraduationCap,
   ppe: HardHat,
-  hot: Flame,
+  hot: ClipboardList,
   permits: FileCheck2,
   lists: BookOpen,
   feedback: MessageSquareText,
