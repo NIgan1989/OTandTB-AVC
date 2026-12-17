@@ -1,0 +1,129 @@
+/* ---------- Стеклянные темы: светлая и тёмная (концепт одобрен 2026-12-17) ----------
+   Фон ровный и монотонный. Поверхности — стекло: полупрозрачная заливка, светящаяся кромка,
+   блик сверху, подсветка снизу и объёмная тень. Плитки сводки и главные кнопки — насыщенное
+   глянцевое стекло (бордовый, антрацит, зелёный). Тема ставится атрибутом data-theme на <html>. */
+:root {
+  --bg: #e3e2de;
+  --surface: rgba(255, 255, 255, .72);
+  --card: rgba(255, 255, 255, .6);
+  --bar: rgba(246, 245, 243, .7);
+  --line: rgba(45, 46, 43, .1);
+  --hover: rgba(255, 255, 255, .6);
+  --hover-soft: rgba(255, 255, 255, .45);
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .42));
+  --glass-strong: linear-gradient(160deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .62));
+  --sheen: radial-gradient(120% 70% at 10% -20%, rgba(255, 255, 255, .9), transparent 50%);
+  --rim: rgba(255, 255, 255, .95);
+  --glass-shadow: 0 18px 40px -14px rgba(45, 46, 43, .26), 0 2px 6px rgba(45, 46, 43, .07),
+    inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -10px 20px -10px rgba(255, 255, 255, .7);
+  --shadow: var(--glass-shadow);
+  --brand-fill: linear-gradient(160deg, #b8325a, #8e1638 55%, #6a0e28);
+  --ink-fill: linear-gradient(160deg, #4a4b47, #2d2e2b 60%, #1f201e);
+  --green-fill: linear-gradient(160deg, #2c9a65, #1f7a4d 60%, #165e3a);
+  --orange-fill: linear-gradient(160deg, #d77a2b, #b45309 60%, #8a3f07);
+  --gloss: 0 10px 24px -8px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .2);
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg: #0a0a09;
+  --surface: rgba(255, 255, 255, .06);
+  --card: rgba(255, 255, 255, .05);
+  --bar: rgba(28, 29, 27, .72);
+  --ink: #f2f1ee;
+  --muted: #a9aaa4;
+  --line: rgba(255, 255, 255, .1);
+  --field: rgba(255, 255, 255, .24);
+  --hover: rgba(255, 255, 255, .08);
+  --hover-soft: rgba(255, 255, 255, .05);
+  --brand: #e0577e;
+  --brand-dark: #c23d64;
+  --brand-soft: rgba(224, 87, 126, .16);
+  --brand-ring: rgba(224, 87, 126, .35);
+  --red: #ff8a80;
+  --red-bg: rgba(255, 110, 100, .15);
+  --orange: #ffb074;
+  --orange-bg: rgba(255, 150, 80, .15);
+  --green: #6fd3a0;
+  --green-bg: rgba(111, 211, 160, .15);
+  --blue: #8ab4ff;
+  --blue-bg: rgba(120, 160, 255, .15);
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .025));
+  --glass-strong: linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .05));
+  --sheen: radial-gradient(120% 70% at 10% -20%, rgba(255, 255, 255, .08), transparent 50%);
+  --rim: rgba(255, 255, 255, .16);
+  --glass-shadow: 0 20px 44px -14px rgba(0, 0, 0, .85), 0 2px 6px rgba(0, 0, 0, .4),
+    inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -12px 24px -12px rgba(255, 255, 255, .06);
+  --brand-fill: linear-gradient(160deg, #d44470, #a81d47 55%, #7a1032);
+  --ink-fill: linear-gradient(160deg, #5a5b56, #3a3b37 60%, #2a2b28);
+  --shadow-up: 0 12px 40px rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+
+body { background: var(--bg); }
+
+/* Стеклянные поверхности */
+.card, .stat, .sk-card, .steps li, .isteps, .side, .sheet, .opt, .tabs a, .quick a, .more-ico, .seg, .fsteps-nav {
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+}
+.card, .sk-card, .steps li, .isteps, .sheet {
+  background: var(--sheen), var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--glass-shadow);
+}
+.card.alert { border-color: var(--rim); box-shadow: inset 4px 0 0 var(--red), var(--glass-shadow); }
+.side { background: var(--sheen), var(--glass-strong); border-right: 1px solid var(--rim); }
+.tabs a, .opt, .more-ico { background: var(--glass); border-color: var(--rim); box-shadow: inset 0 1px 0 var(--rim), 0 4px 12px -6px rgba(0, 0, 0, .18); }
+.tabs a.on { background: var(--ink-fill); border-color: transparent; color: #fff; box-shadow: var(--gloss); }
+.quick a { background: var(--glass); box-shadow: inset 0 1px 0 var(--rim); }
+.quick a:hover { background: var(--glass-strong); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { border-color: var(--line); }
+.list a.item:hover, tbody tr:hover td { background: var(--hover-soft); }
+
+/* Плитки сводки — насыщенное глянцевое стекло */
+.stat {
+  background: var(--sheen), var(--ink-fill); color: #fff; border: 1px solid rgba(255, 255, 255, .22); box-shadow: var(--gloss);
+}
+.stat:has(.stat-ico.red), .stat.red { background: var(--sheen), var(--brand-fill); }
+.stat:has(.stat-ico.green) { background: var(--sheen), var(--green-fill); }
+.stat:has(.stat-ico.orange) { background: var(--sheen), var(--orange-fill); }
+.stat .stat-label, .stat .stat-note, .stat.red .stat-value { color: rgba(255, 255, 255, .88); }
+.stat .stat-value { color: #fff; }
+.stat .stat-ico, .stat .stat-ico.red, .stat .stat-ico.green, .stat .stat-ico.orange, .stat .stat-ico.blue {
+  background: rgba(255, 255, 255, .18); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+a.stat:hover { border-color: rgba(255, 255, 255, .35); box-shadow: var(--gloss), 0 14px 30px -10px rgba(0, 0, 0, .35); }
+
+/* Главные кнопки — глянцевые */
+.btn:not(.ghost):not(.danger):not(.tg) { background: var(--brand-fill); border-color: transparent; color: #fff; box-shadow: var(--gloss); }
+.btn:not(.ghost):not(.danger):not(.tg):hover { background: var(--brand-fill); filter: brightness(1.08); }
+.btn.ghost, .btn.danger { background: var(--glass); border-color: var(--rim); box-shadow: inset 0 1px 0 var(--rim), 0 4px 12px -6px rgba(0, 0, 0, .2); }
+.fab { background: var(--brand-fill); box-shadow: var(--gloss), 0 8px 20px rgba(142, 22, 56, .4); border-color: var(--bg); }
+.avatar { background: var(--brand-fill); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.count.on, .chip input:checked + span { background: var(--brand-fill); color: #fff; }
+
+/* Панели навигации — полупрозрачные, содержимое под ними размыто */
+.mtop, .tabbar { background: var(--bar); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
+.mtop { border-bottom-color: var(--line); }
+@media (max-width: 899px) {
+  .tabbar { background: var(--bar); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); border-top-color: var(--rim); }
+  .fab { box-shadow: var(--gloss); }
+}
+
+/* Переключатель темы */
+.side-theme { width: 100%; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; }
+.sheet-theme { width: 100%; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
+.side-theme .sheet-ico, .sheet-theme .sheet-ico { display: inline-flex; color: var(--muted); }
+
+/* Тёмная тема: остальные светлые места */
+html[data-theme="dark"] .banner-link, html[data-theme="dark"] .note-warn { background: var(--orange-bg); border-color: rgba(255, 150, 80, .3); }
+html[data-theme="dark"] .sheet-wrap { background: rgba(0, 0, 0, .55); }
+html[data-theme="dark"] .side-logo img, html[data-theme="dark"] .mtop-brand img { filter: brightness(0) invert(1); }
+html[data-theme="dark"] select:not([multiple]) { color-scheme: dark; }
+html[data-theme="dark"] .icon-btn { background: var(--hover); }
+html[data-theme="dark"] .tab-badge { border-color: var(--bg); }
+
+@media print {
+  :root, html[data-theme="dark"] { --bg: #fff; --ink: #000; --surface: #fff; --card: #fff; }
+  .card, .stat { background: #fff !important; color: #000 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

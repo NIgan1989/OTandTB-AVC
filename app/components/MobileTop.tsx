@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeToggle } from "./ThemeToggle";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -61,7 +62,7 @@ export function MobileTop({
   backLabel: string;
   /** Разделы, которых нет в нижней панели: плитками в меню «⋯». */
   sections: NavItem[];
-  labels: { more: string; actions: string; close: string };
+  labels: { more: string; actions: string; close: string; dark: string; light: string };
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -220,6 +221,7 @@ export function MobileTop({
                 ))}
               </div>
             )}
+            <ThemeToggle className="sheet-link sheet-theme" darkLabel={labels.dark} lightLabel={labels.light} />
             {sections.length > 0 && (
               <div className="more-grid">
                 {sections.map((it) => {

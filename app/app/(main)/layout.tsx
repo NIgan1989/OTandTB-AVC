@@ -43,6 +43,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         appName={t(L, "appName")}
         newLabel={t(L, "navNew")}
         moreLabel={t(L, "navMore")}
+        themeLabels={{ dark: t(L, "themeDark"), light: t(L, "themeLight") }}
         closeLabel={t(L, "close")}
         menuLabel={t(L, "navMenu")}
         backLabel={t(L, "back")}
