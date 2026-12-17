@@ -86,14 +86,12 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
 
   // Изменить роль можно и в общем списке; администратора ТБ поменять не может.
   const row = tbp.locator("tr", { hasText: "petr@example.kz" });
-  await row.locator("button", { hasText: "Изменить роль" }).click();
-  const roleDlg = tbp.locator("dialog[open]");
-  await roleDlg.locator('select[name="role"]').selectOption({ label: "Руководитель подрядчика" });
-  await roleDlg.locator("button", { hasText: "Сохранить" }).click();
-  await tbp.waitForFunction(() => !document.querySelector("dialog[open]"));
+  await row.locator('select[name="role"]').selectOption({ label: "Руководитель подрядчика" });
+  await tbp.waitForSelector(".toast");
   await reg.goto(BASE + "/profile");
   assert.match(await reg.locator(".profile-head").textContent(), /Руководитель подрядчика/);
-  assert.equal(await tbp.locator("tr", { hasText: "andrei.grakov@avc.kz" }).locator("button.role-btn").count(), 0);
+  assert.equal(await tbp.locator("tr", { hasText: "andrei.grakov@avc.kz" }).locator('select[name="role"]').count(), 0);
+  assert.equal(await tbp.locator("tr", { hasText: "andrei.grakov@avc.kz" }).locator("button.icon-btn.danger").count(), 0);
 
   // Вход по почте в любом регистре.
   const again = await page();
@@ -118,6 +116,17 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
   await adm.screenshot({ path: path.join(SHOTS, "5-signed-out.png"), fullPage: true });
   await second.goto(BASE + "/profile");
   await second.waitForURL(/\/login/);
+
+  // Удаление пользователя крестиком: окно с подтверждением, строка пропадает, вход закрыт, почта свободна.
+  await tbp.goto(BASE + "/lists?tab=users");
+  await tbp.locator("tr", { hasText: "petr@example.kz" }).locator("button.icon-btn.danger").click();
+  const delDlg = tbp.locator("dialog[open]");
+  assert.match(await delDlg.locator('input[name="title"]').inputValue(), /petr@example\.kz/);
+  await delDlg.locator("button.btn.danger").click();
+  await tbp.waitForFunction(() => !document.querySelector("dialog[open]"));
+  await tbp.locator("tr", { hasText: "petr@example.kz" }).waitFor({ state: "detached" });
+  await again.goto(BASE + "/");
+  await again.waitForURL(/\/login/);
 
   await browser.close();
   console.log("auth: ok");

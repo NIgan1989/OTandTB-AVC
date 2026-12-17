@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { CardHead, PageHeader } from "@/components/ui";
 import { ProfessionChecks } from "@/components/Workers";
 import { requireUser } from "@/lib/auth";
-import { getWorker, listProfessions } from "@/lib/data";
+import { getWorker, listCertTypes, listProfessions } from "@/lib/data";
 import { t } from "@/lib/i18n";
 
 /**
@@ -20,6 +20,7 @@ export default async function EditWorkerPage({ params }: { params: Promise<{ id:
   if (!w) notFound();
   const L = u.lang;
   const profs = await listProfessions();
+  const personal = (await listCertTypes()).filter((c) => !c.forAll);
   const back = `/workers/${w.id}`;
   return (
     <div className="form-wrap">
@@ -36,6 +37,22 @@ export default async function EditWorkerPage({ params }: { params: Promise<{ id:
           </div>
           <label className="field"><span>{t(L, "position")}</span><input type="text" name="position" maxLength={200} defaultValue={w.position} /></label>
           <ProfessionChecks profs={profs} lang={L} selected={w.professionIds} />
+          {/* Документы, обязательные лично этому сотруднику: то, что не требуется всем и не следует из профессии. */}
+          <input type="hidden" name="withCerts" value="1" />
+          {personal.length > 0 && (
+            <div className="field">
+              <span>{t(L, "wkExtraCerts")}</span>
+              <div className="chips">
+                {personal.map((c) => (
+                  <label key={c.id} className="chip">
+                    <input type="checkbox" name="certs" value={c.id} defaultChecked={w.extraCertIds.includes(c.id)} />
+                    <span>{L === "kk" && c.nameKk ? c.nameKk : c.nameRu}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="hint">{t(L, "wkExtraHint")}</p>
+            </div>
+          )}
           <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={500} defaultValue={w.note} /></label>
         </section>
         <div className="form-actions">

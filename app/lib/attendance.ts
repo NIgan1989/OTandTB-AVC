@@ -112,9 +112,6 @@ export function shiftMonth(month: string, n: number): string {
 /** День недели с понедельника: 0 понедельник, 6 воскресенье. */
 export const weekday = (day: string) => (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7;
 
-/** Сколько дней назад руководитель может поправить отметку. ТБ и администратор правят любой прошедший день. */
-export const EDIT_BACK_DAYS = 7;
-
 export function monthName(L: Lang, month: string): string {
   const [y, m] = month.split("-").map(Number);
   return `${t(L, "calMonths").split(",")[m - 1]} ${y}`;

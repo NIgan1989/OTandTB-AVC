@@ -1,15 +1,16 @@
-import { Award, Briefcase, Building2, FolderTree, KeyRound, Pencil, Plus, Settings, Tags, Users } from "lucide-react";
+import { Award, BellRing, Briefcase, Building2, CalendarCheck, ChevronRight, FolderTree, GraduationCap, HeartPulse, KeyRound, Pencil, Plus, Send, Settings, Tags, Users, X } from "lucide-react";
 import Link from "next/link";
 import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
 import { notFound } from "next/navigation";
 import {
-  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, reviewSignupAction, setEscalationAction, setRepeatMonthsAction, setupTelegramAction,
+  addCategoryAction, addCertTypeAction, addDocSectionAction, addOrgAction, addProfessionAction, addUserAction, deleteUserAction, reviewSignupAction, saveSettingsAction, setupTelegramAction,
   toggleActiveAction, updateCertTypeAction, updateProfessionAction,
 } from "@/app/actions";
-import { repeatMonths } from "@/lib/db";
+import { attendanceEditDays, attendanceRemindOn, certSoonDays, repeatMonths } from "@/lib/db";
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
-import { Modal, ModalCancel } from "@/components/Modal";
+import { Modal, ModalCancel, OpenModal } from "@/components/Modal";
+import { AutoSelect } from "@/components/AutoSelect";
 import { InlineProject } from "@/components/InlineProject";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
@@ -57,6 +58,8 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const categories = await listCategories(true);
   const months = await repeatMonths();
   const escalate = await escalateAfterDays();
+  const [soonDays, editDays, remindOn] = [await certSoonDays(), await attendanceEditDays(), await attendanceRemindOn()];
+  const initials = (name: string) => name.split(/\s+/).filter((x) => /^\p{L}/u.test(x)).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
   const certTypes = await listCertTypes(true);
   const profs = await listProfessions(true);
   const docSections = await listDocSections(true);
@@ -243,29 +246,56 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             <tbody>
               {userRows.slice(from, to).map((x) => (
                 <tr key={x.id} className={x.active ? "" : "off"}>
-                  <td>{x.name}<div className="small muted">{x.position}</div></td>
+                  <td>
+                    <div className="who">
+                      <span className="avatar sm" aria-hidden>{initials(x.name)}</span>
+                      <div>{x.name}<div className="small muted">{x.position}</div></div>
+                    </div>
+                  </td>
                   <td>{x.login}</td>
                   <td>
-                    {tk(L, "role", x.role)}{x.groupWide ? ` · ${t(L, "groupWide")}` : ""}
-                    {canEditRole(x) && x.active && (
-                      <Modal id={`m-role-${x.id}`} title={t(L, "roleChange")} closeLabel={t(L, "close")} triggerClass="btn ghost small role-btn" trigger={<>{t(L, "roleChange")}</>}>
-                        <ActionForm action={reviewSignupAction}>
-                          <input type="hidden" name="id" value={x.id} />
-                          <OrgRolePicker orgs={signupPick.get(companyOfOrg(x.orgId)) ?? []} orgLabel={t(L, "org")} roleLabel={t(L, "role")}
-                            defaultOrg={x.orgId} defaultRole={x.role} />
-                          <button className="btn small" name="decision" value="approve">{t(L, "save")}</button>
-                        </ActionForm>
-                      </Modal>
-                    )}
+                    {/* Роль меняется выпадающим списком прямо в строке и сохраняется сразу. */}
+                    {canEditRole(x) && x.active && (signupPick.get(companyOfOrg(x.orgId)) ?? []).some((o) => o.id === x.orgId) ? (
+                      <ActionForm action={reviewSignupAction} className="inline-form">
+                        <input type="hidden" name="id" value={x.id} />
+                        <input type="hidden" name="orgId" value={x.orgId} />
+                        <input type="hidden" name="decision" value="approve" />
+                        <AutoSelect key={x.role} name="role" value={x.role} label={t(L, "roleChange")}
+                          options={(signupPick.get(companyOfOrg(x.orgId)) ?? []).find((o) => o.id === x.orgId)!.roles} />
+                      </ActionForm>
+                    ) : tk(L, "role", x.role)}
+                    {x.groupWide && <div className="small muted">{t(L, "groupWide")}</div>}
                   </td>
                   <td>{x.orgName}</td>
-                  <td>{x.id !== u.id && <Toggle table="user" id={x.id} active={x.active} />}</td>
+                  <td>
+                    {x.id !== u.id && (
+                      <div className="row-actions tight">
+                        <Toggle table="user" id={x.id} active={x.active} />
+                        {canEditRole(x) && (
+                          <OpenModal target="m-user-del" values={{ id: x.id, title: `${x.name} · ${x.login}` }} className="icon-btn danger" title={t(L, "userDelete")}>
+                            <X size={18} aria-label={t(L, "userDelete")} />
+                          </OpenModal>
+                        )}
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         {pager}
+        <Modal id="m-user-del" title={t(L, "userDelete")} closeLabel={t(L, "close")}>
+          <ActionForm action={deleteUserAction}>
+            <input type="hidden" name="id" />
+            <label className="field"><span>{t(L, "user")}</span><input type="text" name="title" readOnly tabIndex={-1} /></label>
+            <p className="hint">{t(L, "userDeleteHint")}</p>
+            <div className="form-actions modal-foot">
+              <ModalCancel label={t(L, "cancel")} />
+              <button className="btn danger"><X size={18} aria-hidden />{t(L, "userDelete")}</button>
+            </div>
+          </ActionForm>
+        </Modal>
       </section>
       )}
 
@@ -359,29 +389,55 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             </div>
           </ActionForm>
         </Modal>
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}</p>
-        <div className="scroll">
-          <table>
-            <thead><tr><th>{t(L, "name")}</th><th>{t(L, "certKind")}</th><th>{t(L, "certMonths")} · {t(L, "certForAll")}</th><th /></tr></thead>
-            <tbody>
-              {certTypes.map((c) => (
-                <tr key={c.id} className={c.active ? "" : "off"}>
-                  <td>{c.nameRu}{c.nameKk && <div className="small muted">{c.nameKk}</div>}</td>
-                  <td>{tk(L, "ck", c.kind)}</td>
-                  <td>
-                    <ActionForm action={updateCertTypeAction} className="row">
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}. {t(L, "certPersonalHint")}</p>
+        <ul className="dir-list">
+          {certTypes.map((c) => {
+            const forProfs = profs.filter((p) => p.active && p.certTypeIds.includes(c.id));
+            return (
+              <li key={c.id} className={c.active ? "" : "off"}>
+                <span className={`dir-ico ${c.kind === "MED" ? "red" : c.kind === "TRAINING" ? "blue" : ""}`} aria-hidden>
+                  {c.kind === "MED" ? <HeartPulse size={18} /> : c.kind === "TRAINING" ? <GraduationCap size={18} /> : <Award size={18} />}
+                </span>
+                <div className="dir-main">
+                  <b>{docName(L, c)}</b>
+                  <div className="small muted">{tk(L, "ck", c.kind)} · {c.months ? `${c.months} ${t(L, "unitMonths")}` : t(L, "wkNoLimit")}</div>
+                </div>
+                <div className="dir-tags" data-label={t(L, "certWho")}>
+                  {c.forAll ? <span className="pill green">{t(L, "certWhoAll")}</span>
+                    : forProfs.length ? forProfs.map((p) => <span key={p.id} className="pill">{docName(L, p)}</span>)
+                    : <span className="small muted">{t(L, "certWhoNone")}</span>}
+                </div>
+                <div className="row-actions tight">
+                  <Modal id={`m-cert-${c.id}`} title={docName(L, c)} closeLabel={t(L, "close")} triggerClass="icon-btn sm" trigger={<Pencil size={16} aria-label={t(L, "edit")} />}>
+                    <ActionForm action={updateCertTypeAction}>
                       <input type="hidden" name="id" value={c.id} />
-                      <input type="number" name="months" min={0} max={240} defaultValue={c.months} style={{ width: 80, minHeight: 38 }} aria-label={t(L, "certMonths")} />
-                      <label className="row small"><input type="checkbox" name="forAll" value="1" defaultChecked={c.forAll} />{t(L, "certForAll")}</label>
-                      <button className="btn ghost small">{t(L, "save")}</button>
+                      <input type="hidden" name="withProfs" value="1" />
+                      <label className="field"><span>{t(L, "certMonths")}</span><input type="number" name="months" min={0} max={240} defaultValue={c.months} style={{ maxWidth: 140 }} /></label>
+                      <label className="check"><input type="checkbox" name="forAll" value="1" defaultChecked={c.forAll} /><span>{t(L, "certForAll")}</span></label>
+                      <div className="field">
+                        <span>{t(L, "certWhoProfs")}</span>
+                        <div className="chips">
+                          {profs.filter((p) => p.active).map((p) => (
+                            <label key={p.id} className="chip">
+                              <input type="checkbox" name="professions" value={p.id} defaultChecked={p.certTypeIds.includes(c.id)} />
+                              <span>{docName(L, p)}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <p className="hint">{t(L, "certPersonalHint")}</p>
+                      </div>
+                      <div className="form-actions modal-foot">
+                        <ModalCancel label={t(L, "cancel")} />
+                        <button className="btn submit">{t(L, "save")}</button>
+                      </div>
                     </ActionForm>
-                  </td>
-                  <td><Toggle table="certType" id={c.id} active={c.active} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </Modal>
+                  <Toggle table="certType" id={c.id} active={c.active} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
       )}
 
@@ -405,17 +461,20 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           </ActionForm>
         </Modal>
         {search}
-        <ul className="list">
+        <ul className="dir-list">
           {profRows.slice(from, to).map((p) => (
-            <li key={p.id} className={p.active ? "" : "off"} style={{ padding: "10px 0" }}>
-              <div className="prof-row">
-                <div className="prof-name">
-                  <b>{docName(L, p)}</b>{p.paramedic && <> · <span className="pill blue">{t(L, "profParamedic")}</span></>}
-                  <div className="small muted">
-                    {p.certTypeIds.map((id) => docName(L, certTypes.find((c) => c.id === id) ?? { nameRu: "", nameKk: "" })).join(", ")}
-                  </div>
-                </div>
-                <Toggle table="profession" id={p.id} active={p.active} />
+            <li key={p.id} className={p.active ? "" : "off"}>
+              <span className={`dir-ico ${p.paramedic ? "red" : ""}`} aria-hidden>{p.paramedic ? <HeartPulse size={18} /> : <Briefcase size={18} />}</span>
+              <div className="dir-main">
+                <b>{docName(L, p)}</b>{p.paramedic && <span className="pill blue" style={{ marginLeft: 8 }}>{t(L, "profParamedic")}</span>}
+                <div className="small muted">{t(L, "profWorkers")}: {p.workers}</div>
+              </div>
+              <div className="dir-tags" data-label={t(L, "profCerts")}>
+                {p.certTypeIds.length
+                  ? p.certTypeIds.map((id) => certTypes.find((c) => c.id === id)).filter((c) => !!c).map((c) => <span key={c.id} className="pill">{docName(L, c)}</span>)
+                  : <span className="small muted">{t(L, "profNoCerts")}</span>}
+              </div>
+              <div className="row-actions tight">
                 <Modal id={`m-prof-${p.id}`} title={docName(L, p)} closeLabel={t(L, "close")} triggerClass="icon-btn sm" trigger={<Pencil size={16} aria-label={t(L, "edit")} />}>
                   <ActionForm action={updateProfessionAction}>
                     <input type="hidden" name="id" value={p.id} />
@@ -428,6 +487,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                     </div>
                   </ActionForm>
                 </Modal>
+                <Toggle table="profession" id={p.id} active={p.active} />
               </div>
             </li>
           ))}
@@ -436,42 +496,64 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       </section>
       )}
 
-      {tab === "settings" && (<>
-      <section className="card">
-        <h2>{t(L, "navBriefings")}</h2>
-        <ActionForm action={setRepeatMonthsAction}>
-          <label className="field">
-            <span>{t(L, "brMonths")}</span>
-            <input type="text" inputMode="numeric" name="months" defaultValue={months} required style={{ maxWidth: 120 }} />
+      {tab === "settings" && (
+      <section className="card set-card">
+        <ActionForm action={saveSettingsAction}>
+          <h3 className="set-h"><GraduationCap size={17} aria-hidden />{t(L, "navBriefings")}</h3>
+          <label className="set-row">
+            <span className="set-text"><b>{t(L, "setRepeat")}</b><span className="small muted">{t(L, "setRepeatHint")}</span></span>
+            <span className="set-ctl"><input type="number" name="months" min={1} max={36} defaultValue={months} required />{t(L, "unitMonths")}</span>
           </label>
-          <button className="btn">{t(L, "save")}</button>
-        </ActionForm>
-      </section>
 
-      <section className="card">
-        <h2>{t(L, "notifTitle")}</h2>
-        <ActionForm action={setEscalationAction}>
-          <label className="field">
-            <span>{t(L, "escalateDays")}</span>
-            <input type="text" inputMode="numeric" name="days" defaultValue={escalate} required style={{ maxWidth: 120 }} />
+          <h3 className="set-h"><Award size={17} aria-hidden />{t(L, "setGroupDocs")}</h3>
+          <label className="set-row">
+            <span className="set-text"><b>{t(L, "setCertSoon")}</b><span className="small muted">{t(L, "setCertSoonHint")}</span></span>
+            <span className="set-ctl"><input type="number" name="certSoon" min={1} max={180} defaultValue={soonDays} required />{t(L, "unitDays")}</span>
           </label>
-          <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>{t(L, "escalateHint")}</p>
-          <button className="btn">{t(L, "save")}</button>
+          <Link href="/lists?tab=certs" className="set-row link-row">
+            <span className="set-text"><b>{t(L, "listsTabCerts")}</b><span className="small muted">{t(L, "setCertsLink")}</span></span>
+            <ChevronRight size={18} aria-hidden />
+          </Link>
+
+          <h3 className="set-h"><CalendarCheck size={17} aria-hidden />{t(L, "setGroupAtt")}</h3>
+          <label className="set-row">
+            <span className="set-text"><b>{t(L, "setEditDays")}</b><span className="small muted">{t(L, "setEditDaysHint")}</span></span>
+            <span className="set-ctl"><input type="number" name="editDays" min={0} max={60} defaultValue={editDays} required />{t(L, "unitDays")}</span>
+          </label>
+          <label className="set-row">
+            <span className="set-text"><b>{t(L, "setRemind")}</b><span className="small muted">{t(L, "setRemindHint")}</span></span>
+            <span className="set-ctl"><input type="checkbox" className="switch" name="remind" value="1" defaultChecked={remindOn} /></span>
+          </label>
+
+          <h3 className="set-h"><BellRing size={17} aria-hidden />{t(L, "notifTitle")}</h3>
+          <label className="set-row">
+            <span className="set-text"><b>{t(L, "setEscalate")}</b><span className="small muted">{t(L, "escalateHint")}</span></span>
+            <span className="set-ctl"><input type="number" name="days" min={1} max={60} defaultValue={escalate} required />{t(L, "unitDays")}</span>
+          </label>
+
+          <div className="form-actions">
+            <button type="reset" className="btn ghost">{t(L, "cancel")}</button>
+            <button className="btn submit">{t(L, "save")}</button>
+          </div>
         </ActionForm>
+
+        <h3 className="set-h"><KeyRound size={17} aria-hidden />{t(L, "setGroupAccess")}</h3>
+        <Link href="/access" className="set-row link-row">
+          <span className="set-text"><b>{t(L, "accTitle")}</b><span className="small muted">{t(L, "setAccessHint")}</span></span>
+          <ChevronRight size={18} aria-hidden />
+        </Link>
         {isAdmin && (
-          <div style={{ marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
-            {telegramEnabled() ? (
-              <ActionForm action={setupTelegramAction}>
-                <p className="hint">{t(L, "tgSetupHint")}</p>
+          <div className="set-row">
+            <span className="set-text"><b><Send size={15} aria-hidden style={{ verticalAlign: -2, marginRight: 6 }} />{t(L, "setTg")}</b><span className="small muted">{telegramEnabled() ? t(L, "tgSetupHint") : t(L, "tgOff")}</span></span>
+            {telegramEnabled() && (
+              <ActionForm action={setupTelegramAction} className="set-ctl">
                 <button className="btn ghost small">{t(L, "tgSetup")}</button>
               </ActionForm>
-            ) : (
-              <p className="hint">{t(L, "tgOff")}</p>
             )}
           </div>
         )}
       </section>
-      </>)}
+      )}
     </>
   );
 }

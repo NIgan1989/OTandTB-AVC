@@ -1,6 +1,6 @@
 import { listOrgs, telegramUsers, type TgUser } from "./data";
 import { dayInfo, lastMarking, quickLabel, weekday, workerTotals } from "./attendance";
-import { getSetting, q, setSetting, todayKz } from "./db";
+import { attendanceRemindOn, getSetting, q, setSetting, todayKz } from "./db";
 import { fmtDate, t } from "./i18n";
 import { attendanceMarkers as markersFor, tracksAttendance, type Actor } from "./rules";
 import { appUrl, deliver } from "./telegram";
@@ -14,6 +14,7 @@ export async function remindAttendance(force = false): Promise<{ orgs: number; s
   const today = todayKz();
   // В воскресенье не напоминаем: если кто-то работает, отметить можно и без напоминания.
   if (weekday(today) === 6 && !force) return { orgs: 0, sent: 0 };
+  if (!force && !(await attendanceRemindOn())) return { orgs: 0, sent: 0 };
   const saved = JSON.parse(await getSetting("attendance_reminded", "{}")) as { date?: string; users?: number[] };
   const done = new Set(!force && saved.date === today ? saved.users ?? [] : []);
 
