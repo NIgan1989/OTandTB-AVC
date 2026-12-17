@@ -41,10 +41,22 @@ export interface Actor {
   groupWide: boolean;
   /** Ф.И.О. пользователя: по нему находятся наряды, где он указан участником. */
   name?: string;
+  /** Видимость нарушений, настроенная инженером ТБ для пользователя или его организации; пусто — по роли. */
+  itemScope?: ItemScope | null;
 }
+
+/**
+ * Какие нарушения видит пользователь сверх тех, что подал сам, выданных его организации и тех, что он рассматривает как ТБ:
+ * OWN — больше ничего; ORG — всё по своей организации (поданное её людьми и выданное ей);
+ * COMPANY — всё по своей компании группы и её подрядчикам; ALL — по всему заводу.
+ */
+export type ItemScope = "OWN" | "ORG" | "COMPANY" | "ALL";
+export const ITEM_SCOPES: ItemScope[] = ["OWN", "ORG", "COMPANY", "ALL"];
 
 export interface ItemRef {
   reporterId: number;
+  /** Организация подавшего (для видимости «по своей организации»). */
+  reporterOrgId?: number;
   companyId: number;
   targetOrgId: number;
   status: Status;
@@ -76,15 +88,38 @@ export function isResponder(a: Actor, it: ItemRef): boolean {
   return a.orgId === it.targetOrgId && RESPONDER_ROLES.includes(a.role);
 }
 
+/**
+ * Видимость нарушений по умолчанию (инженер ТБ может изменить в «Доступе к разделам»):
+ * наш коллектив видит нарушения своей компании, подрядчики — своей организации,
+ * службы завода (заводской ТБ, пожарные, газоспасатели) — только поданные ими.
+ */
+export function defaultItemScope(a: Pick<Actor, "role" | "orgKind" | "groupWide">): ItemScope {
+  if (a.role === "ADMIN") return "ALL";
+  if (isPlantService(a)) return "OWN";
+  if (a.orgKind === "GROUP_COMPANY") return a.groupWide ? "ALL" : "COMPANY";
+  return "ORG";
+}
+
 export function canSeeItem(a: Actor, it: ItemRef): boolean {
   if (a.role === "ADMIN") return true;
   if (it.reporterId === a.id) return true;
-  if (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role)) {
-    if (a.groupWide || it.companyId === a.orgId || it.targetOrgId === a.orgId) return true;
+  // ТБ, который рассматривает запись, видит её всегда.
+  if (isInspector(a, it)) return true;
+  // Выданное организации предписание видят её ответственные (черновые сообщения — нет).
+  const issued = it.status !== "REPORTED" && it.status !== "REJECTED";
+  if (isResponder(a, it) && issued) return true;
+  switch (a.itemScope ?? defaultItemScope(a)) {
+    case "ALL":
+      return true;
+    case "COMPANY": {
+      const company = a.orgKind === "GROUP_COMPANY" ? a.orgId : a.orgParentId;
+      return it.companyId === company || it.targetOrgId === a.orgId || it.reporterOrgId === a.orgId;
+    }
+    case "ORG":
+      return (it.targetOrgId === a.orgId && (issued || a.orgKind === "GROUP_COMPANY")) || it.reporterOrgId === a.orgId;
+    case "OWN":
+      return false;
   }
-  // Субподрядчик и партнёр видят только выданные им предписания, не черновые сообщения.
-  if (isResponder(a, it) && it.status !== "REPORTED" && it.status !== "REJECTED") return true;
-  return false;
 }
 
 export const canIssue = (a: Actor, it: ItemRef) => it.status === "REPORTED" && isInspector(a, it);

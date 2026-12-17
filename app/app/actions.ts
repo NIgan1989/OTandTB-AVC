@@ -20,7 +20,7 @@ import {
   canReportOn, canReview, canSubmitFix, responsibleCompanyId, rolesForOrgKind,
   canCancelHotwork, canCollectActSign, canMakeAct, canSubmitHotworkFor, HOTWORK_KINDS, type HotworkKind,
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
-  ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
+  ORG_KINDS, ROLES, ITEM_SCOPES, type ItemScope, type BriefingType, type OrgKind, type Role,
   canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
   canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit, canWritePermitFor,
   canWritePermit, canEditPermit, canReturnPermit, canAddAnnex, annexMissing, minCrew, needsAnnex, permitIssueBlockers, permitPaused,
@@ -2116,6 +2116,18 @@ export async function setAccessAction(_: FormState, fd: FormData): Promise<FormS
       } else if (v === "role") {
         await query("DELETE FROM access_rule WHERE kind = ? AND subject_id = ? AND section = ?", [kind, id, s]);
       }
+    }
+    // Видимость нарушений: номер варианта из ITEM_SCOPES в поле allowed.
+    const sc = str(fd, "items_scope");
+    const idx = ITEM_SCOPES.indexOf(sc as ItemScope);
+    if (idx >= 0) {
+      await query(
+        `INSERT INTO access_rule (kind, subject_id, section, allowed, scope_company_id, set_by, set_at) VALUES (?,?,'items_scope',?,?,?,?)
+         ON CONFLICT (kind, subject_id, section) DO UPDATE SET allowed = excluded.allowed, set_by = excluded.set_by, set_at = excluded.set_at`,
+        [kind, id, idx, scope, u.id, nowKz()]
+      );
+    } else if (sc === "role") {
+      await query("DELETE FROM access_rule WHERE kind = ? AND subject_id = ? AND section = 'items_scope'", [kind, id]);
     }
   });
   revalidatePath("/", "layout");

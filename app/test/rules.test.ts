@@ -31,15 +31,23 @@ test("субподрядчик видит только свои выданные
   const plantTb = actor({ id: 77, role: "PLANT_TB", orgId: 50, orgKind: "PARTNER", orgParentId: 1 });
   assert.equal(canSeeItem(plantTb, item({})), false);
   assert.equal(canSeeItem(plantTb, item({ reporterId: 77, status: "ON_REVIEW" })), true);
+  // ТБ может расширить видимость: заводскому ТБ — все нарушения на заводе
+  assert.equal(canSeeItem({ ...plantTb, itemScope: "ALL" }, item({})), true);
+  // Наш коллектив по умолчанию видит нарушения своей компании, подрядчик — только своей организации
+  assert.equal(canSeeItem(staffAvc, item({})), true);
+  assert.equal(canSeeItem(otherSub, item({})), false);
+  assert.equal(canSeeItem({ ...staffAvc, itemScope: "OWN" }, item({})), false);
   assert.equal(canSeeItem(subMgr, item({ status: "REPORTED" })), false);
   assert.equal(canSeeItem(subMgr, item({ status: "REJECTED" })), false);
-  assert.equal(canSeeItem(subWorker, item({})), false);
+  // Рядовой работник подрядчика видит выданные своей организации предписания (видимость «своей организации»)
+  assert.equal(canSeeItem(subWorker, item({})), true);
+  assert.equal(canSeeItem({ ...subWorker, itemScope: "OWN" }, item({})), false);
 });
 
 test("автор сообщения всегда видит свою запись", () => {
   assert.equal(canSeeItem(subWorker, item({ reporterId: 8, status: "REPORTED" })), true);
   assert.equal(canSeeItem(staffAvc, item({ reporterId: 9 })), true);
-  assert.equal(canSeeItem(staffAvc, item({})), false);
+  assert.equal(canSeeItem({ ...staffAvc, itemScope: "OWN" }, item({})), false);
 });
 
 test("ТБ видит свою компанию, чужую только с доступом на всю группу", () => {

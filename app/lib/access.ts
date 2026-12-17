@@ -73,6 +73,18 @@ export async function listRules(): Promise<Rule[]> {
     }));
 }
 
+/** Настройки видимости нарушений (раздел items_scope): номер варианта из ITEM_SCOPES хранится в allowed. */
+export interface ScopeRule { kind: "ORG" | "USER"; subjectId: number; scopeIndex: number; setByName: string; setAt: string }
+export async function listScopeRules(): Promise<ScopeRule[]> {
+  const rows = await q(
+    `SELECT r.*, u.name AS set_by_name FROM access_rule r JOIN users u ON u.id = r.set_by WHERE r.section = 'items_scope'`
+  );
+  return rows.map((r) => ({
+    kind: r.kind as "ORG" | "USER", subjectId: r.subject_id as number, scopeIndex: Number(r.allowed),
+    setByName: r.set_by_name as string, setAt: r.set_at as string,
+  }));
+}
+
 /** Какое правило действует для пользователя по разделу: пользователя, затем организации. */
 export function ruleFor(rules: Rule[], user: { id: number; orgId: number }, s: Section): Rule | undefined {
   return (

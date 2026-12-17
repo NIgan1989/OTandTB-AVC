@@ -89,6 +89,17 @@ const waitFor = async (fn, ms = 8000) => {
   const tb = await session("tb");
   await tb.goto(BASE + "/access?tab=roles");
   assert.match(await tb.textContent("main"), /Пожарная служба/);
+  assert.match(await tb.textContent("main"), /Нарушения видит/);
+
+  // ТБ настраивает видимость нарушений для организации: выбор сохраняется и показывается снова
+  await tb.goto(BASE + "/access");
+  await tb.locator("a.acc-row", { hasText: "Гара" }).click();
+  await tb.waitForSelector(".acc-scope");
+  await tb.locator('.acc-scope label', { hasText: "Все на заводе" }).click();
+  await tb.locator("button.btn.submit").click();
+  await tb.waitForSelector("text=Сохранено");
+  await tb.reload();
+  assert.equal(await tb.locator('.acc-scope input[value="ALL"]').isChecked(), true);
 
   // Регистрация с ролью пожарной службы: до выдачи роли лишних разделов не видно
   const reg = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();

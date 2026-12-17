@@ -1528,3 +1528,6 @@ details.add-panel[open] > summary { display: none; }
 .cell-edit.empty { color: var(--muted); font-weight: 500; }
 .cell-input { width: 100%; min-width: 160px; padding: 6px 10px; }
 @media (hover: none) { .cell-edit svg { opacity: 1; } }
+/* Видимость нарушений в «Доступе к разделам»: блок над списком разделов */
+.acc-scope { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 16px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.seg.wrap { flex-wrap: wrap; align-self: flex-start; }

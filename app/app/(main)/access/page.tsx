@@ -4,12 +4,12 @@ import { Building2, Check, ShieldCheck, Users, ChevronLeft, ChevronRight, Minus,
 import { setAccessAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { CardHead, Empty, PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
-import { allowedBy, capable, listRules, roleDefault, ruleFor, SECTIONS, type Rule, type Section } from "@/lib/access";
+import { allowedBy, capable, listRules, listScopeRules, roleDefault, ruleFor, SECTIONS, type Rule, type Section } from "@/lib/access";
 import { requireUser } from "@/lib/auth";
 import { listOrgs, listUsers } from "@/lib/data";
 import { t, tk, type Key, type Lang } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
-import { canManageLists, canReviewSignup, isPlantService, ROLES, rolesForOrgKind, type OrgKind, type Role } from "@/lib/rules";
+import { canManageLists, canReviewSignup, defaultItemScope, isPlantService, ITEM_SCOPES, ROLES, rolesForOrgKind, type OrgKind, type Role } from "@/lib/rules";
 
 const SECTION_LABEL: Record<Section, Key> = {
   news: "navNews", items: "navItems", calendar: "navCalendar", docs: "navDocs",
@@ -49,6 +49,7 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
   const orgs = allOrgs.filter((o) => canReviewSignup(u, companyOf(o.id)));
   const users = (await listUsers()).filter((x) => x.active && x.role !== "ADMIN" && x.id !== u.id && orgs.some((o) => o.id === x.orgId));
   const rules = await listRules();
+  const scopeRules = await listScopeRules();
   const orgKind = (id: number): OrgKind => allOrgs.find((o) => o.id === id)?.kind ?? "SUBCONTRACTOR";
   const actorOf = (x: { id: number; orgId: number; role: Role }) => ({ id: x.id, orgId: x.orgId, role: x.role, orgKind: orgKind(x.orgId) });
   const base = { tab: tab === "orgs" ? undefined : tab, q: ql || undefined };
@@ -83,6 +84,31 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
         <ActionForm action={setAccessAction}>
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={id} />
+          {/* Видимость нарушений: отдельная настройка, не «открыт/закрыт», а чьи нарушения видны */}
+          {(() => {
+            const own = scopeRules.find((r) => r.kind === kind && r.subjectId === id);
+            const orgScope = editUser ? scopeRules.find((r) => r.kind === "ORG" && r.subjectId === editUser.orgId) : undefined;
+            const cur = own ? ITEM_SCOPES[own.scopeIndex] : null;
+            const inherited = editUser
+              ? (orgScope ? ITEM_SCOPES[orgScope.scopeIndex] : defaultItemScope({ role: editUser.role, orgKind: kindOf, groupWide: editUser.groupWide }))
+              : null;
+            return (
+              <div className="acc-scope">
+                <div className="acc-sec-name">
+                  <b>{t(L, "accItemsScope")}</b>
+                  <small className="muted">{t(L, "accItemsScopeHint")}</small>
+                  {own && <small className="muted">{t(L, "accChangedBy")} {own.setByName}, {own.setAt.slice(0, 10).split("-").reverse().join(".")}</small>}
+                </div>
+                <div className="seg wrap" role="radiogroup" aria-label={t(L, "accItemsScope")}>
+                  <label><input type="radio" name="items_scope" value="role" defaultChecked={!cur} />
+                    <span>{inherited ? `${t(L, orgScope ? "accByOrg" : "accByRole")}: ${tk(L, "scope", inherited).toLowerCase()}` : t(L, "accByRole")}</span></label>
+                  {ITEM_SCOPES.map((sc) => (
+                    <label key={sc}><input type="radio" name="items_scope" value={sc} defaultChecked={cur === sc} /><span>{tk(L, "scope", sc)}</span></label>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           <ul className="acc-sections">
             {SECTIONS.map((s) => {
               const r = ruleOf(kind, id, s);
@@ -140,7 +166,7 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
           <div className="scroll">
             <table className="acc-matrix">
               <thead>
-                <tr><th>{t(L, "role")}</th>{SECTIONS.map((s) => <th key={s} className="c">{t(L, SECTION_LABEL[s])}</th>)}</tr>
+                <tr><th>{t(L, "role")}</th>{SECTIONS.map((s) => <th key={s} className="c">{t(L, SECTION_LABEL[s])}</th>)}<th>{t(L, "accItemsCol")}</th></tr>
               </thead>
               <tbody>
                 {ROLES.filter((r) => r !== "ADMIN").flatMap((role) =>
@@ -152,6 +178,7 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
                           {roleDefault({ role, orgKind: kind }, s) ? <Check size={16} className="ok" aria-label={t(L, "accOn")} /> : capable({ role }, s) ? <span className="muted" aria-label={t(L, "accOff")}>—</span> : <span className="muted small">{t(L, "accNA")}</span>}
                         </td>
                       ))}
+                      <td className="small">{tk(L, "scope", defaultItemScope({ role, orgKind: kind, groupWide: false }))}</td>
                     </tr>
                   ))
                 )}

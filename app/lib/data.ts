@@ -30,6 +30,7 @@ export interface Item {
   number: string | null;
   status: Status;
   reporterId: number;
+  reporterOrgId: number;
   reporterName: string;
   companyId: number;
   companyName: string;
@@ -138,7 +139,7 @@ export async function listSignups(): Promise<SignupRow[]> {
 }
 
 const ITEM_SQL = `
-  SELECT i.*, r.name AS reporter_name, c.name AS company_name, t.name AS target_name,
+  SELECT i.*, r.name AS reporter_name, r.org_id AS reporter_org_id, c.name AS company_name, t.name AS target_name,
          cat.name_ru AS cat_ru, cat.name_kk AS cat_kk, ib.name AS issued_by_name,
          (SELECT string_agg(ic.ref, '; ' ORDER BY ic.pos) FROM item_clause ic WHERE ic.item_id = i.id) AS clause_refs
   FROM item i
@@ -156,6 +157,7 @@ function toItem(r: Row, today: string): Item {
     number: (r.number as string | null) ?? null,
     status,
     reporterId: r.reporter_id as number,
+    reporterOrgId: r.reporter_org_id as number,
     reporterName: r.reporter_name as string,
     companyId: r.company_id as number,
     companyName: r.company_name as string,
