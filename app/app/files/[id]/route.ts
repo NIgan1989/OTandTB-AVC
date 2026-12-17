@@ -56,6 +56,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     );
     if (shot && (shot.user_id === u.id || canSeeAllFeedback(u))) mime = shot.mime;
   }
+  if (!mime) {
+    // Фото к новости или оповещению видят все участники, пока публикация не снята.
+    const [nf] = await q<{ mime: string }>(
+      "SELECT f.mime FROM news_file f JOIN news n ON n.id = f.news_id WHERE f.id = ? AND n.archived = 0",
+      [id]
+    );
+    if (nf) mime = nf.mime;
+  }
   if (!mime) return new Response(null, { status: 404 });
   const data = await readUpload(id);
   if (!data) return new Response(null, { status: 404 });

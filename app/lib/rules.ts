@@ -685,6 +685,22 @@ export const canManageDocs = (a: Actor) => canManageLists(a);
 export const isReviewDue = (d: { reviewOn: string | null; archived: boolean }, today: string) =>
   !d.archived && !!d.reviewOn && d.reviewOn < today;
 
+// ---------- Новости и оповещения ----------
+
+/** NEWS: новость в ленте. ALERT: оповещение, которое висит на главном экране у каждого, пока он его не закроет или не выйдет срок. */
+export const NEWS_KINDS = ["NEWS", "ALERT"] as const;
+export type NewsKind = (typeof NEWS_KINDS)[number];
+
+/** Публикуют для всех участников инженеры ТБ компаний группы и администратор. */
+export const canPublishNews = (a: Actor) => canManageLists(a);
+
+/** Снять публикацию может её автор и администратор. */
+export const canArchiveNews = (a: Actor, authorId: number) => a.role === "ADMIN" || (canPublishNews(a) && a.id === authorId);
+
+/** Висит ли оповещение на главном экране в этот день: только ALERT и только до даты show_until включительно. */
+export const alertActive = (n: { kind: NewsKind; showUntil: string | null; archived: boolean }, today: string) =>
+  n.kind === "ALERT" && !n.archived && (!n.showUntil || n.showUntil >= today);
+
 // ---------- СИЗ: списание и передача ----------
 
 /** Причины списания, которые выбирает пользователь. RECOUNT и DELETE ставит сама система. */
