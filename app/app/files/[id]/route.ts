@@ -21,10 +21,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     else if (!video) {
       // Скан удостоверения видят те, кто вправе вести карточку сотрудника.
       const [doc] = await q<{ worker_id: number; file_mime: string }>("SELECT worker_id, file_mime FROM worker_cert WHERE file_id = ?", [id]);
-      if (doc && (await getWorker(u, doc.worker_id))) mime = doc.file_mime;
+      if (doc && (await getWorker(u, doc.worker_id, true))) mime = doc.file_mime;
       if (!doc) {
         const [card] = await q<{ worker_id: number; scan_mime: string }>("SELECT worker_id, scan_mime FROM korgau WHERE scan_id = ?", [id]);
-        if (card && (await getWorker(u, card.worker_id))) mime = card.scan_mime;
+        if (card && (await getWorker(u, card.worker_id, true))) mime = card.scan_mime;
         if (!card) {
           // Документ базы инструкций или его прежняя редакция: база открыта всем пользователям платформы.
           const [kb] = await q<{ file_mime: string; file_name: string }>(

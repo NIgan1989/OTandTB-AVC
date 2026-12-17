@@ -1125,8 +1125,8 @@ export async function listWorkerPpe(w: { id: number; fullName: string; orgId: nu
 }
 
 /** Сотрудники организаций, которые пользователь вправе вести. */
-export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; id?: number } = {}): Promise<Worker[]> {
-  const where = ["w.removed = 0", opts.includeInactive || opts.id ? "1=1" : "w.active = 1"];
+export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; id?: number; withRemoved?: boolean } = {}): Promise<Worker[]> {
+  const where = [opts.withRemoved ? "1=1" : "w.removed = 0", opts.includeInactive || opts.id ? "1=1" : "w.active = 1"];
   const params: unknown[] = [];
   if (opts.id) { where.push("w.id = ?"); params.push(opts.id); }
   const rows = await q(
@@ -1202,9 +1202,13 @@ export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; i
   });
 }
 
-export async function getWorker(a: Actor, id: number): Promise<Worker | null> {
+/**
+ * Сотрудник, которого пользователь вправе вести. Удалённые из базы не находятся (их нельзя править),
+ * кроме чтения истории: withRemoved открывает их карты «Қорғау» и сканы документов.
+ */
+export async function getWorker(a: Actor, id: number, withRemoved = false): Promise<Worker | null> {
   if (!Number.isInteger(id)) return null;
-  return (await listWorkers(a, { id }))[0] ?? null;
+  return (await listWorkers(a, { id, withRemoved }))[0] ?? null;
 }
 
 export interface ParamedicCover {
