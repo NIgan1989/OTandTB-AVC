@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trash2 } from "lucide-react";
-import { deletePpeAction, updatePpeAction } from "@/app/actions";
+import { updatePpeAction } from "@/app/actions";
+import { OpenModal } from "@/components/Modal";
+import { DeletePpeModal, MODAL } from "../../forms";
 import { ActionForm } from "@/components/ActionForm";
 import { PageHeader } from "@/components/ui";
 import { t } from "@/lib/i18n";
@@ -38,25 +40,16 @@ export default async function EditPpePage({ params }: { params: Promise<{ id: st
           </div>
           <p className="hint">{t(L, "ppeRecountHint")}</p>
           <div className="form-actions">
+            {p.lent > 0
+              ? <button type="button" className="btn ghost danger-text push-left" disabled title={t(L, "ppeLentBlock")}><Trash2 size={18} aria-hidden />{t(L, "ppeDelete")}</button>
+              : <OpenModal target={MODAL.del} className="btn ghost danger-text push-left" values={{ id: p.id, title: p.name }}><Trash2 size={18} aria-hidden />{t(L, "ppeDelete")}</OpenModal>}
             <Link href={back} className="btn ghost">{t(L, "cancel")}</Link>
             <button className="btn submit">{t(L, "save")}</button>
           </div>
         </ActionForm>
 
-        <details className="danger-zone flat card-foot">
-          <summary><Trash2 size={16} aria-hidden />{t(L, "ppeDelete")}</summary>
-          <p className="hint">
-            {t(L, "ppeDeleteHint")} {p.lent > 0 ? t(L, "ppeLentOut") : p.stock > 0 ? `${t(L, "ppeDeleteStock")}: ${p.stock} ${p.unit}.` : ""}
-          </p>
-          {p.lent === 0 && (
-            <ActionForm action={deletePpeAction}>
-              <input type="hidden" name="id" value={p.id} />
-              {p.stock > 0 && <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={300} /></label>}
-              <button className="btn danger">{t(L, "ppeDeleteConfirm")}</button>
-            </ActionForm>
-          )}
-        </details>
       </section>
+      <DeletePpeModal L={L} />
     </div>
   );
 }
