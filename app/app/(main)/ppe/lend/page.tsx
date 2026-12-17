@@ -1,16 +1,14 @@
 import Link from "next/link";
-import { Handshake, PackageOpen, SearchX } from "lucide-react";
-import { lendPpeAction } from "@/app/actions";
-import { ActionForm } from "@/components/ActionForm";
-import { PpeRecipient } from "@/components/PpeRecipient";
-import { SignaturePad } from "@/components/SignaturePad";
+import { Handshake, SearchX } from "lucide-react";
+import { AutoOpen } from "@/components/Modal";
 import { CardHead, Empty, PageHeader, Pager, pagerLabels } from "@/components/ui";
 import { listOrgs, listPpeMoves, listWorkerRefs } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { urlWith } from "@/lib/paging";
 import { lendState, type LendState } from "@/lib/rules";
-import { fmtDay, LendPill, loadPpe, pageOf, PpeSelect, PpeTabs } from "../shared";
+import { LendModal, MODAL } from "../forms";
+import { fmtDay, LendPill, loadPpe, pageOf, PpeTabs } from "../shared";
 
 const FILTERS: ("ALL" | LendState)[] = ["ALL", "OPEN", "OVERDUE", "RETURNED"];
 
@@ -39,44 +37,10 @@ export default async function PpeLendPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
-      <PpeTabs active="lend" L={L} ppe={ppe} issues={issues.length} />
-      <div className="ppe-issue">
-        <section className="card">
-          <h2>{t(L, "ppeLend")}</h2>
-          <p className="hint">{t(L, "ppeLendHint")}</p>
-          {inStock.length === 0 ? (
-            <Empty icon={PackageOpen} title={t(L, "ppeNothing")} text={t(L, "ppeNothingText")} href="/ppe/receive" action={t(L, "ppeReceive")} compact />
-          ) : (
-            <ActionForm action={lendPpeAction} key={rows.length}>
-              <div className="grid2">
-                <label className="field"><span>{t(L, "ppeItem")}</span><PpeSelect list={inStock} L={L} many={many} value={pre} /></label>
-                <label className="field"><span>{t(L, "ppeQty")}</span><input type="number" name="qty" min={1} defaultValue={1} required inputMode="numeric" /></label>
-              </div>
-              <label className="field">
-                <span>{t(L, "ppeToOrg")}</span>
-                <select name="toOrgId" required defaultValue="">
-                  <option value="" disabled></option>
-                  {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
-              </label>
-              <div className="grid2">
-                <PpeRecipient workers={workers} labels={{ name: t(L, "ppeTaker"), position: t(L, "position"), linked: t(L, "ppeLinked") }} />
-                <label className="field"><span>{t(L, "ppePeriod")}: {t(L, "ppeFrom").toLowerCase()}</span><input type="date" name="dateFrom" required defaultValue={today} /></label>
-                <label className="field"><span>{t(L, "ppePeriod")}: {t(L, "ppeTo").toLowerCase()}</span><input type="date" name="dateTo" required min={today} /></label>
-              </div>
-              <label className="field">
-                <span>{t(L, "ppePurpose")}</span>
-                <textarea name="note" required maxLength={1000} rows={3} placeholder={t(L, "ppePurposePh")} />
-              </label>
-              <div className="field">
-                <span>{t(L, "ppeTakerSign")}</span>
-                <SignaturePad labels={{ hint: t(L, "signHere"), clear: t(L, "clear"), useSaved: "" }} />
-              </div>
-              <button className="btn wide mt submit"><Handshake size={18} aria-hidden />{t(L, "ppeLend")}</button>
-            </ActionForm>
-          )}
-        </section>
-
+      <PpeTabs active="lend" L={L} ppe={ppe} issues={issues.length}
+        actions={inStock.length > 0 ? <LendModal L={L} ppe={ppe} many={many} orgs={orgs} workers={workers} today={today} formKey={rows.length} trigger /> : undefined} />
+      {pre && inStock.some((p) => p.id === pre) && <AutoOpen target={MODAL.lend} values={{ ppeId: pre }} />}
+      <div>
         <section className="card">
           <CardHead title={<>{t(L, "ppeLendList")} <span className="count">{rows.length}</span></>} />
           {rows.length > 0 && (

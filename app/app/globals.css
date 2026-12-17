@@ -1556,3 +1556,55 @@ details.add-panel[open] > summary { display: none; }
 .card .fields-row + .hint { margin-top: -4px; }
 .danger-zone.flat { margin: 18px 2px 0; padding: 0; }
 .danger-zone.flat > summary { display: inline-flex; font: 600 14px/1.2 var(--head); }
+/* Удаление внизу той же карточки, через разделитель. */
+.danger-zone.flat.card-foot { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.edit-card .form-actions { margin-top: 16px; }
+
+/* ---------- Всплывающие окна (components/Modal) ---------- */
+dialog.modal { border: 0; padding: 0; background: transparent; color: inherit; width: min(640px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow: visible; }
+dialog.modal::backdrop { background: rgba(24, 20, 18, .45); backdrop-filter: blur(3px); }
+dialog.modal[open] { display: flex; animation: modal-in .2s var(--ease) both; }
+dialog.modal[open]::backdrop { animation: fade-in .2s ease both; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.modal-box { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #f7f6f3; border-radius: 20px; box-shadow: 0 24px 70px rgba(0, 0, 0, .28); overflow: hidden; }
+html[data-theme="dark"] .modal-box { background: #1d1d1b; }
+.modal-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 22px; border-bottom: 1px solid var(--line); }
+.modal-head h2 { flex: 1; margin: 0; font: 700 17px/1.3 var(--head); }
+.modal-x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--bg); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.modal-x:hover { background: var(--hover); }
+.modal-body { padding: 18px 22px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.modal-body > .hint:first-child { margin-top: 0; }
+.modal-foot { margin-top: 6px; }
+.modal-body .form-actions { justify-content: flex-end; }
+body:has(dialog.modal[open]) { overflow: hidden; }
+@media (max-width: 699px) {
+  /* На телефоне окно — шторка снизу на всю ширину. */
+  dialog.modal { width: 100vw; margin: auto 0 0; max-height: 92dvh; }
+  dialog.modal[open] { animation: sheet-in .26s var(--ease) both; }
+  @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+  .modal-box { border-radius: 22px 22px 0 0; }
+  .modal-body { padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .modal-body .form-actions > * { flex: 1; }
+}
+.fields-row.add-row { grid-template-columns: minmax(0, 1fr) 110px; }
+@media (min-width: 560px) { .fields-row.qty-row { grid-template-columns: minmax(0, 1fr) 130px; } }
+.fields-row.qty-row:has(input[name="note"]) { grid-template-columns: 130px minmax(0, 1fr); }
+/* Кнопки действий справа от вкладок и в строках списка. */
+.tabs-actions { flex: none; display: flex; gap: 8px; align-items: center; }
+@media (max-width: 899px) { .tabs-actions { margin: 0 0 12px; } .tabs-actions > .btn { flex: 1; } }
+.row-actions.tight { gap: 6px; }
+.row-actions .btn.small { min-height: 34px; padding: 6px 12px; font-size: 13px; gap: 6px; }
+.row-actions .icon-btn, .sl-actions .icon-btn { width: 34px; height: 34px; color: var(--muted); }
+.row-actions .icon-btn:hover, .sl-actions .icon-btn:hover { color: var(--brand); background: var(--hover); }
+.icon-btn.danger:hover { color: var(--red); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.stock-list li:has(> .sl-actions) { flex-wrap: wrap; }
+.sl-actions { flex: 0 0 100%; display: flex; gap: 8px; align-items: center; }
+.sl-actions .btn { flex: 1; }
+.btn.danger-text { color: var(--red); }
+.form-actions .push-left { margin-right: auto; }
+/* Кнопка «Добавить» в правом верхнем углу карточки списка (открывает окно). */
+.card:has(> .add-btn) { position: relative; }
+.card > .add-btn { position: absolute; top: 14px; right: 16px; }
+@media (min-width: 900px) { .card > .add-btn { top: 18px; right: 20px; } }
