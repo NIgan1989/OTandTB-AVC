@@ -1628,3 +1628,46 @@ td .modal, .prof-row .modal { text-align: left; white-space: normal; }
 /* Список полей внутри той же карточки, под кнопками */
 .kv-list.hero-kv { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .hero-sub-h { margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; display: flex; align-items: center; gap: 8px; }
+
+/* Справочники: человек с инициалами, роль выпадающим списком в строке. */
+.who { display: flex; align-items: center; gap: 10px; }
+.avatar.sm { width: 32px; height: 32px; font-size: 11.5px; }
+tr.off .avatar { background: #b4b5b0; }
+.inline-form { display: block; }
+.inline-form .msg.err { margin: 4px 0 0; font-size: 12.5px; }
+select.inline-select { width: auto; max-width: 100%; min-height: 36px; padding: 6px 34px 6px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; background-color: var(--bg); border-color: transparent; cursor: pointer; }
+select.inline-select:hover { border-color: var(--line); }
+/* Списки справочников: значок, название с подписью, метки и действия в одну строку. */
+.dir-list { list-style: none; margin: 0; padding: 0; }
+.dir-list > li { display: grid; grid-template-columns: 40px minmax(180px, 1.1fr) minmax(0, 2fr) auto; align-items: center; gap: 14px; padding: 12px 4px; border-top: 1px solid var(--line); }
+.dir-list > li:first-child { border-top: 0; }
+.dir-list > li.off .dir-main, .dir-list > li.off .dir-tags { opacity: .5; }
+.dir-ico { width: 40px; height: 40px; border-radius: 12px; background: var(--bg); color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.dir-ico.red { background: var(--red-bg); color: var(--red); }
+.dir-ico.blue { background: var(--blue-bg); color: var(--blue); }
+.dir-main { min-width: 0; }
+.dir-tags { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.dir-list .row-actions { justify-content: flex-end; }
+.dir-list .modal { text-align: left; white-space: normal; }
+@media (max-width: 899px) {
+  .dir-list > li { grid-template-columns: 40px minmax(0, 1fr) auto; row-gap: 8px; }
+  .dir-tags { grid-column: 2 / -1; grid-row: 2; }
+  .dir-list .row-actions { grid-column: 3; grid-row: 1; }
+}
+/* Настройки: группы с заголовком, в строке слева название с пояснением, справа значение. */
+.set-card .set-h { display: flex; align-items: center; gap: 8px; margin: 22px 0 2px; font: 700 13px/1.3 var(--head); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.set-card form > .set-h:first-child { margin-top: 0; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 2px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.set-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 720px; }
+.set-ctl { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.set-ctl input[type="number"] { width: 84px; min-height: 40px; text-align: center; }
+.set-row.link-row:hover { background: var(--hover); }
+.set-row.link-row > svg { flex: none; color: var(--muted); }
+.set-card .form-actions { margin-top: 16px; }
+input.switch { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 999px; background: #cfd0cb; position: relative; cursor: pointer; transition: background .2s; flex: none; margin: 0; border: 0; }
+input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s var(--ease); }
+input.switch:checked { background: var(--brand); }
+input.switch:checked::after { transform: translateX(18px); }
+input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* Заголовок и пояснение не заходят под кнопку «Добавить» в углу карточки. */
+.card:has(> .add-btn) > h2, .card:has(> .add-btn) > .hint { padding-right: 150px; }

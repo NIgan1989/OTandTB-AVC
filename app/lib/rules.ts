@@ -657,7 +657,8 @@ export function workerCertStates(
   types: CertReq[],
   professionTypeIds: number[],
   held: HeldCert[],
-  today: string
+  today: string,
+  soonDays = CERT_SOON_DAYS
 ): Map<number, CertState> {
   const need = new Set<number>(professionTypeIds);
   for (const ct of types) if (ct.forAll) need.add(ct.typeId);
@@ -671,7 +672,7 @@ export function workerCertStates(
     const best = mine.some((h) => !h.validUntil)
       ? null
       : mine.map((h) => h.validUntil as string).sort().at(-1)!;
-    out.set(id, certState(best, today));
+    out.set(id, certState(best, today, soonDays));
   }
   return out;
 }

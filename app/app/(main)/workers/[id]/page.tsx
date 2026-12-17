@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { getWorker, listCertTypes, listKorgau, listProfessions, listWorkerPpe } from "@/lib/data";
 import { sectionAllowed } from "@/lib/access";
 import { KG_TYPES } from "@/lib/korgau";
-import { todayKz } from "@/lib/db";
+import { certSoonDays, todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
 import { certState, lendState } from "@/lib/rules";
@@ -38,6 +38,7 @@ export default async function WorkerPage({
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "docs";
   const L = u.lang;
   const today = todayKz();
+  const soonDays = await certSoonDays();
   const types = await listCertTypes(true);
   const profs = await listProfessions();
   const tName = (id: number) => nameOf(L, types.find((x) => x.id === id) ?? { nameRu: "", nameKk: "" });
@@ -249,7 +250,7 @@ export default async function WorkerPage({
                       {[c.number && num(c.number), c.issuedOn && `${t(L, "wkIssued").toLowerCase()} ${fmtDate(c.issuedOn)}`].filter(Boolean).join(" · ")}
                     </span>
                     <span className="small muted">{c.addedBy} · {fmtDate(c.createdAt)}</span>
-                    <span className="wd-pill"><CertPill state={certState(c.validUntil, today)} lang={L} label={c.validUntil ? fmtDate(c.validUntil) : t(L, "wkNoLimit")} /></span>
+                    <span className="wd-pill"><CertPill state={certState(c.validUntil, today, soonDays)} lang={L} label={c.validUntil ? fmtDate(c.validUntil) : t(L, "wkNoLimit")} /></span>
                   </div>
                   <div className="wd-side">
                     {scan(c)}

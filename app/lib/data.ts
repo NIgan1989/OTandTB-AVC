@@ -1,5 +1,5 @@
 import { idxList, KG_CATEGORIES, KG_TYPES, type Korgau, type YesNo } from "./korgau";
-import { q, repeatMonths, todayKz, type Q, type Row } from "./db";
+import { certSoonDays, q, repeatMonths, todayKz, type Q, type Row } from "./db";
 import {
   canManageWorkers, workerCertStates, worstState, type CertState,
   canAcknowledge, canIssue, canManagePpe, canSeeHotwork, canSeePermit, canReview, canSeeBriefing, canSeeItem, canSubmitFix, isOverdue, nextRepeatDue,
@@ -1011,6 +1011,8 @@ export interface Profession {
   paramedic: boolean;
   certTypeIds: number[];
   active: boolean;
+  /** Сколько действующих сотрудников с этой профессией. */
+  workers: number;
 }
 
 export async function listCertTypes(includeInactive = false): Promise<CertType[]> {
@@ -1029,6 +1031,10 @@ export async function listCertTypes(includeInactive = false): Promise<CertType[]
 export async function listProfessions(includeInactive = false): Promise<Profession[]> {
   const rows = await q(`SELECT * FROM profession ${includeInactive ? "" : "WHERE active = 1"} ORDER BY paramedic DESC, name_ru`);
   const links = await q<{ profession_id: number; cert_type_id: number }>("SELECT * FROM profession_cert");
+  const counts = await q<{ profession_id: number; n: number }>(
+    `SELECT wp.profession_id, COUNT(*)::int AS n FROM worker_profession wp JOIN worker w ON w.id = wp.worker_id
+     WHERE w.removed = 0 AND w.active = 1 GROUP BY wp.profession_id`
+  );
   return rows.map((r) => ({
     id: r.id as number,
     nameRu: r.name_ru as string,
@@ -1036,6 +1042,7 @@ export async function listProfessions(includeInactive = false): Promise<Professi
     paramedic: !!r.paramedic,
     certTypeIds: links.filter((l) => l.profession_id === r.id).map((l) => l.cert_type_id),
     active: !!r.active,
+    workers: counts.find((c) => c.profession_id === r.id)?.n ?? 0,
   }));
 }
 
@@ -1064,6 +1071,8 @@ export interface Worker {
   note: string;
   active: boolean;
   professionIds: number[];
+  /** Документы, обязательные лично этому сотруднику. */
+  extraCertIds: number[];
   paramedic: boolean;
   certs: WorkerCert[];
   /** Обязательные документы и их состояние. */
@@ -1155,6 +1164,10 @@ export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; i
      WHERE c.removed = 0 AND c.worker_id = ANY(?::int[]) ORDER BY c.valid_until DESC NULLS FIRST, c.id DESC`,
     [ids]
   );
+  const reqRows = await q<{ worker_id: number; cert_type_id: number }>(
+    "SELECT * FROM worker_req WHERE worker_id = ANY(?::int[])", [ids]
+  );
+  const soon = await certSoonDays();
   const today = todayKz();
   const activeTypes = types.filter((t) => t.active);
   return visible.map((r) => {
@@ -1172,12 +1185,14 @@ export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; i
       addedBy: c.user_name as string,
       createdAt: c.created_at as string,
     }));
-    const required = myProfs.flatMap((p) => p.certTypeIds).filter((tid) => activeTypes.some((t) => t.id === tid));
+    const extraCertIds = reqRows.filter((x) => x.worker_id === id).map((x) => x.cert_type_id);
+    const required = [...myProfs.flatMap((p) => p.certTypeIds), ...extraCertIds].filter((tid) => activeTypes.some((t) => t.id === tid));
     const states = workerCertStates(
       activeTypes.map((t) => ({ typeId: t.id, forAll: t.forAll })),
       required,
       certs.map((c) => ({ typeId: c.typeId, validUntil: c.validUntil })),
-      today
+      today,
+      soon
     );
     const paramedicProfs = myProfs.filter((p) => p.paramedic);
     const paramedicOk =
@@ -1200,6 +1215,7 @@ export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; i
       note: r.note as string,
       active: !!r.active,
       professionIds,
+      extraCertIds,
       paramedic: paramedicProfs.length > 0,
       certs,
       states,

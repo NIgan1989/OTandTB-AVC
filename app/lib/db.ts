@@ -584,6 +584,12 @@ ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS edited_by INTEGER REFERENCES users
 ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS edited_at TEXT;
 -- Удалён из базы организации: в списках и выборе не показывается, прошлые отметки, выдача СИЗ и карты остаются.
 ALTER TABLE worker ADD COLUMN IF NOT EXISTS removed INTEGER NOT NULL DEFAULT 0;
+-- Документы, обязательные лично сотруднику (сверх общих и тех, что требует профессия).
+CREATE TABLE IF NOT EXISTS worker_req (
+  worker_id INTEGER NOT NULL REFERENCES worker(id),
+  cert_type_id INTEGER NOT NULL REFERENCES cert_type(id),
+  PRIMARY KEY (worker_id, cert_type_id)
+);
 -- Подписки на пуш-уведомления: по одной на каждое устройство (браузер), где пользователь их включил.
 CREATE TABLE IF NOT EXISTS push_sub (
   id SERIAL PRIMARY KEY,
@@ -780,6 +786,7 @@ async function removeDemo(q: Q) {
     await tryRun([
       ["DELETE FROM worker_cert WHERE worker_id = ?", [w.id]],
       ["DELETE FROM worker_profession WHERE worker_id = ?", [w.id]],
+      ["DELETE FROM worker_req WHERE worker_id = ?", [w.id]],
       ["DELETE FROM worker WHERE id = ?", [w.id]],
     ]);
   }
@@ -845,6 +852,16 @@ export async function getSetting(key: string, fallback: string): Promise<string>
 export async function setSetting(key: string, value: string) {
   await q("INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value]);
 }
+const intSetting = async (key: string, fallback: number, min: number, max: number) => {
+  const n = Number(await getSetting(key, String(fallback)));
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+};
+/** За сколько дней до конца срока документ сотрудника помечается «скоро истекает». */
+export const certSoonDays = () => intSetting("cert_soon_days", 30, 1, 180);
+/** За сколько прошедших дней подрядчик может править отметки выхода. */
+export const attendanceEditDays = () => intSetting("attendance_edit_days", 7, 0, 60);
+/** Включено ли утреннее напоминание подрядчикам отметить выход. */
+export const attendanceRemindOn = async () => (await getSetting("attendance_remind", "1")) === "1";
 /** Через сколько месяцев нужен следующий повторный инструктаж. Настраивается в справочниках. */
 export async function repeatMonths(): Promise<number> {
   const n = Number(await getSetting("briefing_repeat_months", "6"));

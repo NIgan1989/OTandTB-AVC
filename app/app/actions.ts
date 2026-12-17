@@ -13,7 +13,7 @@ import {
 } from "@/lib/auth";
 import { markNewsRead } from "@/lib/data";
 import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getPermitTemplate, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listWorkerRefs, listDocSections, PERMIT_TEXT_FIELDS, telegramUsers } from "@/lib/data";
-import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
+import { ADMIN_EMAILS, attendanceEditDays, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
   canAcknowledge, canCreateOrg, canCreateUser, canIssue, canIssueFor, canManageLists, canReject,
@@ -30,7 +30,7 @@ import {
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { SECTIONS, sectionAllowed } from "@/lib/access";
-import { addDays, EDIT_BACK_DAYS, isDay, repeatLastMarking, saveAttendance } from "@/lib/attendance";
+import { addDays, isDay, repeatLastMarking, saveAttendance } from "@/lib/attendance";
 import { pushToUser, removeSubscription, saveSubscription } from "@/lib/push";
 import { extractDocMeta, type DocMeta } from "@/lib/docMeta";
 import { fileText } from "@/lib/clauses";
@@ -231,6 +231,22 @@ export async function reviewSignupAction(_: FormState, fd: FormData): Promise<Fo
   );
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "signupApproved") };
+}
+
+/**
+ * Удалить пользователя: вход закрывается, из списков он пропадает, почта освобождается.
+ * Всё, что он оформил (нарушения, подписи, записи журналов), остаётся с его именем.
+ */
+export async function deleteUserAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  const id = Number(fd.get("id"));
+  if (id === u.id || !(await reviewableUser(u, id))) return err(u, "noAccess");
+  await q(
+    "UPDATE users SET removed = 1, active = 0, requested_role = NULL, session_ver = session_ver + 1, login = login || '#' || id WHERE id = ?",
+    [id]
+  );
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "userDeleted") };
 }
 
 export async function logoutAction() {
@@ -1127,6 +1143,27 @@ export async function setupTelegramAction(_: FormState): Promise<FormState> {
   return ok ? { ok: t(u.lang, "tgSetupOk") } : err(u, "tgFailed");
 }
 
+/** Все числовые настройки сервиса одной формой (Справочники → Настройки). */
+export async function saveSettingsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!canManageLists(u)) return err(u, "noAccess");
+  const fields: [string, string, number, number][] = [
+    ["months", "briefing_repeat_months", 1, 36],
+    ["certSoon", "cert_soon_days", 1, 180],
+    ["editDays", "attendance_edit_days", 0, 60],
+    ["days", "overdue_escalate_days", 1, 60],
+  ];
+  const values = fields.map(([name, , min, max]) => {
+    const n = Number(fd.get(name));
+    return str(fd, name) !== "" && Number.isInteger(n) && n >= min && n <= max ? n : null;
+  });
+  if (values.some((v) => v === null)) return err(u, "settingsRange");
+  for (const [i, [, key]] of fields.entries()) await setSetting(key, String(values[i]));
+  await setSetting("attendance_remind", fd.get("remind") === "1" ? "1" : "0");
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
 export async function setEscalationAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   if (!canManageLists(u)) return err(u, "noAccess");
@@ -1210,6 +1247,7 @@ export async function updateWorkerAction(_: FormState, fd: FormData): Promise<Fo
   if (!name) return err(u, "required");
   if (iin && !isIin(iin)) return err(u, "wkBadIin");
   const profs = await professionIdsFrom(fd);
+  const extra = await certIdsFrom(fd);
   const clash = await tx(async (query) => {
     await query("SELECT pg_advisory_xact_lock(7304)");
     const other = await findWorker(query, w.orgId, iin, name);
@@ -1218,6 +1256,11 @@ export async function updateWorkerAction(_: FormState, fd: FormData): Promise<Fo
       name, iin, str(fd, "position", 200), str(fd, "phone", 40), str(fd, "note", 500), w.id,
     ]);
     await setProfessions(query, w.id, profs);
+    // Документы, обязательные лично сотруднику: поле есть только на экране правки.
+    if (fd.get("withCerts") === "1") {
+      await query("DELETE FROM worker_req WHERE worker_id = ?", [w.id]);
+      for (const c of extra) await query("INSERT INTO worker_req (worker_id, cert_type_id) VALUES (?,?)", [w.id, c]);
+    }
     return false;
   });
   if (clash) return err(u, "wkExists");
@@ -1436,7 +1479,16 @@ export async function updateCertTypeAction(_: FormState, fd: FormData): Promise<
   if (!canManageLists(u)) return err(u, "noAccess");
   const months = Number(fd.get("months") || 0);
   if (!Number.isInteger(months) || months < 0 || months > 240) return err(u, "wkBadMonths");
-  await q("UPDATE cert_type SET months = ?, for_all = ? WHERE id = ?", [months, fd.get("forAll") === "1" ? 1 : 0, Number(fd.get("id"))]);
+  const id = Number(fd.get("id"));
+  const profs = fd.get("withProfs") === "1" ? await professionIdsFrom(fd) : null;
+  await tx(async (query) => {
+    await query("UPDATE cert_type SET months = ?, for_all = ? WHERE id = ?", [months, fd.get("forAll") === "1" ? 1 : 0, id]);
+    // Каким профессиям нужен документ: задаётся здесь же, чтобы не ходить во вкладку «Профессии».
+    if (profs) {
+      await query("DELETE FROM profession_cert WHERE cert_type_id = ?", [id]);
+      for (const p of profs) await query("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?)", [p, id]);
+    }
+  });
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "saved") };
 }
@@ -2174,7 +2226,7 @@ export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<
   const day = str(fd, "day", 10);
   const today = todayKz();
   if (!isDay(day) || day > today) return err(u, "calBadDay");
-  if (!canManageLists(u) && day < addDays(today, -EDIT_BACK_DAYS)) return err(u, "calTooOld");
+  if (!canManageLists(u) && day < addDays(today, -(await attendanceEditDays()))) return err(u, "calTooOld");
   const ids = [...new Set(fd.getAll("w").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const n = (await saveAttendance(u.id, org.id, day, ids)) ?? 0;
   revalidatePath("/", "layout");
