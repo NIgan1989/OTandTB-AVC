@@ -577,6 +577,11 @@ ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS lend_id INTEGER REFERENCES ppe_mov
 CREATE INDEX IF NOT EXISTS ppe_move_lend ON ppe_move(lend_id);
 ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS worker_id INTEGER REFERENCES worker(id);
 CREATE INDEX IF NOT EXISTS ppe_move_worker ON ppe_move(worker_id);
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS removed INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS removed_by INTEGER REFERENCES users(id);
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS removed_at TEXT;
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS edited_by INTEGER REFERENCES users(id);
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS edited_at TEXT;
 -- Удалён из базы организации: в списках и выборе не показывается, прошлые отметки, выдача СИЗ и карты остаются.
 ALTER TABLE worker ADD COLUMN IF NOT EXISTS removed INTEGER NOT NULL DEFAULT 0;
 -- Подписки на пуш-уведомления: по одной на каждое устройство (браузер), где пользователь их включил.

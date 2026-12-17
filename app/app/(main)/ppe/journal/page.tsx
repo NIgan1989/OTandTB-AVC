@@ -2,7 +2,7 @@ import Link from "next/link";
 import { HardHat, SearchX } from "lucide-react";
 import { Empty, PageHeader, Pager } from "@/components/ui";
 import { fmtDate, t } from "@/lib/i18n";
-import { loadPpe, pageOf, PpeTabs } from "../shared";
+import { loadPpe, MoveEdit, pageOf, PpeTabs } from "../shared";
 
 /** СИЗ, вкладка «Журнал выдачи»: поиск и постраничный вывод. */
 export default async function PpeJournalPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
@@ -45,6 +45,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {i.signature && <img className="sigimg" src={i.signature} alt={t(L, "signature")} style={{ marginTop: 0, maxWidth: 90 }} />}
+                <MoveEdit L={L} id={i.id} />
               </li>
             ))}
           </ul>
@@ -57,6 +58,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
                   <th className="num">{t(L, "ppeQty")}</th>
                   <th>{t(L, "date")}</th>
                   <th>{t(L, "signature")}</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -68,6 +70,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
                     <td>{fmtDate(i.createdAt)}<div className="small muted">{t(L, "ppeIssuedBy")}: {i.issuedBy}</div></td>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <td>{i.signature && <img className="sigimg" src={i.signature} alt={t(L, "signature")} style={{ marginTop: 0 }} />}</td>
+                    <td className="num"><MoveEdit L={L} id={i.id} /></td>
                   </tr>
                 ))}
               </tbody>

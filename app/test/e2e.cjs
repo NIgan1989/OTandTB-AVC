@@ -28,6 +28,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   async function sign(page, last = false) {
     const canvas = last ? page.locator(".sigpad canvas").last() : page.locator(".sigpad canvas").first();
     await canvas.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400); // окно выезжает с анимацией, ждём, пока поле подписи встанет на место
     const box = await canvas.boundingBox();
     await page.mouse.move(box.x + 30, box.y + 90);
     await page.mouse.down();
@@ -266,10 +267,29 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.match(ppeRow, /10\s*3\s*2\s*1\s*4/);
   await subtb.goto(BASE + "/ppe/lend");
   await subtb.click(".stock-list a.sl-link");
-  await subtb.click("button.submit");
+  await subtb.click('.qa button:has-text("Вернуть")');
+  await subtb.click("#m-lend-return button.submit");
   await subtb.waitForSelector(".mini-list :text('+2')");
   ppeRow = await subtb.goto(BASE + "/ppe").then(() => subtb.locator("tr", { hasText: "Каска защитная" }).first().textContent());
   assert.match(ppeRow, /10\s*3\s*—\s*1\s*6/);
+  // Правка выдачи и удаление списания: остаток возвращается как было
+  await subtb.goto(BASE + "/ppe/journal");
+  await subtb.locator('a[href^="/ppe/move/"]').first().click();
+  await subtb.waitForURL(/\/ppe\/move\/\d+/);
+  await subtb.click('.qa button:has-text("Изменить")');
+  await subtb.fill('#m-move-edit input[name="qty"]', "2");
+  await subtb.click("#m-move-edit button.submit");
+  await subtb.waitForSelector(".toast");
+  await subtb.waitForFunction(() => !document.querySelector("dialog[open]"));
+  await subtb.waitForSelector(".kv-list :text('2 шт')");
+  await subtb.goto(BASE + "/ppe/writeoff");
+  await subtb.locator('.stock-list a[href^="/ppe/move/"]').first().click();
+  await subtb.waitForURL(/\/ppe\/move\/\d+/);
+  await subtb.click('.qa button:has-text("Удалить")');
+  await subtb.click("#m-move-del button.btn.danger");
+  await subtb.waitForURL(/removed=1/);
+  ppeRow = await subtb.goto(BASE + "/ppe").then(() => subtb.locator("tr", { hasText: "Каска защитная" }).first().textContent());
+  assert.match(ppeRow, /10\s*2\s*—\s*—\s*8/);
   await tb.goto(BASE + "/ppe");
   assert.match(await tb.textContent("main"), /Каска защитная/);
   await mech.goto(BASE + "/ppe");

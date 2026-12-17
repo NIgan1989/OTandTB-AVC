@@ -12,15 +12,19 @@ const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
  * Выбранный сотрудник запоминается, и выдача появляется в его карточке.
  */
 export function PpeRecipient({
-  workers, labels, initial,
+  workers, labels, initial, defaultName = "", defaultPosition = "",
 }: {
   workers: RecipientRef[];
   labels: { name: string; position: string; linked: string };
+  /** Сотрудник из базы, уже выбранный получателем. */
   initial?: RecipientRef;
+  /** ФИО и должность из записи, если сотрудник не из базы. */
+  defaultName?: string;
+  defaultPosition?: string;
 }) {
   const list = useId();
-  const [name, setName] = useState(initial?.fullName ?? "");
-  const [position, setPosition] = useState(initial?.position ?? "");
+  const [name, setName] = useState(initial?.fullName ?? defaultName);
+  const [position, setPosition] = useState(initial?.position ?? defaultPosition);
   const [linked, setLinked] = useState<RecipientRef | null>(initial ?? null);
 
   const onName = (v: string) => {

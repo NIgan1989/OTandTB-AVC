@@ -6,7 +6,7 @@ import { listPpeMoves } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { urlWith } from "@/lib/paging";
 import { MODAL, WriteoffModal } from "../forms";
-import { loadPpe, pageOf, PpeTabs } from "../shared";
+import { loadPpe, MoveEdit, pageOf, PpeTabs } from "../shared";
 
 /** СИЗ, вкладка «Списание»: износ, брак, утилизация с причиной и журнал списания. */
 export default async function PpeWriteoffPage({ searchParams }: { searchParams: Promise<{ ppe?: string; q?: string; p?: string }> }) {
@@ -53,6 +53,7 @@ export default async function PpeWriteoffPage({ searchParams }: { searchParams: 
                     <div className="small muted">{fmtDate(m.createdAt)} · {m.issuedBy}</div>
                   </div>
                   <div className="sl-qty"><b>−{m.qty}</b> {m.unit}</div>
+                  <MoveEdit L={L} id={m.id} />
                 </li>
               ))}
             </ul>
