@@ -2005,7 +2005,7 @@ export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<
   if (!isDay(day) || day > today) return err(u, "calBadDay");
   if (!canManageLists(u) && day < addDays(today, -EDIT_BACK_DAYS)) return err(u, "calTooOld");
   const ids = [...new Set(fd.getAll("w").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const n = await saveAttendance(u.id, org.id, day, ids);
+  const n = (await saveAttendance(u.id, org.id, day, ids)) ?? 0;
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "calSaved").replace("{n}", String(n)) };
 }
@@ -2016,8 +2016,9 @@ export async function quickAttendanceAction(_: FormState, fd: FormData): Promise
   const org = await getOrg(Number(fd.get("orgId")));
   if (!org || !canManageWorkers(u, org)) return err(u, "noAccess");
   const r = await repeatLastMarking(u.id, org.id, todayKz());
-  if (!r) return err(u, "calNothingToRepeat");
   revalidatePath("/", "layout");
+  if (r === "none") return err(u, "calNothingToRepeat");
+  if (r === "done") return err(u, "calAlreadyMarked");
   redirect(`/?marked=${r.n}&org=${org.id}`);
 }
 

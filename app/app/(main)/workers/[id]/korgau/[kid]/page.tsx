@@ -13,7 +13,7 @@ import { t } from "@/lib/i18n";
 export default async function KorgauPage({ params }: { params: Promise<{ id: string; kid: string }> }) {
   const u = await requireUser();
   const p = await params;
-  const w = await getWorker(u, Number(p.id));
+  const w = await getWorker(u, Number(p.id), true);
   if (!w) notFound();
   const L = u.lang;
   const blank = p.kid === "blank";

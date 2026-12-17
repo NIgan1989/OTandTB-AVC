@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   const org = await getOrg(Number(body.org));
   if (!org || !canManageWorkers(u, org)) return Response.json({ ok: false }, { status: 403 });
   const r = await repeatLastMarking(u.id, org.id, todayKz());
-  if (!r) return Response.json({ ok: false, title: t(u.lang, "calNothingToRepeat") });
+  if (r === "none") return Response.json({ ok: false, title: t(u.lang, "calNothingToRepeat") });
+  // День уже отметили: прежнюю отметку не трогаем, открываем календарь.
+  if (r === "done") return Response.json({ ok: false, title: t(u.lang, "calAlreadyMarked") });
   revalidatePath("/", "layout");
   return Response.json({ ok: true, title: t(u.lang, "calSaved").replace("{n}", String(r.n)), body: org.name });
 }

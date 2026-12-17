@@ -131,10 +131,20 @@ export function dayTitle(L: Lang, day: string): string {
  * Записать, кто из действующих сотрудников организации вышел в этот день. Права проверяет вызывающий.
  * Возвращает число отмеченных.
  */
-export async function saveAttendance(userId: number, orgId: number, day: string, workerIds: number[]): Promise<number> {
+export async function saveAttendance(
+  userId: number, orgId: number, day: string, workerIds: number[], onlyIfUnmarked = false,
+): Promise<number | null> {
   const own = await q<{ id: number }>("SELECT id FROM worker WHERE org_id = ? AND active = 1 AND id = ANY(?::int[])", [orgId, workerIds]);
   const ok = own.map((r) => r.id);
-  await tx(async (query) => {
+  const done = await tx(async (query) => {
+    // «Как в прошлый раз» не перезаписывает день, который уже кто-то отметил: проверка и запись под одной блокировкой.
+    if (onlyIfUnmarked) {
+      const ins = await query(
+        "INSERT INTO attendance_day (org_id, day, marked_by, marked_at) VALUES (?,?,?,?) ON CONFLICT (org_id, day) DO NOTHING RETURNING org_id",
+        [orgId, day, userId, nowKz()]
+      );
+      if (!ins.length) return false;
+    }
     // Снимаются только отметки действующих сотрудников: уволенные в списке не показываются, их прошлые отметки остаются.
     await query(
       `DELETE FROM attendance WHERE org_id = ? AND day = ? AND NOT (worker_id = ANY(?::int[]))
@@ -155,8 +165,9 @@ export async function saveAttendance(userId: number, orgId: number, day: string,
         [day, id, orgId, userId, now]
       );
     }
+    return true;
   });
-  return ok.length;
+  return done ? ok.length : null;
 }
 
 export async function isMarked(orgId: number, day: string): Promise<boolean> {
@@ -174,11 +185,15 @@ export async function lastMarking(orgId: number, before: string): Promise<{ day:
   return { day, ids: rows.map((r) => r.worker_id) };
 }
 
-/** Отметить сегодня тех же, кто вышел в прошлый раз. Возвращает число отмеченных или null, если повторять нечего. */
-export async function repeatLastMarking(userId: number, orgId: number, day: string): Promise<{ n: number; from: string } | null> {
+/**
+ * Отметить сегодня тех же, кто вышел в прошлый раз, если день ещё никто не отметил.
+ * «none»: повторять нечего, «done»: день уже отмечен (старое уведомление или вкладка), прежняя отметка не тронута.
+ */
+export async function repeatLastMarking(userId: number, orgId: number, day: string): Promise<{ n: number; from: string } | "none" | "done"> {
   const last = await lastMarking(orgId, day);
-  if (!last) return null;
-  return { n: await saveAttendance(userId, orgId, day, last.ids), from: last.day };
+  if (!last) return "none";
+  const n = await saveAttendance(userId, orgId, day, last.ids, true);
+  return n === null ? "done" : { n, from: last.day };
 }
 
 /** Надпись кнопки «как в прошлый раз»: «Как вчера · 14 чел.» или «Как 12.12 · 14 чел.». */
