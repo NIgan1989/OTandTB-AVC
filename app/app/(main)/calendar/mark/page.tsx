@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { FileSpreadsheet, Info, Users } from "lucide-react";
 import { AttendancePicker } from "@/components/AttendancePicker";
 import { FilterSelect } from "@/components/FilterSelect";
+import { ExcelSample } from "@/components/ExcelSample";
 import { Empty, PageHeader } from "@/components/ui";
 import { sectionAllowed } from "@/lib/access";
 import { addDays, dayTitle, EDIT_BACK_DAYS, isDay, lastMarkedDay, markedIds } from "@/lib/attendance";
 import { requireUser } from "@/lib/auth";
-import { listOrgs } from "@/lib/data";
+import { listOrgs, listProfessions } from "@/lib/data";
 import { q, todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
 import { urlWith } from "@/lib/paging";
@@ -37,6 +38,7 @@ export default async function MarkPage({ searchParams }: { searchParams: Promise
   const yesterday = addDays(today, -1);
   const href = (p: Record<string, string | number | undefined>) => urlWith("/calendar/mark", { org: org.id, d: day, ...p });
   const workersOpen = await sectionAllowed(u, "workers");
+  const crane = workers.length === 0 ? (await listProfessions()).find((p) => p.nameRu.startsWith("Машинист")) : undefined;
 
   return (
     <div className="form-wrap">
@@ -79,6 +81,7 @@ export default async function MarkPage({ searchParams }: { searchParams: Promise
             href={workersOpen ? "/workers/import" : undefined}
             action={t(L, "wkImport")}
           />
+          {workersOpen && <ExcelSample lang={L} prof={crane?.nameRu} compact />}
         </section>
       ) : (
         <>

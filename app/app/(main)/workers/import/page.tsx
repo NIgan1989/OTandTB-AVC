@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import { Download, FileSpreadsheet, Lightbulb, Upload } from "lucide-react";
 import { importWorkersAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { ExcelSample } from "@/components/ExcelSample";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { listCertTypes, listOrgs } from "@/lib/data";
+import { listCertTypes, listOrgs, listProfessions } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { canManageWorkers } from "@/lib/rules";
 
@@ -13,12 +14,14 @@ export default async function ImportWorkersPage() {
   const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
   if (orgs.length === 0) notFound();
   const types = await listCertTypes();
+  const crane = (await listProfessions()).find((p) => p.nameRu.startsWith("Машинист"));
   const L = u.lang;
   // Колонки шаблона с пояснением: что обязательно и как писать.
   const cols: [string, string, boolean][] = [
     [t(L, "impColName"), t(L, "impColNameHint"), true],
     [t(L, "impColIin"), t(L, "impColIinHint"), false],
     [t(L, "impColPos"), t(L, "impColPosHint"), false],
+    [t(L, "impColPhone"), t(L, "impColPhoneHint"), false],
     [t(L, "impColProf"), t(L, "impColProfHint"), false],
     [t(L, "impColOrg"), t(L, "impColOrgHint"), false],
     [`${types.slice(0, 2).map((x) => x.nameRu).join(", ")}${types.length > 2 ? "…" : ""} ${t(L, "impColDocSuffix")}`, t(L, "impColDocHint"), false],
@@ -54,6 +57,10 @@ export default async function ImportWorkersPage() {
           </div>
         </li>
       </ol>
+
+      <section className="card">
+        <ExcelSample lang={L} docCol={types[0] ? `${types[0].nameRu} до` : undefined} prof={crane?.nameRu} download={false} />
+      </section>
 
       <ActionForm action={importWorkersAction}>
         <section className="card">

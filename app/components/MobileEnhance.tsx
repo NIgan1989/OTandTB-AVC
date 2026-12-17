@@ -35,7 +35,7 @@ function pickFab() {
 /** Таблицы в карточки и прокрутка ряда вкладок к активной. Можно вызывать повторно. */
 function enhance() {
   document.querySelectorAll<HTMLTableElement>("main table").forEach((table) => {
-    if (table.closest(".paper")) return;
+    if (table.closest(".paper") || table.hasAttribute("data-keep")) return;
     const heads = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
     if (heads.length === 0) return;
     table.classList.add("rt");
