@@ -583,9 +583,26 @@ export async function updatePpeAction(_: FormState, fd: FormData): Promise<FormS
   const min = Number(fd.get("minQty") || 0);
   if (!name) return err(u, "required");
   if (!Number.isInteger(min) || min < 0 || min > 100000) return err(u, "ppeBadQty");
-  await q("UPDATE ppe SET name = ?, unit = ?, min_qty = ? WHERE id = ?", [name, unit, min, p.id]);
+  // Необязательный пересчёт в той же форме: если указан фактический остаток, разница уходит в журнал.
+  const rawActual = String(fd.get("actual") ?? "").trim();
+  const actual = Number(rawActual);
+  if (rawActual !== "" && (!Number.isInteger(actual) || actual < 0 || actual > 1000000)) return err(u, "ppeBadQty");
+  const note = str(fd, "note", 300);
+  let recounted = false;
+  await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    await query("UPDATE ppe SET name = ?, unit = ?, min_qty = ? WHERE id = ?", [name, unit, min, p.id]);
+    if (rawActual === "") return;
+    const cur = (await listPpe(u, query)).find((x) => x.id === p.id);
+    const diff = cur ? actual - cur.stock : 0;
+    if (!diff) return;
+    await query("INSERT INTO ppe_move (ppe_id, kind, qty, reason, note, user_id, created_at) VALUES (?,?,?,?,?,?,?)", [
+      p.id, diff > 0 ? "IN" : "WRITEOFF", Math.abs(diff), "RECOUNT", note, u.id, nowKz(),
+    ]);
+    recounted = true;
+  });
   revalidatePath("/", "layout");
-  const to = backTo(fd);
+  const to = backTo(fd, recounted ? "saved=recount" : undefined);
   if (to) redirect(to);
   return { ok: t(u.lang, "saved") };
 }
