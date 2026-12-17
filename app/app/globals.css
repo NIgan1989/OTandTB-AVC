@@ -1619,3 +1619,4 @@ body:has(dialog.modal[open]) { overflow: hidden; }
 }
 /* Список полей внутри той же карточки, под кнопками */
 .kv-list.hero-kv { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.hero-sub-h { margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; display: flex; align-items: center; gap: 8px; }
