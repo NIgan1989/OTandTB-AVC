@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { HardHat, SearchX } from "lucide-react";
 import { Empty, PageHeader, Pager } from "@/components/ui";
 import { fmtDate, t } from "@/lib/i18n";
@@ -38,7 +39,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
             {rows.slice(from, to).map((i) => (
               <li key={i.id}>
                 <div className="sl-name">
-                  <b>{i.recipientName}</b>
+                  {i.workerId ? <Link href={`/workers/${i.workerId}`} className="row-link"><b>{i.recipientName}</b></Link> : <b>{i.recipientName}</b>}
                   <span className="small muted">{i.ppeName} · {i.qty} {i.unit}{many ? ` · ${i.orgName}` : ""}</span>
                   <div className="small muted">{fmtDate(i.createdAt)} · {i.issuedBy}</div>
                 </div>
@@ -61,7 +62,7 @@ export default async function PpeJournalPage({ searchParams }: { searchParams: P
               <tbody>
                 {rows.slice(from, to).map((i) => (
                   <tr key={i.id}>
-                    <td>{i.recipientName}<div className="small muted">{i.recipientPosition}{many ? ` · ${i.orgName}` : ""}</div></td>
+                    <td>{i.workerId ? <Link href={`/workers/${i.workerId}`} className="row-link">{i.recipientName}</Link> : i.recipientName}<div className="small muted">{i.recipientPosition}{many ? ` · ${i.orgName}` : ""}</div></td>
                     <td>{i.ppeName}</td>
                     <td className="num">{i.qty} {i.unit}</td>
                     <td>{fmtDate(i.createdAt)}<div className="small muted">{t(L, "ppeIssuedBy")}: {i.issuedBy}</div></td>

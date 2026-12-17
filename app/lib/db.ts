@@ -174,7 +174,7 @@ CREATE TABLE IF NOT EXISTS ppe (
 CREATE TABLE IF NOT EXISTS ppe_move (
   id SERIAL PRIMARY KEY,
   ppe_id INTEGER NOT NULL REFERENCES ppe(id),
-  kind TEXT NOT NULL CHECK (kind IN ('IN','OUT')),
+  kind TEXT NOT NULL CHECK (kind IN ('IN','OUT','WRITEOFF','LEND','RETURN')),
   qty INTEGER NOT NULL CHECK (qty > 0),
   recipient_name TEXT NOT NULL DEFAULT '',
   recipient_position TEXT NOT NULL DEFAULT '',
@@ -526,6 +526,17 @@ CREATE INDEX IF NOT EXISTS item_company ON item(company_id);
 CREATE INDEX IF NOT EXISTS item_target ON item(target_org_id);
 CREATE INDEX IF NOT EXISTS event_item ON event(item_id);
 CREATE INDEX IF NOT EXISTS photo_item ON photo(item_id);
+ALTER TABLE ppe_move DROP CONSTRAINT IF EXISTS ppe_move_kind_check;
+ALTER TABLE ppe_move ADD CONSTRAINT ppe_move_kind_check CHECK (kind IN ('IN','OUT','WRITEOFF','LEND','RETURN'));
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS doc_no TEXT NOT NULL DEFAULT '';
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS to_org_id INTEGER REFERENCES org(id);
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS date_from TEXT;
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS date_to TEXT;
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS lend_id INTEGER REFERENCES ppe_move(id);
+CREATE INDEX IF NOT EXISTS ppe_move_lend ON ppe_move(lend_id);
+ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS worker_id INTEGER REFERENCES worker(id);
+CREATE INDEX IF NOT EXISTS ppe_move_worker ON ppe_move(worker_id);
 `;
 
 // Категории по структуре нарушений заказчика за III квартал 2026 года.

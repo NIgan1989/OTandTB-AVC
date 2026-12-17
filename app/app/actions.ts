@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listWorkerRefs, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
 import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
@@ -25,7 +25,7 @@ import {
   canWritePermit, canEditPermit, canReturnPermit, canAddAnnex, annexMissing, minCrew, needsAnnex, permitIssueBlockers, permitPaused,
   permitRoleConflict, requiredApprovers, AGREE_STEPS, ANNEX_KINDS, APPROVERS, CONTROL_HOURS, WORK_TYPES,
   PERMIT_FREE_STEPS, PERMIT_STEPS, type AnnexKind, type PermitStep,
-  canUseFeedback, canReviewSignup, BASE_ROLE,
+  canUseFeedback, canReviewSignup, BASE_ROLE, PPE_WRITEOFF_REASONS,
 } from "@/lib/rules";
 import { KG_CATEGORIES, KG_TYPES } from "@/lib/korgau";
 import { SECTIONS, sectionAllowed } from "@/lib/access";
@@ -521,6 +521,19 @@ export async function receivePpeAction(_: FormState, fd: FormData): Promise<Form
   return { ok: t(u.lang, "saved") };
 }
 
+/**
+ * Сотрудник-получатель СИЗ: выбранный в форме или найденный в базе по ФИО.
+ * Так выдача попадает в карточку сотрудника.
+ */
+async function ppeWorker(u: SessionUser, fd: FormData, name: string): Promise<number | null> {
+  const refs = await listWorkerRefs(u);
+  const chosen = Number(fd.get("workerId"));
+  if (chosen && refs.some((w) => w.id === chosen)) return chosen;
+  const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+  const same = refs.filter((w) => norm(w.fullName) === norm(name));
+  return same.length === 1 ? same[0].id : null;
+}
+
 /** Выдача СИЗ работнику под его подпись пальцем. Больше остатка выдать нельзя. */
 export async function issuePpeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
@@ -532,6 +545,7 @@ export async function issuePpeAction(_: FormState, fd: FormData): Promise<FormSt
   if (!name) return err(u, "required");
   const signature = signatureFrom(fd);
   if (!signature) return err(u, "needSignature");
+  const workerId = await ppeWorker(u, fd, name);
   const result = await tx(async (query) => {
     // Блокировка и пересчёт остатка внутри транзакции, чтобы две выдачи подряд не увели склад в минус.
     await query("SELECT pg_advisory_xact_lock(7303)");
@@ -539,14 +553,167 @@ export async function issuePpeAction(_: FormState, fd: FormData): Promise<FormSt
     if (!p) return "noAccess" as const;
     if (qty > p.stock) return "ppeNotEnough" as const;
     await query(
-      "INSERT INTO ppe_move (ppe_id, kind, qty, recipient_name, recipient_position, signature, note, user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      [ppeId, "OUT", qty, name, str(fd, "recipientPosition", 200), signature, str(fd, "note", 300), u.id, nowKz()]
+      "INSERT INTO ppe_move (ppe_id, kind, qty, recipient_name, recipient_position, signature, note, worker_id, user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      [ppeId, "OUT", qty, name, str(fd, "recipientPosition", 200), signature, str(fd, "note", 300), workerId, u.id, nowKz()]
     );
     return null;
   });
   if (result) return err(u, result);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "ppeIssued") };
+}
+
+/** Правка позиции склада: наименование, единица, минимальный остаток. */
+export async function updatePpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const p = (await listPpe(u)).find((x) => x.id === Number(fd.get("id")));
+  if (!p) return err(u, "noAccess");
+  const name = str(fd, "name", 200);
+  const unit = str(fd, "unit", 20) || "шт";
+  const min = Number(fd.get("minQty") || 0);
+  if (!name) return err(u, "required");
+  if (!Number.isInteger(min) || min < 0 || min > 100000) return err(u, "ppeBadQty");
+  await q("UPDATE ppe SET name = ?, unit = ?, min_qty = ? WHERE id = ?", [name, unit, min, p.id]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/** Пересчёт: фактический остаток после инвентаризации. Разница уходит в приход или списание с причиной «пересчёт». */
+export async function recountPpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const id = Number(fd.get("id"));
+  const actual = Number(fd.get("actual"));
+  if (String(fd.get("actual") ?? "") === "" || !Number.isInteger(actual) || actual < 0 || actual > 1000000) return err(u, "ppeBadQty");
+  const note = str(fd, "note", 300);
+  const result = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    const p = (await listPpe(u, query)).find((x) => x.id === id);
+    if (!p) return "noAccess" as const;
+    const diff = actual - p.stock;
+    if (diff === 0) return "ppeSameStock" as const;
+    await query("INSERT INTO ppe_move (ppe_id, kind, qty, reason, note, user_id, created_at) VALUES (?,?,?,?,?,?,?)", [
+      id, diff > 0 ? "IN" : "WRITEOFF", Math.abs(diff), "RECOUNT", note, u.id, nowKz(),
+    ]);
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/**
+ * Удаление позиции со склада. История остаётся в журналах.
+ * Пока что-то у субподрядчиков, удалять нельзя. Остаток списывается с причиной «удаление позиции».
+ */
+export async function deletePpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const id = Number(fd.get("id"));
+  const result = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    const p = (await listPpe(u, query)).find((x) => x.id === id);
+    if (!p) return "noAccess" as const;
+    if (p.lent > 0) return "ppeLentOut" as const;
+    if (p.stock > 0)
+      await query("INSERT INTO ppe_move (ppe_id, kind, qty, reason, note, user_id, created_at) VALUES (?,?,?,?,?,?,?)", [
+        id, "WRITEOFF", p.stock, "DELETE", str(fd, "note", 300), u.id, nowKz(),
+      ]);
+    await query("UPDATE ppe SET active = 0 WHERE id = ?", [id]);
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  redirect("/ppe?deleted=1");
+}
+
+/** Списание: износ, истёк срок, брак, утилизация. Больше остатка списать нельзя. */
+export async function writeOffPpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const ppeId = Number(fd.get("ppeId"));
+  const qty = qtyFrom(fd);
+  const reason = String(fd.get("reason") ?? "");
+  if (!qty) return err(u, "ppeBadQty");
+  if (!(PPE_WRITEOFF_REASONS as readonly string[]).includes(reason)) return err(u, "ppeNeedReason");
+  const note = str(fd, "note", 500);
+  if (reason === "OTHER" && !note) return err(u, "ppeNeedNote");
+  const result = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    const p = (await listPpe(u, query)).find((x) => x.id === ppeId);
+    if (!p) return "noAccess" as const;
+    if (qty > p.stock) return "ppeNotEnough" as const;
+    await query("INSERT INTO ppe_move (ppe_id, kind, qty, reason, doc_no, note, user_id, created_at) VALUES (?,?,?,?,?,?,?,?)", [
+      ppeId, "WRITEOFF", qty, reason, str(fd, "docNo", 100), note, u.id, nowKz(),
+    ]);
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "ppeWrittenOff") };
+}
+
+/** Передача СИЗ субподрядчику во временное пользование: кому, сколько, на какой срок, для чего. */
+export async function lendPpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const ppeId = Number(fd.get("ppeId"));
+  const qty = qtyFrom(fd);
+  const name = str(fd, "recipientName", 200);
+  const from = String(fd.get("dateFrom") ?? "");
+  const to = String(fd.get("dateTo") ?? "");
+  const note = str(fd, "note", 1000);
+  if (!qty) return err(u, "ppeBadQty");
+  if (!name || !note) return err(u, "required");
+  if (!isDay(from) || !isDay(to)) return err(u, "ppeNeedPeriod");
+  if (to < from) return err(u, "ppeBadPeriod");
+  const toOrg = await getOrg(Number(fd.get("toOrgId")));
+  if (!toOrg || !toOrg.active) return err(u, "required");
+  const signature = signatureFrom(fd);
+  const workerId = await ppeWorker(u, fd, name);
+  const result = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    const p = (await listPpe(u, query)).find((x) => x.id === ppeId);
+    if (!p) return "noAccess" as const;
+    if (p.orgId === toOrg.id) return "ppeSameOrg" as const;
+    if (qty > p.stock) return "ppeNotEnough" as const;
+    await query(
+      `INSERT INTO ppe_move (ppe_id, kind, qty, recipient_name, recipient_position, signature, note, to_org_id, date_from, date_to, worker_id, user_id, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [ppeId, "LEND", qty, name, str(fd, "recipientPosition", 200), signature, note, toOrg.id, from, to, workerId, u.id, nowKz()]
+    );
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "ppeLent") };
+}
+
+/** Возврат переданного: можно частями, но не больше, чем осталось у субподрядчика. */
+export async function returnPpeAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const lendId = Number(fd.get("lendId"));
+  const qty = qtyFrom(fd);
+  if (!qty) return err(u, "ppeBadQty");
+  const result = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    const [m] = await query<{ ppe_id: number; qty: number; back: number }>(
+      `SELECT m.ppe_id, m.qty, COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS back
+       FROM ppe_move m WHERE m.id = ? AND m.kind = 'LEND'`,
+      [lendId]
+    );
+    if (!m || !(await listPpe(u, query, true)).some((x) => x.id === m.ppe_id)) return "noAccess" as const;
+    if (qty > m.qty - m.back) return "ppeReturnTooMuch" as const;
+    await query("INSERT INTO ppe_move (ppe_id, kind, qty, note, lend_id, user_id, created_at) VALUES (?,?,?,?,?,?,?)", [
+      m.ppe_id, "RETURN", qty, str(fd, "note", 300), lendId, u.id, nowKz(),
+    ]);
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "ppeReturned") };
 }
 
 // ---------- Справочники ----------

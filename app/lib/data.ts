@@ -351,21 +351,29 @@ export interface PpeRow {
   name: string;
   unit: string;
   minQty: number;
+  active: boolean;
   received: number;
   issued: number;
+  writtenOff: number;
+  /** Сейчас у субподрядчиков: передано минус возвращено. */
+  lent: number;
   stock: number;
   low: boolean;
 }
 
-/** Остатки СИЗ по организациям, доступным пользователю. Внутри транзакции передаётся её запрос. */
-export async function listPpe(a: Actor, query: Q = q): Promise<PpeRow[]> {
+/**
+ * Остатки СИЗ по организациям, доступным пользователю. Внутри транзакции передаётся её запрос.
+ * Остаток = приход + возврат − выдача − списание − передача.
+ * withArchived: вместе с удалёнными позициями, чтобы журналы не теряли их историю.
+ */
+export async function listPpe(a: Actor, query: Q = q, withArchived = false): Promise<PpeRow[]> {
   const orgRows = await query<{ id: number; kind: OrgKind; parent_id: number | null }>("SELECT id, kind, parent_id FROM org");
   const orgs = new Map(orgRows.map((o) => [o.id, { id: o.id, kind: o.kind, parentId: o.parent_id ?? null }]));
+  const sum = (kind: string) => `COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = '${kind}'), 0)::int`;
   const rows = await query(
-    `SELECT p.*, o.name AS org_name,
-            COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = 'IN'), 0)::int AS received,
-            COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = 'OUT'), 0)::int AS issued
-     FROM ppe p JOIN org o ON o.id = p.org_id WHERE p.active = 1 ORDER BY o.name, p.name`
+    `SELECT p.*, o.name AS org_name, ${sum("IN")} AS received, ${sum("OUT")} AS issued, ${sum("WRITEOFF")} AS written_off,
+            ${sum("LEND")} AS lent_total, ${sum("RETURN")} AS returned
+     FROM ppe p JOIN org o ON o.id = p.org_id ${withArchived ? "" : "WHERE p.active = 1"} ORDER BY o.name, p.name`
   );
   return rows
     .filter((r) => {
@@ -373,7 +381,9 @@ export async function listPpe(a: Actor, query: Q = q): Promise<PpeRow[]> {
       return !!o && canManagePpe(a, o);
     })
     .map((r) => {
-      const stock = (r.received as number) - (r.issued as number);
+      const n = (k: string) => r[k] as number;
+      const lent = n("lent_total") - n("returned");
+      const stock = n("received") + n("returned") - n("issued") - n("written_off") - n("lent_total");
       return {
         id: r.id as number,
         orgId: r.org_id as number,
@@ -381,16 +391,22 @@ export async function listPpe(a: Actor, query: Q = q): Promise<PpeRow[]> {
         name: r.name as string,
         unit: r.unit as string,
         minQty: r.min_qty as number,
-        received: r.received as number,
-        issued: r.issued as number,
+        active: !!r.active,
+        received: n("received"),
+        issued: n("issued"),
+        writtenOff: n("written_off"),
+        lent,
         stock,
         low: stock <= (r.min_qty as number),
       };
     });
 }
 
-export interface PpeIssue {
+export type PpeMoveKind = "IN" | "OUT" | "WRITEOFF" | "LEND" | "RETURN";
+
+export interface PpeMove {
   id: number;
+  kind: PpeMoveKind;
   ppeId: number;
   ppeName: string;
   unit: string;
@@ -400,16 +416,34 @@ export interface PpeIssue {
   recipientPosition: string;
   signature: string | null;
   note: string;
+  reason: string;
+  docNo: string;
+  toOrgId: number | null;
+  toOrgName: string;
+  dateFrom: string | null;
+  dateTo: string | null;
+  lendId: number | null;
+  workerId: number | null;
+  /** Для передачи: сколько уже вернули. */
+  returned: number;
   issuedBy: string;
   createdAt: string;
 }
+export type PpeIssue = PpeMove;
 
-/** Кому и что выдано, только по складам, доступным пользователю. */
-export async function listPpeIssues(ppe: PpeRow[]): Promise<PpeIssue[]> {
+/** Движения по складам, доступным пользователю, новые сверху. kinds пустой, значит все виды. */
+export async function listPpeMoves(ppe: PpeRow[], kinds: PpeMoveKind[] = [], ppeId?: number): Promise<PpeMove[]> {
   const allowed = new Map(ppe.map((p) => [p.id, p]));
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (kinds.length) where.push(`m.kind IN (${kinds.map(() => "?").join(",")})`), args.push(...kinds);
+  if (ppeId) where.push("m.ppe_id = ?"), args.push(ppeId);
   const rows = await q(
-    `SELECT m.*, u.name AS user_name FROM ppe_move m JOIN users u ON u.id = m.user_id
-     WHERE m.kind = 'OUT' ORDER BY m.id DESC`
+    `SELECT m.*, u.name AS user_name, o.name AS to_org_name,
+            COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS returned_qty
+     FROM ppe_move m JOIN users u ON u.id = m.user_id LEFT JOIN org o ON o.id = m.to_org_id
+     ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY m.id DESC`,
+    args
   );
   return rows
     .filter((r) => allowed.has(r.ppe_id as number))
@@ -417,6 +451,7 @@ export async function listPpeIssues(ppe: PpeRow[]): Promise<PpeIssue[]> {
       const p = allowed.get(r.ppe_id as number)!;
       return {
         id: r.id as number,
+        kind: r.kind as PpeMoveKind,
         ppeId: p.id,
         ppeName: p.name,
         unit: p.unit,
@@ -426,11 +461,23 @@ export async function listPpeIssues(ppe: PpeRow[]): Promise<PpeIssue[]> {
         recipientPosition: r.recipient_position as string,
         signature: (r.signature as string | null) ?? null,
         note: r.note as string,
+        reason: (r.reason as string) ?? "",
+        docNo: (r.doc_no as string) ?? "",
+        toOrgId: (r.to_org_id as number | null) ?? null,
+        toOrgName: (r.to_org_name as string | null) ?? "",
+        dateFrom: (r.date_from as string | null) ?? null,
+        dateTo: (r.date_to as string | null) ?? null,
+        lendId: (r.lend_id as number | null) ?? null,
+        workerId: (r.worker_id as number | null) ?? null,
+        returned: r.returned_qty as number,
         issuedBy: r.user_name as string,
         createdAt: r.created_at as string,
       };
     });
 }
+
+/** Кому и что выдано, только по складам, доступным пользователю. */
+export const listPpeIssues = (ppe: PpeRow[]) => listPpeMoves(ppe, ["OUT"]);
 
 // ---------- Акт о нарушении ----------
 
@@ -949,6 +996,60 @@ export interface Worker {
   state: CertState;
   /** Парамедик с действующим документом о первой помощи. */
   paramedicOk: boolean;
+}
+
+export interface WorkerRef { id: number; fullName: string; position: string; orgId: number; orgName: string }
+
+/** Короткий список сотрудников для выбора получателя СИЗ: только те, кого пользователь вправе вести. */
+export async function listWorkerRefs(a: Actor): Promise<WorkerRef[]> {
+  const rows = await q(
+    `SELECT w.id, w.full_name, w.position, w.org_id, o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
+     FROM worker w JOIN org o ON o.id = w.org_id WHERE w.active = 1 ORDER BY w.full_name`
+  );
+  return rows
+    .filter((r) => canManageWorkers(a, { id: r.org_id as number, kind: r.org_kind as OrgKind, parentId: (r.org_parent_id as number | null) ?? null }))
+    .map((r) => ({ id: r.id as number, fullName: r.full_name as string, position: r.position as string, orgId: r.org_id as number, orgName: r.org_name as string }));
+}
+
+export interface WorkerPpe {
+  id: number;
+  kind: "OUT" | "LEND";
+  ppeName: string;
+  unit: string;
+  qty: number;
+  returned: number;
+  dateTo: string | null;
+  issuedBy: string;
+  createdAt: string;
+  signature: string | null;
+}
+
+/**
+ * СИЗ сотрудника: выдачи и передачи, где он выбран получателем.
+ * Старые записи без привязки находятся по совпадению ФИО.
+ */
+export async function listWorkerPpe(w: { id: number; fullName: string }): Promise<WorkerPpe[]> {
+  const rows = await q(
+    `SELECT m.id, m.kind, m.qty, m.date_to, m.created_at, m.signature, m.recipient_name, m.worker_id, p.name, p.unit, u.name AS user_name,
+            COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS returned
+     FROM ppe_move m JOIN ppe p ON p.id = m.ppe_id JOIN users u ON u.id = m.user_id
+     WHERE m.kind IN ('OUT','LEND') AND (m.worker_id = ? OR m.worker_id IS NULL) ORDER BY m.id DESC`,
+    [w.id]
+  );
+  return rows
+    .filter((r) => r.worker_id === w.id || sameName(r.recipient_name as string, w.fullName))
+    .map((r) => ({
+      id: r.id as number,
+      kind: r.kind as "OUT" | "LEND",
+      ppeName: r.name as string,
+      unit: r.unit as string,
+      qty: r.qty as number,
+      returned: r.returned as number,
+      dateTo: (r.date_to as string | null) ?? null,
+      issuedBy: r.user_name as string,
+      createdAt: r.created_at as string,
+      signature: (r.signature as string | null) ?? null,
+    }));
 }
 
 /** Сотрудники организаций, которые пользователь вправе вести. */
