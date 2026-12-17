@@ -5,6 +5,7 @@ import { createPermitAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { FileDrop } from "@/components/FileDrop";
 import { FormSteps } from "@/components/FormSteps";
+import { PersonFields } from "@/components/PersonFields";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getPermit, getPermitParts, listOrgs, listPeopleNames, listPermits } from "@/lib/data";
@@ -45,16 +46,8 @@ export default async function NewPermitPage({ searchParams }: { searchParams: Pr
     <fieldset className="pperson">
       <legend>{n}. {title}</legend>
       {hint && <p className="hint">{hint}</p>}
-      <div className="grid2">
-        <label className="field">
-          <span>{t(L, "permFio")}</span>
-          <input type="text" name={`${role}Name`} list="permit-people" required maxLength={200} defaultValue={name} autoComplete="off" />
-        </label>
-        <label className="field">
-          <span>{posLabel}</span>
-          <input type="text" name={posKey} maxLength={400} defaultValue={pos} />
-        </label>
-      </div>
+      <PersonFields people={people} nameField={`${role}Name`} posField={posKey} nameLabel={t(L, "permFio")} posLabel={posLabel}
+        name={name} pos={pos} withOrg={role === "producer"} />
     </fieldset>
   );
 

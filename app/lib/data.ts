@@ -779,9 +779,14 @@ export async function listPermitSteps(): Promise<Map<number, Set<PermitStep>>> {
 }
 
 /** Имена пользователей для подсказок в полях участников наряда. */
-export async function listPeopleNames(): Promise<{ name: string; position: string }[]> {
-  const rows = await q("SELECT DISTINCT name, position FROM users WHERE active = 1 ORDER BY name");
-  return rows.map((r) => ({ name: r.name as string, position: r.position as string }));
+/** Зарегистрированные пользователи: Ф.И.О., должность из регистрации и организация — для подстановки в наряд. */
+export async function listPeopleNames(): Promise<{ name: string; position: string; org: string }[]> {
+  const rows = await q(
+    `SELECT DISTINCT u.name, u.position, COALESCE(o.name, '') AS org
+       FROM users u LEFT JOIN org o ON o.id = u.org_id
+      WHERE u.active = 1 ORDER BY u.name`
+  );
+  return rows.map((r) => ({ name: r.name as string, position: r.position as string, org: r.org as string }));
 }
 
 // ---------- Личная карточка ----------
