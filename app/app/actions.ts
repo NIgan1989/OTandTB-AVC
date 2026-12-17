@@ -510,13 +510,20 @@ export async function addPpeAction(_: FormState, fd: FormData): Promise<FormStat
 export async function receivePpeAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
-  const p = (await listPpe(u)).find((x) => x.id === Number(fd.get("ppeId")));
-  if (!p) return err(u, "noAccess");
   const qty = qtyFrom(fd);
   if (!qty) return err(u, "ppeBadQty");
-  await q("INSERT INTO ppe_move (ppe_id, kind, qty, note, user_id, created_at) VALUES (?,?,?,?,?,?)", [
-    p.id, "IN", qty, str(fd, "note", 300), u.id, nowKz(),
-  ]);
+  const ppeId = Number(fd.get("ppeId"));
+  // Та же блокировка, что у удаления и пересчёта: приход не проскочит в уже удаляемую позицию.
+  const result = await tx(async (query) => {
+    await query("SELECT pg_advisory_xact_lock(7303)");
+    const p = (await listPpe(u, query)).find((x) => x.id === ppeId);
+    if (!p) return "noAccess" as const;
+    await query("INSERT INTO ppe_move (ppe_id, kind, qty, note, user_id, created_at) VALUES (?,?,?,?,?,?)", [
+      p.id, "IN", qty, str(fd, "note", 300), u.id, nowKz(),
+    ]);
+    return null;
+  });
+  if (result) return err(u, result);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "saved") };
 }
