@@ -1026,15 +1026,19 @@ export interface WorkerPpe {
 
 /**
  * СИЗ сотрудника: выдачи и передачи, где он выбран получателем.
- * Старые записи без привязки находятся по совпадению ФИО.
+ * Старые записи без привязки находятся по совпадению ФИО, но только в его организации:
+ * склад его организации или её головной компании, либо передача его организации.
  */
-export async function listWorkerPpe(w: { id: number; fullName: string }): Promise<WorkerPpe[]> {
+export async function listWorkerPpe(w: { id: number; fullName: string; orgId: number; orgParentId: number | null }): Promise<WorkerPpe[]> {
   const rows = await q(
     `SELECT m.id, m.kind, m.qty, m.date_to, m.created_at, m.signature, m.recipient_name, m.worker_id, p.name, p.unit, u.name AS user_name,
             COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS returned
      FROM ppe_move m JOIN ppe p ON p.id = m.ppe_id JOIN users u ON u.id = m.user_id
-     WHERE m.kind IN ('OUT','LEND') AND (m.worker_id = ? OR m.worker_id IS NULL) ORDER BY m.id DESC`,
-    [w.id]
+     WHERE m.kind IN ('OUT','LEND')
+       AND (m.worker_id = ? OR (m.worker_id IS NULL AND (
+            (m.kind = 'OUT' AND p.org_id IN (?, ?)) OR (m.kind = 'LEND' AND m.to_org_id = ?))))
+     ORDER BY m.id DESC`,
+    [w.id, w.orgId, w.orgParentId ?? w.orgId, w.orgId]
   );
   return rows
     .filter((r) => r.worker_id === w.id || sameName(r.recipient_name as string, w.fullName))
