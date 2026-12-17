@@ -285,6 +285,15 @@ test("наряд на организацию: своя, а компания гр
 
 test("видимость нарядов", () => {
   assert.equal(canSeePermit(subMgr, permit({})), true);
+  // Своя история: руководитель видит свои наряды и те, где он участник; ТБ и администратор видят все.
+  const mgrAvc = actor({ id: 8, role: "MANAGER", name: "Иванов Иван" });
+  assert.equal(canSeePermit(mgrAvc, permit({ orgId: 1, createdBy: 3 })), false);
+  assert.equal(canSeePermit(mgrAvc, permit({ orgId: 1, createdBy: 3, people: ["иванов  иван"] })), true);
+  assert.equal(canSeePermit(mgrAvc, permit({ orgId: 1, createdBy: 8 })), true);
+  assert.equal(canSeePermit(mgrAvc, permit({ orgId: 20, companyId: 2, createdBy: 3, people: ["Иванов Иван"] })), false);
+  assert.equal(canSeePermit(subMgr, permit({ createdBy: 3 })), false);
+  assert.equal(canSeePermit(actor({ id: 9, role: "SUB_TB", orgId: 10, orgKind: "SUBCONTRACTOR", orgParentId: 1 }), permit({ createdBy: 3 })), true);
+  assert.equal(canSeePermit(admin, permit({ orgId: 99, createdBy: 3 })), true);
   assert.equal(canSeePermit(otherSub, permit({})), false);
   assert.equal(canSeePermit(tbAvc, permit({})), true);
   assert.equal(canSeePermit(tbEon, permit({})), false);
