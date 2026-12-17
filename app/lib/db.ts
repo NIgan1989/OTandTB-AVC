@@ -254,6 +254,24 @@ CREATE TABLE IF NOT EXISTS permit (
 );
 CREATE INDEX IF NOT EXISTS permit_org ON permit(org_id);
 CREATE INDEX IF NOT EXISTS permit_company ON permit(company_id);
+CREATE TABLE IF NOT EXISTS permit_template (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  org_id INTEGER NOT NULL REFERENCES org(id),
+  producer_name TEXT NOT NULL DEFAULT '',
+  producer_info TEXT NOT NULL DEFAULT '',
+  admitter_name TEXT NOT NULL DEFAULT '',
+  admitter_position TEXT NOT NULL DEFAULT '',
+  manager_name TEXT NOT NULL DEFAULT '',
+  manager_position TEXT NOT NULL DEFAULT '',
+  issuer_name TEXT NOT NULL DEFAULT '',
+  issuer_position TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS permit_template_owner ON permit_template(owner_id);
 CREATE TABLE IF NOT EXISTS permit_sign (
   id SERIAL PRIMARY KEY,
   permit_id INTEGER NOT NULL REFERENCES permit(id),
