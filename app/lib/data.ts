@@ -957,15 +957,20 @@ export async function overdueItems(): Promise<Item[]> {
 export interface TgUser extends Actor {
   name: string;
   lang: "ru" | "kk";
-  chatId: string;
+  /** Чат Telegram, если пользователь подключил бота. */
+  chatId: string | null;
+  /** Включены ли пуш-уведомления хотя бы на одном устройстве. */
+  push: boolean;
 }
 
-/** Активные пользователи, подключившие Telegram. */
+/** Активные пользователи, которым можно что-то отправить: подключившие Telegram или включившие пуш-уведомления. */
 export async function telegramUsers(): Promise<TgUser[]> {
   const rows = await q(
-    `SELECT u.id, u.name, u.role, u.org_id, u.lang, u.group_wide, u.tg_chat_id, o.kind AS org_kind, o.parent_id AS org_parent_id
+    `SELECT u.id, u.name, u.role, u.org_id, u.lang, u.group_wide, u.tg_chat_id, o.kind AS org_kind, o.parent_id AS org_parent_id,
+            EXISTS (SELECT 1 FROM push_sub p WHERE p.user_id = u.id) AS push
      FROM users u JOIN org o ON o.id = u.org_id
-     WHERE u.active = 1 AND o.active = 1 AND u.tg_chat_id IS NOT NULL`
+     WHERE u.active = 1 AND u.removed = 0 AND o.active = 1
+       AND (u.tg_chat_id IS NOT NULL OR EXISTS (SELECT 1 FROM push_sub p WHERE p.user_id = u.id))`
   );
   return rows.map((r) => ({
     id: r.id as number,
@@ -976,7 +981,8 @@ export async function telegramUsers(): Promise<TgUser[]> {
     orgParentId: (r.org_parent_id as number | null) ?? null,
     groupWide: !!r.group_wide,
     lang: r.lang === "kk" ? "kk" : "ru",
-    chatId: r.tg_chat_id as string,
+    chatId: (r.tg_chat_id as string | null) ?? null,
+    push: !!r.push,
   }));
 }
 // ---------- Реестр сотрудников ----------
@@ -1120,7 +1126,7 @@ export async function listWorkerPpe(w: { id: number; fullName: string; orgId: nu
 
 /** Сотрудники организаций, которые пользователь вправе вести. */
 export async function listWorkers(a: Actor, opts: { includeInactive?: boolean; id?: number } = {}): Promise<Worker[]> {
-  const where = [opts.includeInactive || opts.id ? "1=1" : "w.active = 1"];
+  const where = ["w.removed = 0", opts.includeInactive || opts.id ? "1=1" : "w.active = 1"];
   const params: unknown[] = [];
   if (opts.id) { where.push("w.id = ?"); params.push(opts.id); }
   const rows = await q(

@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { getSetting, setSetting, todayKz } from "./db";
-import { itemForNotify, overdueItems, telegramUsers, type Item } from "./data";
+import { itemForNotify, overdueItems, telegramUsers, type Item, type TgUser } from "./data";
+import { pushToUser, type PushMessage } from "./push";
 import { fmtDate, type Lang } from "./i18n";
 import { shouldNotify, shouldRemindOverdue, type NotifyEvent } from "./rules";
 
-// Уведомления через бота Telegram. Без TELEGRAM_BOT_TOKEN всё молча отключено.
+// Уведомления через бота Telegram и пуш-уведомления. Без TELEGRAM_BOT_TOKEN Telegram молча отключён, пуши работают всегда.
 // Пользователь подключает бота сам в профиле: ссылка t.me/<бот>?start=<код> привязывает его чат к учётной записи.
 
 const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
@@ -89,9 +90,32 @@ function itemLines(it: Item, lang: Lang): string[] {
   return lines;
 }
 
+/** Отправить пользователю сообщение всеми способами, которые он включил: в Telegram и пушем на устройства. */
+export async function deliver(u: TgUser, html: string | string[], push: PushMessage): Promise<boolean> {
+  let tg = false;
+  if (u.chatId && telegramEnabled()) {
+    tg = true;
+    for (const part of Array.isArray(html) ? html : [html]) tg = (await sendMessage(u.chatId, part)) && tg;
+  }
+  const pushed = u.push ? (await pushToUser(u.id, push)) > 0 : false;
+  return tg || pushed;
+}
+
+/** Короткий текст уведомления по записи для пуша: номер, категория, организация и срок. */
+function itemPush(it: Item, lang: Lang, head: string, comment: string): PushMessage {
+  const cat = lang === "kk" && it.categoryKk ? it.categoryKk : it.categoryRu;
+  const due = it.due ? ` · ${lang === "kk" ? "мерзімі" : "срок"} ${it.immediate ? (lang === "kk" ? "дереу" : "немедленно") : fmtDate(it.due)}` : "";
+  const text = comment || it.description;
+  return {
+    title: head.replace(/^\S+\s/u, ""),
+    body: `${it.number ?? `№ ${it.id}`} · ${cat} · ${it.targetOrgName}${due}\n${text.length > 140 ? text.slice(0, 140) + "…" : text}`,
+    url: `/items/${it.id}`,
+    tag: `item-${it.id}`,
+  };
+}
+
 /** Разослать уведомление о шаге по записи всем, кого он касается. Ошибки только пишутся в журнал. */
 export async function notifyItem(itemId: number, event: NotifyEvent, actorId: number, comment = ""): Promise<void> {
-  if (!telegramEnabled()) return;
   const it = await itemForNotify(itemId);
   if (!it) return;
   const users = (await telegramUsers()).filter((u) => shouldNotify(u, it, event, actorId));
@@ -99,7 +123,7 @@ export async function notifyItem(itemId: number, event: NotifyEvent, actorId: nu
     users.map((u) => {
       const lines = [HEAD[event][u.lang], "", ...itemLines(it, u.lang)];
       if (comment) lines.splice(2, 0, `<i>${esc(comment.slice(0, 500))}</i>`, "");
-      return sendMessage(u.chatId, lines.join("\n"));
+      return deliver(u, lines.join("\n"), itemPush(it, u.lang, HEAD[event][u.lang], comment));
     })
   );
 }
@@ -118,7 +142,6 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
  */
 export async function remindOverdue(force = false): Promise<{ sent: number; failed: number; items: number }> {
   const today = todayKz();
-  if (!telegramEnabled()) return { sent: 0, failed: 0, items: 0 };
   const saved = JSON.parse(await getSetting("overdue_reminded", "{}")) as { date?: string; users?: number[] };
   const done = new Set(!force && saved.date === today ? saved.users ?? [] : []);
   const items = await overdueItems();
@@ -131,8 +154,13 @@ export async function remindOverdue(force = false): Promise<{ sent: number; fail
     if (done.has(u.id)) continue;
     const mine = items.filter((it) => shouldRemindOverdue(u, it, daysBetween(it.due!, today), escalate));
     if (mine.length === 0) continue;
-    let ok = true;
-    for (const part of overdueMessages(u, mine, today)) ok = (await sendMessage(u.chatId, part)) && ok;
+    const kk = u.lang === "kk";
+    const ok = await deliver(u, overdueMessages(u, mine, today), {
+      title: kk ? `Мерзімі өткен нұсқамалар: ${mine.length}` : `Просроченные предписания: ${mine.length}`,
+      body: mine.slice(0, 3).map((it) => `${it.number ?? `№ ${it.id}`} · ${it.targetOrgName}`).join("\n") + (mine.length > 3 ? "\n…" : ""),
+      url: "/?tab=overdue",
+      tag: "overdue",
+    });
     if (ok) {
       sent++;
       done.add(u.id);
@@ -175,7 +203,6 @@ const NEWS_HEAD: Record<"NEWS" | "ALERT", Record<Lang, string>> = {
 
 /** Рассылка публикации всем, кто подключил бота, кроме автора. */
 export async function broadcastNews(n: { id: number; kind: "NEWS" | "ALERT"; title: string; body: string; authorId: number }): Promise<number> {
-  if (!telegramEnabled()) return 0;
   const users = (await telegramUsers()).filter((u) => u.id !== n.authorId);
   const base = appUrl();
   const body = n.body.length > 900 ? n.body.slice(0, 900) + "…" : n.body;
@@ -184,7 +211,12 @@ export async function broadcastNews(n: { id: number; kind: "NEWS" | "ALERT"; tit
       const lines = [NEWS_HEAD[n.kind][u.lang], "", `<b>${esc(n.title)}</b>`];
       if (body) lines.push(esc(body));
       if (base) lines.push("", `${base}/news?id=${n.id}#n${n.id}`);
-      return sendMessage(u.chatId, lines.join("\n"));
+      return deliver(u, lines.join("\n"), {
+        title: `${NEWS_HEAD[n.kind][u.lang].replace(/^\S+\s/u, "")}: ${n.title}`.slice(0, 120),
+        body: body.slice(0, 200),
+        url: `/news?id=${n.id}#n${n.id}`,
+        tag: `news-${n.id}`,
+      });
     })
   );
   return sent.filter(Boolean).length;

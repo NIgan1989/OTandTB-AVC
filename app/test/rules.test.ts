@@ -404,3 +404,16 @@ test("lendState: на руках, просрочено, возвращено", (
   assert.equal(lendState({ qty: 5, returned: 5, dateTo: "2026-12-01" }, today), "RETURNED");
   assert.equal(lendState({ qty: 5, returned: 0, dateTo: today }, today), "OPEN");
 });
+
+import { attendanceMarkers } from "../lib/rules.ts";
+
+test("напоминание об отметке выхода: свои руководители подрядчика, иначе ТБ компании группы", () => {
+  const sub = { id: 20, kind: "SUBCONTRACTOR" as const, parentId: 10 };
+  const tb = { id: 1, role: "TB" as const, orgId: 10, orgKind: "GROUP_COMPANY" as const, orgParentId: null, groupWide: false };
+  const admin = { id: 2, role: "ADMIN" as const, orgId: 10, orgKind: "GROUP_COMPANY" as const, orgParentId: null, groupWide: true };
+  const boss = { id: 3, role: "MANAGER" as const, orgId: 20, orgKind: "SUBCONTRACTOR" as const, orgParentId: 10, groupWide: false };
+  const worker = { id: 4, role: "STAFF" as const, orgId: 20, orgKind: "SUBCONTRACTOR" as const, orgParentId: 10, groupWide: false };
+  const otherTb = { id: 5, role: "TB" as const, orgId: 11, orgKind: "GROUP_COMPANY" as const, orgParentId: null, groupWide: false };
+  assert.deepEqual(attendanceMarkers(sub, [tb, admin, boss, worker, otherTb]).map((u) => u.id), [3]);
+  assert.deepEqual(attendanceMarkers(sub, [tb, admin, worker, otherTb]).map((u) => u.id), [1]);
+});

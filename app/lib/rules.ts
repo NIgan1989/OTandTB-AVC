@@ -546,6 +546,17 @@ export function shouldRemindOverdue(a: Actor, it: ItemRef, daysOverdue: number, 
 /** Список сотрудников организации ведут её руководители и ТБ, а также ТБ и руководители компании группы над ней. */
 export const canManageWorkers = (a: Actor, org: OrgRef) => canConductBriefing(a, org);
 
+/**
+ * Кому напоминать отметить выход за организацию: её собственным руководителям и ТБ,
+ * а если своих нет (подрядчика ведёт компания группы), руководителям и ТБ компании группы над ней.
+ * Администраторам не напоминаем.
+ */
+export function attendanceMarkers<A extends Actor>(org: OrgRef, users: A[]): A[] {
+  const can = users.filter((u) => u.role !== "ADMIN" && canManageWorkers(u, org));
+  const own = can.filter((u) => u.orgId === org.id);
+  return own.length > 0 ? own : can;
+}
+
 export type CertState = "OK" | "SOON" | "EXPIRED" | "MISSING";
 /** Чем хуже состояние, тем больше число. */
 export const CERT_RANK: Record<CertState, number> = { OK: 0, SOON: 1, EXPIRED: 2, MISSING: 3 };

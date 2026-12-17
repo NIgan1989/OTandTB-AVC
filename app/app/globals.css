@@ -1353,3 +1353,42 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .paper-export article.paper { width: 794px !important; max-width: none !important; overflow: visible !important; box-shadow: none !important; }
 .paper-export article.paper .scroll, .paper-export article.paper div { overflow: visible !important; }
 .paper-export article.paper table { min-width: 0 !important; width: 100% !important; font-size: 11px !important; }
+
+/* Пуш-уведомления: предложение включить на «Задачах» и карточка в профиле. */
+.push-banner { position: relative; display: flex; align-items: center; gap: 14px; padding-right: 44px; }
+.push-ico { flex: none; width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: var(--brand-soft); color: var(--brand); }
+.push-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.push-txt > span { font-size: 13px; color: var(--muted); }
+.push-x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.push-x:hover { background: var(--brand-soft); color: var(--ink); }
+.push-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--ink); }
+.push-steps li { display: flex; align-items: center; gap: 8px; }
+.push-steps svg { flex: none; color: var(--brand); }
+.push-card h2 svg { color: var(--brand); }
+@media (max-width: 640px) {
+  .push-banner { flex-wrap: wrap; }
+  .push-banner > .btn { flex: 1 0 100%; min-height: 44px; }
+}
+
+/* Выход сегодня на «Задачах»: каждая организация с кнопкой «как в прошлый раз». */
+.quick-mark .qm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.quick-mark .qm-head svg { color: var(--red); flex: none; }
+.quick-mark ul { list-style: none; margin: 0 0 4px; padding: 0; }
+.quick-mark li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.quick-mark li:first-child { border-top: 0; }
+.qm-org { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.qm-org b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qm-acts { display: flex; gap: 8px; flex: none; }
+.qm-acts form { margin: 0; }
+@media (max-width: 640px) {
+  .quick-mark li { flex-wrap: wrap; }
+  .qm-acts { flex: 1 0 100%; }
+  .qm-acts > form { flex: 2; }
+  .qm-acts > a { flex: 1; }
+  .qm-acts .btn { white-space: nowrap; }
+  .qm-acts .btn { width: 100%; min-height: 44px; justify-content: center; }
+}
+.ok-banner > svg:first-child { color: var(--green); }
+.prefill-note { display: flex; align-items: center; gap: 8px; background: var(--brand-soft); color: var(--ink); margin: 0 0 12px; }
+.prefill-note svg { color: var(--brand); flex: none; }
+.danger-zone > summary:has(svg) { display: flex; align-items: center; gap: 6px; cursor: pointer; }

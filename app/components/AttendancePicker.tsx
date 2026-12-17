@@ -14,12 +14,14 @@ interface W { id: number; name: string; position: string }
  * «выбрать всех», «как в прошлый раз», список по 10 строк и закреплённая снизу кнопка сохранения.
  */
 export function AttendancePicker({
-  orgId, day, workers, initial, prev, prevLabel, lang: L,
+  orgId, day, workers, initial, prefilled = false, prev, prevLabel, lang: L,
 }: {
   orgId: number;
   day: string;
   workers: W[];
   initial: number[];
+  /** Выбор заполнен по прошлому дню и ещё не сохранён. */
+  prefilled?: boolean;
   prev: number[];
   prevLabel: string;
   lang: Lang;
@@ -29,7 +31,7 @@ export function AttendancePicker({
   const [tab, setTab] = useState<"all" | "on" | "off">("all");
   const [page, setPage] = useState(1);
   const [state, dispatch, pending] = useActionState(saveAttendanceAction, null);
-  const [savedSig, setSavedSig] = useState(() => [...initial].sort().join(","));
+  const [savedSig, setSavedSig] = useState(() => (prefilled ? "-" : [...initial].sort().join(",")));
   const sig = [...sel].sort().join(",");
   const dirty = sig !== savedSig;
   const submitted = useRef("");
@@ -73,6 +75,11 @@ export function AttendancePicker({
         startTransition(() => dispatch(fd));
       }}
     >
+      {prefilled && dirty && (
+        <p className="msg prefill-note" role="status">
+          <History size={16} aria-hidden /> {t(L, "calPrefilled").replace("{d}", prevLabel)}
+        </p>
+      )}
       <section className="card flush picker">
         <div className="picker-top">
           <label className="search">

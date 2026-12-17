@@ -6,7 +6,7 @@ import { FilterSelect } from "@/components/FilterSelect";
 import { ExcelSample } from "@/components/ExcelSample";
 import { Empty, PageHeader } from "@/components/ui";
 import { sectionAllowed } from "@/lib/access";
-import { addDays, dayTitle, EDIT_BACK_DAYS, isDay, lastMarkedDay, markedIds } from "@/lib/attendance";
+import { addDays, dayTitle, EDIT_BACK_DAYS, isDay, isMarked, lastMarkedDay, markedIds } from "@/lib/attendance";
 import { requireUser } from "@/lib/auth";
 import { listOrgs, listProfessions } from "@/lib/data";
 import { q, todayKz } from "@/lib/db";
@@ -35,6 +35,9 @@ export default async function MarkPage({ searchParams }: { searchParams: Promise
   const marked = await markedIds(org.id, day);
   const prevDay = await lastMarkedDay(org.id, day);
   const prev = prevDay ? await markedIds(org.id, prevDay) : [];
+  // День ещё не отмечен: сразу выбраны те, кто вышел в прошлый раз. Обычно остаётся только нажать «Сохранить».
+  const dayDone = await isMarked(org.id, day);
+  const prefill = !dayDone && prev.length > 0;
   const yesterday = addDays(today, -1);
   const href = (p: Record<string, string | number | undefined>) => urlWith("/calendar/mark", { org: org.id, d: day, ...p });
   const workersOpen = await sectionAllowed(u, "workers");
@@ -96,7 +99,8 @@ export default async function MarkPage({ searchParams }: { searchParams: Promise
             orgId={org.id}
             day={day}
             workers={workers.map((w) => ({ id: w.id, name: w.full_name, position: w.position }))}
-            initial={marked}
+            initial={prefill ? prev : marked}
+            prefilled={prefill}
             prev={prev}
             prevLabel={prevDay ? fmtDate(prevDay) : ""}
             lang={L}

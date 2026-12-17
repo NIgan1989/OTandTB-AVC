@@ -576,6 +576,18 @@ ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS lend_id INTEGER REFERENCES ppe_mov
 CREATE INDEX IF NOT EXISTS ppe_move_lend ON ppe_move(lend_id);
 ALTER TABLE ppe_move ADD COLUMN IF NOT EXISTS worker_id INTEGER REFERENCES worker(id);
 CREATE INDEX IF NOT EXISTS ppe_move_worker ON ppe_move(worker_id);
+-- Удалён из базы организации: в списках и выборе не показывается, прошлые отметки, выдача СИЗ и карты остаются.
+ALTER TABLE worker ADD COLUMN IF NOT EXISTS removed INTEGER NOT NULL DEFAULT 0;
+-- Подписки на пуш-уведомления: по одной на каждое устройство (браузер), где пользователь их включил.
+CREATE TABLE IF NOT EXISTS push_sub (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS push_sub_user ON push_sub(user_id);
 `;
 
 // Категории по структуре нарушений заказчика за III квартал 2026 года.
