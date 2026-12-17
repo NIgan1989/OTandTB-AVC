@@ -9,6 +9,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { FileDrop } from "@/components/FileDrop";
 import { PdfPages } from "@/components/PdfPages";
 import { PermitSteps } from "@/components/PermitSteps";
+import { PermitDownloads } from "@/components/PermitDownloads";
 import { PrintButton } from "@/components/PrintButton";
 import { SignaturePad } from "@/components/SignaturePad";
 import { PageHeader, SubTabs, type SubTab } from "@/components/ui";
@@ -447,6 +448,9 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
       sub={<>{p.orgName} · <span className={`pill dot ${STAGE_TONE[stage]}`}>{tk(L, "pstage", stage)}</span></>}
     >
       {tab === "blank" && <PrintButton label={t(L, "print")} />}
+      {tab === "blank" && (
+        <PermitDownloads fileName={`Наряд-допуск ${p.number}`} labels={{ pdf: t(L, "downloadPdf"), word: t(L, "downloadWord"), busy: t(L, "preparing") }} />
+      )}
       {canEditPermit(u, p, signed) && !p.legacy && (
         <Link href={`/permits/new?edit=${p.id}`} className="btn ghost small" data-more><Pencil size={16} aria-hidden />{t(L, "permEdit")}</Link>
       )}

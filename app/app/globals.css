@@ -1271,3 +1271,8 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .tpl-row .tpl-actions form { margin: 0; }
 @media (max-width: 640px) { .tpl-row .tpl-actions { padding-left: 12px; } .tpl-row .tpl-actions .btn:first-child { flex: 1; } }
 .tpl-row .icon-only { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+
+/* Выгрузка бланка в PDF: лист шириной A4, таблицы целиком без прокрутки. */
+.paper-export article.paper { width: 794px !important; max-width: none !important; overflow: visible !important; box-shadow: none !important; }
+.paper-export article.paper .scroll, .paper-export article.paper div { overflow: visible !important; }
+.paper-export article.paper table { min-width: 0 !important; width: 100% !important; font-size: 11px !important; }
