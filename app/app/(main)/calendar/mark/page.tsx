@@ -12,13 +12,13 @@ import { listOrgs, listProfessions } from "@/lib/data";
 import { q, todayKz } from "@/lib/db";
 import { fmtDate, t } from "@/lib/i18n";
 import { urlWith } from "@/lib/paging";
-import { canManageLists, canManageWorkers } from "@/lib/rules";
+import { canManageLists, canMarkAttendance } from "@/lib/rules";
 
 // Ежедневная отметка: руководитель выбирает из своей базы сотрудников тех, кто вышел на работу.
 export default async function MarkPage({ searchParams }: { searchParams: Promise<{ org?: string; d?: string }> }) {
   const u = await requireUser();
   const L = u.lang;
-  const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
+  const orgs = (await listOrgs()).filter((o) => canMarkAttendance(u, o));
   if (orgs.length === 0) notFound();
   const sp = await searchParams;
   const today = todayKz();
