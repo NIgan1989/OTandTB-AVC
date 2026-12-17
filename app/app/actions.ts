@@ -713,8 +713,8 @@ export async function returnPpeAction(_: FormState, fd: FormData): Promise<FormS
   const result = await tx(async (query) => {
     await query("SELECT pg_advisory_xact_lock(7303)");
     const [m] = await query<{ ppe_id: number; qty: number; back: number }>(
-      `SELECT m.ppe_id, m.qty, COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS back
-       FROM ppe_move m WHERE m.id = ? AND m.kind = 'LEND'`,
+      `SELECT m.ppe_id, m.qty, COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN' AND r.removed = 0), 0)::int AS back
+       FROM ppe_move m WHERE m.id = ? AND m.kind = 'LEND' AND m.removed = 0`,
       [lendId]
     );
     if (!m || !(await listPpe(u, query, true)).some((x) => x.id === m.ppe_id)) return "noAccess" as const;
@@ -727,6 +727,120 @@ export async function returnPpeAction(_: FormState, fd: FormData): Promise<FormS
   if (result) return err(u, result);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "ppeReturned") };
+}
+
+// ---------- СИЗ: правка и удаление записей журналов ----------
+
+type MoveRow = { id: number; ppe_id: number; kind: string; qty: number; lend_id: number | null; reason: string };
+
+/** Знак движения для остатка: приход и возврат прибавляют, остальное вычитает. */
+const moveSign = (kind: string) => (kind === "IN" || kind === "RETURN" ? 1 : -1);
+
+/** Запись журнала СИЗ под блокировкой склада, если пользователь ведёт этот склад. */
+async function lockedMove(u: SessionUser, query: Q, id: number) {
+  await query("SELECT pg_advisory_xact_lock(7303)");
+  const [m] = await query<MoveRow>("SELECT id, ppe_id, kind, qty, lend_id, reason FROM ppe_move WHERE id = ? AND removed = 0", [id]);
+  if (!m) return null;
+  const p = (await listPpe(u, query, true)).find((x) => x.id === m.ppe_id);
+  if (!p) return null;
+  const returned = async (lendId: number, except = 0) =>
+    (await query<{ n: number }>(
+      "SELECT COALESCE(SUM(qty), 0)::int AS n FROM ppe_move WHERE lend_id = ? AND kind = 'RETURN' AND removed = 0 AND id <> ?",
+      [lendId, except]
+    ))[0].n;
+  return { m, p, returned };
+}
+
+/** Правка записи журнала: количество и подробности. Остаток пересчитывается сам и не уходит в минус. */
+export async function editPpeMoveAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const id = Number(fd.get("id"));
+  const qty = qtyFrom(fd);
+  if (!qty) return err(u, "ppeBadQty");
+  const note = str(fd, "note", 1000);
+  const name = str(fd, "recipientName", 200);
+  const position = str(fd, "recipientPosition", 200);
+  const reason = String(fd.get("reason") ?? "");
+  const from = String(fd.get("dateFrom") ?? "");
+  const to = String(fd.get("dateTo") ?? "");
+  const toOrg = fd.has("toOrgId") ? await getOrg(Number(fd.get("toOrgId"))) : undefined;
+  const workerId = fd.has("recipientName") ? await ppeWorker(u, fd, name) : null;
+  const result = await tx(async (query) => {
+    const found = await lockedMove(u, query, id);
+    if (!found) return "noAccess" as const;
+    const { m, p, returned } = found;
+    if (m.reason === "RECOUNT" || m.reason === "DELETE") return "ppeMoveLocked" as const;
+    if (p.stock + moveSign(m.kind) * (qty - m.qty) < 0) return "ppeNotEnough" as const;
+    const now = nowKz();
+    switch (m.kind) {
+      case "IN":
+        await query("UPDATE ppe_move SET qty = ?, note = ?, edited_by = ?, edited_at = ? WHERE id = ?", [qty, note, u.id, now, id]);
+        break;
+      case "OUT":
+        if (!name) return "required" as const;
+        await query("UPDATE ppe_move SET qty = ?, recipient_name = ?, recipient_position = ?, worker_id = ?, note = ?, edited_by = ?, edited_at = ? WHERE id = ?",
+          [qty, name, position, workerId, note, u.id, now, id]);
+        break;
+      case "WRITEOFF":
+        if (!(PPE_WRITEOFF_REASONS as readonly string[]).includes(reason)) return "ppeNeedReason" as const;
+        if (reason === "OTHER" && !note) return "ppeNeedNote" as const;
+        await query("UPDATE ppe_move SET qty = ?, reason = ?, doc_no = ?, note = ?, edited_by = ?, edited_at = ? WHERE id = ?",
+          [qty, reason, str(fd, "docNo", 100), note, u.id, now, id]);
+        break;
+      case "LEND": {
+        if (!name || !note) return "required" as const;
+        if (!isDay(from) || !isDay(to)) return "ppeNeedPeriod" as const;
+        if (to < from) return "ppeBadPeriod" as const;
+        if (!toOrg || !toOrg.active) return "required" as const;
+        if (toOrg.id === p.orgId) return "ppeSameOrg" as const;
+        if (qty < (await returned(m.id))) return "ppeLendBelowReturned" as const;
+        await query(
+          `UPDATE ppe_move SET qty = ?, to_org_id = ?, recipient_name = ?, recipient_position = ?, worker_id = ?, date_from = ?, date_to = ?, note = ?,
+             edited_by = ?, edited_at = ? WHERE id = ?`,
+          [qty, toOrg.id, name, position, workerId, from, to, note, u.id, now, id]
+        );
+        break;
+      }
+      case "RETURN": {
+        const [lend] = await query<{ qty: number }>("SELECT qty FROM ppe_move WHERE id = ?", [m.lend_id]);
+        if (!lend || qty > lend.qty - (await returned(m.lend_id!, m.id))) return "ppeReturnTooMuch" as const;
+        await query("UPDATE ppe_move SET qty = ?, note = ?, edited_by = ?, edited_at = ? WHERE id = ?", [qty, note, u.id, now, id]);
+        break;
+      }
+    }
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/**
+ * Удаление записи журнала: остаток становится таким, будто записи не было.
+ * Запись помечается удалённой (кто и когда), а не стирается. С передачей удаляются и её возвраты.
+ */
+export async function removePpeMoveAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "ppe"))) return err(u, "noAccess");
+  const id = Number(fd.get("id"));
+  let back = "/ppe/journal";
+  const result = await tx(async (query) => {
+    const found = await lockedMove(u, query, id);
+    if (!found) return "noAccess" as const;
+    const { m, p, returned } = found;
+    if (p.active) back = `/ppe/${p.id}?removed=1`;
+    const backQty = m.kind === "LEND" ? await returned(m.id) : 0;
+    // Удаление прихода или возврата уменьшает остаток: проверяем, что он не уйдёт в минус.
+    if (p.stock - moveSign(m.kind) * m.qty - backQty < 0) return "ppeRemoveNegative" as const;
+    const now = nowKz();
+    await query("UPDATE ppe_move SET removed = 1, removed_by = ?, removed_at = ? WHERE id = ? OR (lend_id = ? AND kind = 'RETURN' AND removed = 0)",
+      [u.id, now, id, m.kind === "LEND" ? id : -1]);
+    return null;
+  });
+  if (result) return err(u, result);
+  revalidatePath("/", "layout");
+  redirect(back);
 }
 
 // ---------- Справочники ----------

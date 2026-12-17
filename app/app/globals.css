@@ -586,6 +586,7 @@ td .row-link, .kv .row-link { border-bottom: 1px dashed var(--field); }
 .ml-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .ml-qty { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 15px; }
 .ml-qty.plus { color: var(--green); }
+.ml-end { display: inline-flex; align-items: center; gap: 6px; }
 .kv-list .kv { display: grid; grid-template-columns: minmax(110px, 36%) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
 .kv-list .kv:first-child { border-top: 0; padding-top: 0; }
 .seg-links { display: flex; overflow-x: auto; margin-bottom: 12px; scrollbar-width: none; }

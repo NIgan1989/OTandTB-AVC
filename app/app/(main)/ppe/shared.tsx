@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, ClipboardList, Handshake, PackageMinus, PackagePlus, UserCheck, type LucideIcon } from "lucide-react";
+import { Boxes, ClipboardList, Handshake, PackageMinus, PackagePlus, Pencil, UserCheck, type LucideIcon } from "lucide-react";
 import { TabBody } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -92,4 +92,13 @@ export { fmtDay };
 export function LendPill({ L, m, today }: { L: Lang; m: Pick<PpeMove, "qty" | "returned" | "dateTo">; today: string }) {
   const s = lendState(m, today);
   return <span className={`pill ${s === "RETURNED" ? "green" : s === "OVERDUE" ? "red" : "orange"}`}>{tk(L, "lst", s)}</span>;
+}
+
+/** Значок-ссылка на правку или удаление записи журнала. */
+export function MoveEdit({ L, id }: { L: Lang; id: number }) {
+  return (
+    <Link href={`/ppe/move/${id}`} className="icon-btn sm" title={t(L, "ppeMoveOpen")} aria-label={t(L, "ppeMoveOpen")}>
+      <Pencil size={16} aria-hidden />
+    </Link>
+  );
 }

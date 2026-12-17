@@ -374,7 +374,7 @@ export interface PpeRow {
 export async function listPpe(a: Actor, query: Q = q, withArchived = false): Promise<PpeRow[]> {
   const orgRows = await query<{ id: number; kind: OrgKind; parent_id: number | null }>("SELECT id, kind, parent_id FROM org");
   const orgs = new Map(orgRows.map((o) => [o.id, { id: o.id, kind: o.kind, parentId: o.parent_id ?? null }]));
-  const sum = (kind: string) => `COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = '${kind}'), 0)::int`;
+  const sum = (kind: string) => `COALESCE((SELECT SUM(qty) FROM ppe_move m WHERE m.ppe_id = p.id AND m.kind = '${kind}' AND m.removed = 0), 0)::int`;
   const rows = await query(
     `SELECT p.*, o.name AS org_name, ${sum("IN")} AS received, ${sum("OUT")} AS issued, ${sum("WRITEOFF")} AS written_off,
             ${sum("LEND")} AS lent_total, ${sum("RETURN")} AS returned
@@ -429,6 +429,7 @@ export interface PpeMove {
   dateTo: string | null;
   lendId: number | null;
   workerId: number | null;
+  editedAt: string | null;
   /** Для передачи: сколько уже вернули. */
   returned: number;
   issuedBy: string;
@@ -439,13 +440,13 @@ export type PpeIssue = PpeMove;
 /** Движения по складам, доступным пользователю, новые сверху. kinds пустой, значит все виды. */
 export async function listPpeMoves(ppe: PpeRow[], kinds: PpeMoveKind[] = [], ppeId?: number): Promise<PpeMove[]> {
   const allowed = new Map(ppe.map((p) => [p.id, p]));
-  const where: string[] = [];
+  const where: string[] = ["m.removed = 0"];
   const args: unknown[] = [];
   if (kinds.length) where.push(`m.kind IN (${kinds.map(() => "?").join(",")})`), args.push(...kinds);
   if (ppeId) where.push("m.ppe_id = ?"), args.push(ppeId);
   const rows = await q(
     `SELECT m.*, u.name AS user_name, o.name AS to_org_name,
-            COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS returned_qty
+            COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN' AND r.removed = 0), 0)::int AS returned_qty
      FROM ppe_move m JOIN users u ON u.id = m.user_id LEFT JOIN org o ON o.id = m.to_org_id
      ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY m.id DESC`,
     args
@@ -474,6 +475,7 @@ export async function listPpeMoves(ppe: PpeRow[], kinds: PpeMoveKind[] = [], ppe
         dateTo: (r.date_to as string | null) ?? null,
         lendId: (r.lend_id as number | null) ?? null,
         workerId: (r.worker_id as number | null) ?? null,
+        editedAt: (r.edited_at as string | null) ?? null,
         returned: r.returned_qty as number,
         issuedBy: r.user_name as string,
         createdAt: r.created_at as string,
@@ -934,7 +936,7 @@ export async function listMyPpe(u: { name: string; orgId: number }): Promise<MyP
   const rows = await q(
     `SELECT m.id, m.qty, m.created_at, m.recipient_name, p.name, p.unit
      FROM ppe_move m JOIN ppe p ON p.id = m.ppe_id
-     WHERE m.kind = 'OUT' AND p.org_id = ? ORDER BY m.id DESC`,
+     WHERE m.kind = 'OUT' AND m.removed = 0 AND p.org_id = ? ORDER BY m.id DESC`,
     [u.orgId]
   );
   return rows
@@ -1105,9 +1107,9 @@ export interface WorkerPpe {
 export async function listWorkerPpe(w: { id: number; fullName: string; orgId: number; orgParentId: number | null }): Promise<WorkerPpe[]> {
   const rows = await q(
     `SELECT m.id, m.kind, m.qty, m.date_to, m.created_at, m.signature, m.recipient_name, m.worker_id, p.name, p.unit, u.name AS user_name,
-            COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN'), 0)::int AS returned
+            COALESCE((SELECT SUM(r.qty) FROM ppe_move r WHERE r.lend_id = m.id AND r.kind = 'RETURN' AND r.removed = 0), 0)::int AS returned
      FROM ppe_move m JOIN ppe p ON p.id = m.ppe_id JOIN users u ON u.id = m.user_id
-     WHERE m.kind IN ('OUT','LEND')
+     WHERE m.kind IN ('OUT','LEND') AND m.removed = 0
        AND (m.worker_id = ? OR (m.worker_id IS NULL AND (
             (m.kind = 'OUT' AND p.org_id IN (?, ?)) OR (m.kind = 'LEND' AND m.to_org_id = ?))))
      ORDER BY m.id DESC`,

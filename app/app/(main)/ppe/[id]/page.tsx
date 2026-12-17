@@ -7,13 +7,13 @@ import { SavedToast } from "@/components/SavedToast";
 import { listPpeMoves } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
 import { urlWith } from "@/lib/paging";
-import { loadPpe, moveSign, moveText, moveTone, pageOf } from "../shared";
+import { loadPpe, MoveEdit, moveSign, moveText, moveTone, pageOf } from "../shared";
 
 /**
  * Карточка позиции склада СИЗ: кнопки действий сразу под названием, показатели и движение по 10 строк.
  * Правка, пересчёт и удаление открываются кнопкой «Изменить» на отдельном экране.
  */
-export default async function PpeItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ p?: string; saved?: string }> }) {
+export default async function PpeItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ p?: string; saved?: string; removed?: string }> }) {
   const { L, ppe, many } = await loadPpe();
   const id = Number((await params).id);
   const p = ppe.find((x) => x.id === id);
@@ -45,6 +45,7 @@ export default async function PpeItemPage({ params, searchParams }: { params: Pr
         <QuickActions items={actions} label={t(L, "ppeTitle")} />
       </section>
 
+      {sp.removed === "1" && <p className="msg ok" role="status">{t(L, "ppeMoveRemoved")}</p>}
       <div className="stats tight">
         <Stat icon={Boxes} label={t(L, "ppeLeft")} value={p.stock} tone={p.low ? "red" : "green"} />
         <Stat icon={UserCheck} label={t(L, "ppeGiven")} value={p.issued} tone="blue" />
@@ -66,7 +67,10 @@ export default async function PpeItemPage({ params, searchParams }: { params: Pr
                     <span>{moveText(L, m) || "—"}</span>
                     <span className="small muted">{fmtDate(m.createdAt)} · {m.issuedBy}</span>
                   </div>
-                  <b className={`ml-qty ${moveSign(m) === "+" ? "plus" : ""}`}>{moveSign(m)}{m.qty}</b>
+                  <span className="ml-end">
+                    <b className={`ml-qty ${moveSign(m) === "+" ? "plus" : ""}`}>{moveSign(m)}{m.qty}</b>
+                    <MoveEdit L={L} id={m.id} />
+                  </span>
                 </li>
               ))}
             </ul>
