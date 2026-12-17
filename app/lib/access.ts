@@ -2,26 +2,32 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { requireUser, type SessionUser } from "./auth";
 import { q } from "./db";
-import { canSubmitHotwork, canWritePermit, type Actor, type Role } from "./rules";
+import { canSubmitHotwork, canWritePermit, isPlantService, type Actor, type Role } from "./rules";
 
 // Доступ к разделам сайта. У каждой роли есть разделы по умолчанию; инженер ТБ может открыть или закрыть
 // раздел для всей организации или для отдельного пользователя. Правило пользователя важнее правила организации.
 // Открыть можно только раздел, с которым роль умеет работать (рядовой сотрудник не оформляет наряды),
 // кроме отчётов: их ТБ выдаёт кому угодно. Администратора правила не ограничивают.
 
-export const SECTIONS = ["workers", "briefings", "ppe", "hotworks", "permits", "reports"] as const;
+// news, items, calendar, docs раньше были открыты всем всегда; теперь ими тоже управляет ТБ (пожарной службе они закрыты).
+export const SECTIONS = ["news", "items", "calendar", "docs", "workers", "briefings", "ppe", "hotworks", "permits", "reports"] as const;
 export type Section = (typeof SECTIONS)[number];
 export const isSection = (s: string): s is Section => (SECTIONS as readonly string[]).includes(s);
 
 /** Умеет ли роль работать с разделом. */
 export function capable(a: Pick<Actor, "role">, s: Section): boolean {
   switch (s) {
+    case "news":
+    case "items":
+    case "calendar":
+    case "docs":
+      return true;
     case "workers":
     case "briefings":
     case "ppe":
-      return a.role !== "STAFF";
+      return a.role !== "STAFF" && !isPlantService(a);
     case "hotworks":
-      return canSubmitHotwork(a as Actor);
+      return canSubmitHotwork(a as Actor) || isPlantService(a);
     case "permits":
       return canWritePermit(a as Actor);
     case "reports":
@@ -31,6 +37,10 @@ export function capable(a: Pick<Actor, "role">, s: Section): boolean {
 
 /** Открыт ли раздел роли без отдельных настроек. Отчёты по умолчанию у администратора и инженера ТБ компании группы. */
 export function roleDefault(a: Pick<Actor, "role" | "orgKind">, s: Section): boolean {
+  // Службы завода: пожарной и газоспасательной — заявки, новости и календарь, заводскому ТБ — ещё нарушения, новости и календарь.
+  // Остальное ТБ может открыть в «Доступе к разделам».
+  if (a.role === "PLANT_TB") return ["news", "items", "calendar", "hotworks"].includes(s);
+  if (isPlantService(a)) return ["news", "calendar", "hotworks"].includes(s);
   if (s === "reports") return a.role === "ADMIN" || (a.role === "TB" && a.orgKind === "GROUP_COMPANY");
   return capable(a, s);
 }
@@ -61,6 +71,18 @@ export async function listRules(): Promise<Rule[]> {
       setByName: r.set_by_name as string,
       setAt: r.set_at as string,
     }));
+}
+
+/** Настройки видимости нарушений (раздел items_scope): номер варианта из ITEM_SCOPES хранится в allowed. */
+export interface ScopeRule { kind: "ORG" | "USER"; subjectId: number; scopeIndex: number; setByName: string; setAt: string }
+export async function listScopeRules(): Promise<ScopeRule[]> {
+  const rows = await q(
+    `SELECT r.*, u.name AS set_by_name FROM access_rule r JOIN users u ON u.id = r.set_by WHERE r.section = 'items_scope'`
+  );
+  return rows.map((r) => ({
+    kind: r.kind as "ORG" | "USER", subjectId: r.subject_id as number, scopeIndex: Number(r.allowed),
+    setByName: r.set_by_name as string, setAt: r.set_at as string,
+  }));
 }
 
 /** Какое правило действует для пользователя по разделу: пользователя, затем организации. */
@@ -97,6 +119,12 @@ const myRules = cache(async (userId: number, orgId: number): Promise<Rule[]> => 
 });
 
 export async function sectionAllowed(u: SessionUser, s: Section): Promise<boolean> {
+  // Пока инженер ТБ не проверил регистрацию и не выдал запрошенную роль, лишнего не показываем:
+  // только профиль и то, что ТБ открыл правилом пользователю или его организации.
+  if (u.requestedRole) {
+    const r = ruleFor(await myRules(u.id, u.orgId), u, s);
+    return r ? r.allowed && capable(u, s) : false;
+  }
   return allowedBy(await myRules(u.id, u.orgId), u, s);
 }
 

@@ -64,6 +64,8 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
 
       {tab === "list" && (
         <>
+          {/* Фильтры одной строкой: состояние слева, «все / мои» справа. */}
+          <div className="filter-bar">
           <div className="pills seg" role="group">
             {([["", t(L, "permAll"), withStage.length], ["active", t(L, "permActive"), active.length], ["done", t(L, "permDone"), withStage.length - active.length]] as const).map(([v, label, n]) => {
               const q = new URLSearchParams();
@@ -81,6 +83,7 @@ export default async function PermitsPage({ searchParams }: { searchParams: Prom
           ) : (
             <p className="hint">{t(L, "permHistoryOwn")}</p>
           )}
+          </div>
           {shown.length === 0 ? (
             <Empty icon={FileCheck2} title={t(L, "permNone")} text={t(L, "permNoneText")} href="/permits/new" action={t(L, "permNew")} />
           ) : (

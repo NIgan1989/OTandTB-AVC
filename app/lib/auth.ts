@@ -5,7 +5,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DATA_DIR, q } from "./db";
-import type { Actor, OrgKind, Role } from "./rules";
+import { ITEM_SCOPES, type Actor, type OrgKind, type Role } from "./rules";
 import type { Lang } from "./i18n";
 
 const COOKIE = "ot_session";
@@ -77,7 +77,11 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
   if (Number(exp) < Date.now() / 1000) return null;
   const [row] = await q(
     `SELECT u.id, u.login, u.name, u.position, u.role, u.org_id, u.lang, u.group_wide, u.signature, u.tg_chat_id, u.requested_role,
-            o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id
+            o.name AS org_name, o.kind AS org_kind, o.parent_id AS org_parent_id,
+            COALESCE(
+              (SELECT r.allowed FROM access_rule r WHERE r.kind = 'USER' AND r.subject_id = u.id AND r.section = 'items_scope'),
+              (SELECT r.allowed FROM access_rule r WHERE r.kind = 'ORG' AND r.subject_id = u.org_id AND r.section = 'items_scope')
+            ) AS item_scope
      FROM users u JOIN org o ON o.id = u.org_id
      WHERE u.id = ? AND u.session_ver = ? AND u.active = 1 AND u.pending = 0 AND o.active = 1`,
     [Number(id), Number(ver)]
@@ -98,6 +102,8 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     signature: (row.signature as string | null) ?? null,
     telegram: !!row.tg_chat_id,
     requestedRole: (row.requested_role as Role | null) ?? null,
+    // Видимость нарушений хранится в правилах доступа номером варианта (0 — только свои … 3 — все).
+    itemScope: row.item_scope == null ? null : ITEM_SCOPES[Number(row.item_scope)] ?? null,
   };
 });
 

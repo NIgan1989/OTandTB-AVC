@@ -27,15 +27,27 @@ const staffAvc = actor({ id: 9, role: "STAFF" });
 test("субподрядчик видит только свои выданные предписания", () => {
   assert.equal(canSeeItem(subMgr, item({})), true);
   assert.equal(canSeeItem(otherSub, item({})), false);
+  // Заводской ТБ видит только свои сообщения, но сообщать может о любой организации
+  const plantTb = actor({ id: 77, role: "PLANT_TB", orgId: 50, orgKind: "PARTNER", orgParentId: 1 });
+  assert.equal(canSeeItem(plantTb, item({})), false);
+  assert.equal(canSeeItem(plantTb, item({ reporterId: 77, status: "ON_REVIEW" })), true);
+  // ТБ может расширить видимость: заводскому ТБ — все нарушения на заводе
+  assert.equal(canSeeItem({ ...plantTb, itemScope: "ALL" }, item({})), true);
+  // Наш коллектив по умолчанию видит нарушения своей компании, подрядчик — только своей организации
+  assert.equal(canSeeItem(staffAvc, item({})), true);
+  assert.equal(canSeeItem(otherSub, item({})), false);
+  assert.equal(canSeeItem({ ...staffAvc, itemScope: "OWN" }, item({})), false);
   assert.equal(canSeeItem(subMgr, item({ status: "REPORTED" })), false);
   assert.equal(canSeeItem(subMgr, item({ status: "REJECTED" })), false);
-  assert.equal(canSeeItem(subWorker, item({})), false);
+  // Рядовой работник подрядчика видит выданные своей организации предписания (видимость «своей организации»)
+  assert.equal(canSeeItem(subWorker, item({})), true);
+  assert.equal(canSeeItem({ ...subWorker, itemScope: "OWN" }, item({})), false);
 });
 
 test("автор сообщения всегда видит свою запись", () => {
   assert.equal(canSeeItem(subWorker, item({ reporterId: 8, status: "REPORTED" })), true);
   assert.equal(canSeeItem(staffAvc, item({ reporterId: 9 })), true);
-  assert.equal(canSeeItem(staffAvc, item({})), false);
+  assert.equal(canSeeItem({ ...staffAvc, itemScope: "OWN" }, item({})), false);
 });
 
 test("ТБ видит свою компанию, чужую только с доступом на всю группу", () => {
@@ -172,6 +184,10 @@ test("уведомления получают нужные люди", async () =
   assert.equal(shouldNotify(tbAvc, reported, "REPORTED", staffAvc.id), true);
   assert.equal(shouldNotify(tbEon, reported, "REPORTED", staffAvc.id), false);
   assert.equal(shouldNotify(admin, reported, "REPORTED", staffAvc.id), false);
+  assert.equal(shouldNotify(admin, item({}), "FIX_SUBMITTED", subMgr.id), true, "отчёт об устранении доходит до администраторов");
+  assert.equal(shouldNotify(admin, item({}), "ACCEPTED", tbAvc.id), true);
+  assert.equal(shouldNotify(staffAvc, item({ reporterId: staffAvc.id }), "FIX_SUBMITTED", subMgr.id), true, "и до подавшего");
+  assert.equal(shouldNotify(staffAvc, item({ reporterId: staffAvc.id }), "ISSUED", tbAvc.id), true);
   assert.equal(shouldNotify(subMgr, reported, "REPORTED", staffAvc.id), false);
   assert.equal(shouldNotify(subMgr, item({}), "ISSUED", tbAvc.id), true);
   assert.equal(shouldNotify(subWorker, item({}), "ISSUED", tbAvc.id), false);

@@ -63,6 +63,11 @@ export function Nav({
   // Телефон: в панели значки «Задачи», «Нарушения», центральная кнопка, «Календарь» и «Профиль».
   // Остальные разделы открываются кнопкой «⋯» в верхней строке.
   const direct = items.filter((i) => i.icon === "home" || i.icon === "items" || i.icon === "calendar" || i.icon === "profile");
+  // Если основных разделов нет (пожарная служба), в панель встают первые открытые разделы.
+  for (const it of items) {
+    if (direct.length >= 4) break;
+    if (!direct.includes(it)) direct.splice(Math.max(direct.length - 1, 0), 0, it);
+  }
   const rest = items.filter((i) => !direct.includes(i));
   const left = direct.slice(0, 2);
   const right = direct.slice(2);
@@ -82,10 +87,13 @@ export function Nav({
           <img src="/logo.svg" alt="AVC Group" />
           <span>{appName}</span>
         </Link>
-        <Link href="/items/new" className="btn side-new">
-          <Plus size={18} strokeWidth={2.4} aria-hidden />
-          {newLabel}
-        </Link>
+        {/* Без доступа к нарушениям (пожарная служба) кнопки «Сообщить» нет */}
+        {newLabel && (
+          <Link href="/items/new" className="btn side-new">
+            <Plus size={18} strokeWidth={2.4} aria-hidden />
+            {newLabel}
+          </Link>
+        )}
         <nav className="side-nav">
           <div className="side-cap">{menuLabel}</div>{items.filter((i) => i.icon !== "profile").map((it) => row(it, "side-link"))}</nav>
         <ThemeToggle className="side-link side-theme" darkLabel={themeLabels.dark} lightLabel={themeLabels.light} />
@@ -111,9 +119,13 @@ export function Nav({
       <nav className="tabbar">
         {left.map(tab)}
         {/* Место центральной кнопки. Если у страницы есть своё главное действие, оно встаёт сюда же, а эта кнопка прячется. */}
-        <Link href="/items/new" className="fab" aria-label={newLabel} title={newLabel}>
-          <Plus size={26} strokeWidth={2.4} aria-hidden />
-        </Link>
+        {newLabel ? (
+          <Link href="/items/new" className="fab" aria-label={newLabel} title={newLabel}>
+            <Plus size={26} strokeWidth={2.4} aria-hidden />
+          </Link>
+        ) : (
+          <span className="fab" aria-hidden style={{ visibility: "hidden" }} />
+        )}
         {right.map(tab)}
       </nav>
 

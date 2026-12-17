@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getSetting, setSetting, todayKz } from "./db";
-import { itemForNotify, overdueItems, telegramUsers, type Item, type TgUser } from "./data";
+import { itemForNotify, overdueItems, telegramUsers, type Hotwork, type Item, type TgUser } from "./data";
+import { allowedBy, listRules } from "./access";
 import { pushToUser, type PushMessage } from "./push";
 import { fmtDate, type Lang } from "./i18n";
 import { shouldNotify, shouldRemindOverdue, type NotifyEvent } from "./rules";
@@ -220,4 +221,47 @@ export async function broadcastNews(n: { id: number; kind: "NEWS" | "ALERT"; tit
     })
   );
   return sent.filter(Boolean).length;
+}
+
+// ---------- Заявки на огневые и газоопасные работы → пожарная служба ----------
+
+const HOT_HEAD = {
+  NEW: { ru: "🔥 Новая заявка", kk: "🔥 Жаңа өтінім" },
+  CANCEL: { ru: "✖️ Заявка отменена", kk: "✖️ Өтінім жойылды" },
+} as const;
+const HOT_KIND = { FIRE: { ru: "Огневые работы", kk: "Отты жұмыстар" }, GAS: { ru: "Газоопасные работы", kk: "Газ қаупі бар жұмыстар" } } as const;
+
+/**
+ * Пожарная служба получает каждую новую заявку (и её отмену) в Telegram и пушем: ей нужно выехать на место,
+ * взять анализ воздуха и проверить готовность рабочего места. Кому ТБ закрыл раздел «Заявки», не пишем.
+ */
+export async function notifyHotwork(h: Hotwork, event: "NEW" | "CANCEL"): Promise<void> {
+  // Пожарной службе — все заявки, газоспасательной — газоопасные.
+  const fire = (await telegramUsers()).filter((u) => u.role === "FIRE" || (u.role === "GAS_RESCUE" && h.kind === "GAS"));
+  if (!fire.length) return;
+  const rules = await listRules();
+  const base = appUrl();
+  const path = `/hotworks?date=${h.workDate}`;
+  await Promise.all(
+    fire
+      .filter((u) => allowedBy(rules, u, "hotworks"))
+      .map((u) => {
+        const L = u.lang;
+        const when = `${fmtDate(h.workDate)}, ${h.timeFrom}`;
+        const lines = [
+          `<b>${HOT_HEAD[event][L]}</b>`, "",
+          `${HOT_KIND[h.kind][L]} · ${when}`,
+          `${L === "kk" ? "Орны" : "Место"}: ${esc(h.place)}`,
+          `${L === "kk" ? "Ұйым" : "Организация"}: ${esc(h.orgName)}`,
+          `${L === "kk" ? "Жауапты" : "Ответственный"}: ${esc(h.responsible)}`,
+        ];
+        if (base) lines.push(base + path);
+        return deliver(u, lines.join("\n"), {
+          title: `${HOT_HEAD[event][L].replace(/^\S+\s/u, "")} · ${HOT_KIND[h.kind][L]}`,
+          body: `${when} · ${h.place}\n${h.orgName} · ${h.responsible}`,
+          url: path,
+          tag: `hotwork-${h.id}`,
+        });
+      })
+  );
 }

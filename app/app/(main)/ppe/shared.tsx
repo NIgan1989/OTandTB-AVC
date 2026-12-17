@@ -26,30 +26,33 @@ type Tab = "stock" | "issue" | "lend" | "writeoff" | "journal" | "receive";
 /** Подстраницы раздела СИЗ вкладками. */
 export function PpeTabs({ active, L, ppe, issues }: { active: Tab; L: Lang; ppe: PpeRow[]; issues: number }) {
   const low = ppe.filter((p) => p.low).length;
+  // Сначала то, что смотрят (склад, журнал), затем операции. «Выдать» — главная кнопка справа от вкладок.
   const tabs: [Tab, string, string, number | null, boolean, LucideIcon][] = [
     ["stock", "/ppe", t(L, "ppeTabStock"), ppe.length, low > 0, Boxes],
-    ["issue", "/ppe/issue", t(L, "ppeIssueShort"), null, false, UserCheck],
-    ["lend", "/ppe/lend", t(L, "ppeTabLend"), null, false, Handshake],
-    ["writeoff", "/ppe/writeoff", t(L, "ppeTabWriteoff"), null, false, PackageMinus],
     ["journal", "/ppe/journal", t(L, "ppeTabJournal"), issues, false, ClipboardList],
     ["receive", "/ppe/receive", t(L, "ppeTabReceive"), null, false, PackagePlus],
+    ["lend", "/ppe/lend", t(L, "ppeTabLend"), null, false, Handshake],
+    ["writeoff", "/ppe/writeoff", t(L, "ppeTabWriteoff"), null, false, PackageMinus],
+    ["issue", "/ppe/issue", t(L, "ppeIssueShort"), null, false, UserCheck],
   ];
   return (
-    <>
+    <div className="tabs-row">
       <nav className="tabs ico" aria-label={t(L, "ppeTitle")}>
-        {tabs.map(([k, href, label, n, warn, icon]) => (
-          // На телефоне «Выдать» стоит центральной кнопкой нижней панели, поэтому вкладки нет.
-          <Link key={k} href={href} className={`${active === k ? "on" : ""} ${k === "issue" && active !== k ? "phone-hide" : ""}`} aria-current={active === k ? "page" : undefined} title={label}>
-            <TabBody icon={icon} label={label} count={n ?? undefined} red={warn && active !== k} />
-          </Link>
-        ))}
+        {tabs
+          .filter(([k]) => k !== "issue" || active === "issue")
+          .map(([k, href, label, n, warn, icon]) => (
+            <Link key={k} href={href} className={active === k ? "on" : ""} aria-current={active === k ? "page" : undefined} title={label}>
+              <TabBody icon={icon} label={label} count={n ?? undefined} red={warn && active !== k} />
+            </Link>
+          ))}
       </nav>
+      {/* На телефоне эта кнопка становится центральной кнопкой нижней панели. */}
       {active !== "issue" && (
-        <Link href="/ppe/issue" data-fab className="btn small phone-only">
+        <Link href="/ppe/issue" data-fab className="btn small">
           <UserCheck size={18} aria-hidden />{t(L, "ppeIssueShort")}
         </Link>
       )}
-    </>
+    </div>
   );
 }
 

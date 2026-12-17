@@ -1,4 +1,4 @@
-import { Award, Briefcase, Building2, FolderTree, KeyRound, Settings, Tags, Users } from "lucide-react";
+import { Award, Briefcase, Building2, FolderTree, KeyRound, Plus, Settings, Tags, Users } from "lucide-react";
 import Link from "next/link";
 import { PageHeader, Pager, pagerLabels, SubTabs } from "@/components/ui";
 import { pageOf, urlWith } from "@/lib/paging";
@@ -9,6 +9,8 @@ import {
 } from "@/app/actions";
 import { repeatMonths } from "@/lib/db";
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
+import { PanelCancel } from "@/components/PanelCancel";
+import { InlineProject } from "@/components/InlineProject";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
 import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listSignups, listUsers } from "@/lib/data";
@@ -69,7 +71,8 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
     </div>
   );
   const nameOf = (id: number | null) => allOrgs.find((o) => o.id === id)?.name ?? "";
-  const orgRows = ql ? orgs.filter((o) => `${o.name} ${o.note} ${nameOf(o.parentId)}`.toLowerCase().includes(ql)) : orgs;
+  const projects = [...new Set(orgs.map((o) => o.project).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
+  const orgRows = ql ? orgs.filter((o) => `${o.name} ${o.project} ${o.note} ${nameOf(o.parentId)}`.toLowerCase().includes(ql)) : orgs;
   const userRows = ql ? users.filter((x) => `${x.name} ${x.login} ${x.position} ${x.orgName}`.toLowerCase().includes(ql)) : users;
   const profRows = ql ? profs.filter((x) => `${x.nameRu} ${x.nameKk}`.toLowerCase().includes(ql)) : profs;
   const rowsOf = { orgs: orgRows, users: userRows, profs: profRows } as Record<string, unknown[]>;
@@ -113,28 +116,9 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "orgs" && (
       <section className="card">
         <h2>{t(L, "orgs")}</h2>
-        {search}
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr><th>{t(L, "name")}</th><th>{t(L, "kind")}</th><th>{t(L, "parent")}</th><th>{t(L, "note")}</th><th /></tr>
-            </thead>
-            <tbody>
-              {orgRows.slice(from, to).map((o) => (
-                <tr key={o.id} className={o.active ? "" : "off"}>
-                  <td>{o.name}</td>
-                  <td>{tk(L, "kind", o.kind)}</td>
-                  <td>{nameOf(o.parentId)}</td>
-                  <td>{o.note}</td>
-                  <td><Toggle table="org" id={o.id} active={o.active} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {pager}
-        <details className="mt">
-          <summary>{t(L, "add")}</summary>
+        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
+        <details className="add-panel">
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
           <ActionForm action={addOrgAction}>
             <div className="grid2">
               <label className="field"><span>{t(L, "name")}</span><input type="text" name="name" required maxLength={200} /></label>
@@ -150,11 +134,40 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                   {parents.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </label>
+              <label className="field"><span>{t(L, "project")}</span><input type="text" name="project" list="org-projects" maxLength={200} placeholder={t(L, "projectHint")} /></label>
               <label className="field"><span>{t(L, "note")}</span><input type="text" name="note" maxLength={300} /></label>
             </div>
-            <button className="btn">{t(L, "add")}</button>
+            <div className="form-actions">
+              <PanelCancel label={t(L, "cancel")} />
+              <button className="btn">{t(L, "add")}</button>
+            </div>
           </ActionForm>
         </details>
+        <datalist id="org-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist>
+        {search}
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>{t(L, "name")}</th><th>{t(L, "kind")}</th><th>{t(L, "parent")}</th><th>{t(L, "project")}</th><th>{t(L, "note")}</th><th /></tr>
+            </thead>
+            <tbody>
+              {orgRows.slice(from, to).map((o) => (
+                <tr key={o.id} className={o.active ? "" : "off"}>
+                  <td>{o.name}</td>
+                  <td>{tk(L, "kind", o.kind)}</td>
+                  <td>{nameOf(o.parentId)}</td>
+                  <td>
+                    <InlineProject id={o.id} value={o.project} listId="org-projects" label={t(L, "project")} setLabel={t(L, "projectSet")}
+                      canEdit={o.kind === "GROUP_COMPANY" ? u.role === "ADMIN" || u.groupWide : canCreateOrg(u, o.kind, o.parentId)} />
+                  </td>
+                  <td>{o.note}</td>
+                  <td><Toggle table="org" id={o.id} active={o.active} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {pager}
       </section>
       )}
 
@@ -192,6 +205,37 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       {tab === "users" && (
       <section className="card">
         <h2>{t(L, "users")}</h2>
+        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
+        <details className="add-panel">
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <ActionForm action={addUserAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "fullName")}</span><input type="text" name="name" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "position")}</span><input type="text" name="position" maxLength={200} /></label>
+              <label className="field">
+                <span>{t(L, "org")}</span>
+                <select name="orgId" required>
+                  {userOrgs.map((o) => <option key={o.id} value={o.id}>{o.name} ({tk(L, "kind", o.kind)})</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t(L, "role")}</span>
+                <select name="role" required>
+                  {roles.map((r) => <option key={r} value={r}>{tk(L, "role", r)}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>{t(L, "email")}</span><input type="email" name="login" required autoCapitalize="none" autoComplete="off" /></label>
+              <label className="field"><span>{t(L, "password")}</span><input type="text" name="password" required minLength={8} autoComplete="off" /></label>
+            </div>
+            {isAdmin && (
+              <label className="check"><input type="checkbox" name="groupWide" value="1" /><span>{t(L, "groupWide")}</span></label>
+            )}
+            <div className="form-actions">
+              <PanelCancel label={t(L, "cancel")} />
+              <button className="btn">{t(L, "add")}</button>
+            </div>
+          </ActionForm>
+        </details>
         {search}
         <div className="scroll">
           <table>
@@ -225,39 +269,26 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           </table>
         </div>
         {pager}
-        <details className="mt">
-          <summary>{t(L, "add")}</summary>
-          <ActionForm action={addUserAction}>
-            <div className="grid2">
-              <label className="field"><span>{t(L, "fullName")}</span><input type="text" name="name" required maxLength={200} /></label>
-              <label className="field"><span>{t(L, "position")}</span><input type="text" name="position" maxLength={200} /></label>
-              <label className="field">
-                <span>{t(L, "org")}</span>
-                <select name="orgId" required>
-                  {userOrgs.map((o) => <option key={o.id} value={o.id}>{o.name} ({tk(L, "kind", o.kind)})</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span>{t(L, "role")}</span>
-                <select name="role" required>
-                  {roles.map((r) => <option key={r} value={r}>{tk(L, "role", r)}</option>)}
-                </select>
-              </label>
-              <label className="field"><span>{t(L, "email")}</span><input type="email" name="login" required autoCapitalize="none" autoComplete="off" /></label>
-              <label className="field"><span>{t(L, "password")}</span><input type="text" name="password" required minLength={8} autoComplete="off" /></label>
-            </div>
-            {isAdmin && (
-              <label className="check"><input type="checkbox" name="groupWide" value="1" /><span>{t(L, "groupWide")}</span></label>
-            )}
-            <button className="btn">{t(L, "add")}</button>
-          </ActionForm>
-        </details>
       </section>
       )}
 
       {tab === "categories" && (
       <section className="card">
         <h2>{t(L, "categories")}</h2>
+        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
+        <details className="add-panel">
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <ActionForm action={addCategoryAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <div className="form-actions">
+              <PanelCancel label={t(L, "cancel")} />
+              <button className="btn">{t(L, "add")}</button>
+            </div>
+          </ActionForm>
+        </details>
         <div className="scroll">
           <table>
             <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
@@ -272,22 +303,26 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
-        <details className="mt">
-          <summary>{t(L, "add")}</summary>
-          <ActionForm action={addCategoryAction}>
-            <div className="grid2">
-              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
-              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
-            </div>
-            <button className="btn">{t(L, "add")}</button>
-          </ActionForm>
-        </details>
       </section>
       )}
 
       {tab === "docs" && (
       <section className="card" id="doc-sections">
         <h2>{t(L, "docSections")}</h2>
+        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
+        <details className="add-panel">
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "docSectionAdd")}</summary>
+          <ActionForm action={addDocSectionAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <div className="form-actions">
+              <PanelCancel label={t(L, "cancel")} />
+              <button className="btn">{t(L, "add")}</button>
+            </div>
+          </ActionForm>
+        </details>
         <div className="scroll">
           <table>
             <thead><tr><th>{t(L, "name")}</th><th>{t(L, "nameKk")}</th><th /></tr></thead>
@@ -302,22 +337,34 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
-        <details className="mt">
-          <summary>{t(L, "docSectionAdd")}</summary>
-          <ActionForm action={addDocSectionAction}>
-            <div className="grid2">
-              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
-              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
-            </div>
-            <button className="btn">{t(L, "add")}</button>
-          </ActionForm>
-        </details>
       </section>
       )}
 
       {tab === "certs" && (
       <section className="card" id="cert-types">
         <h2>{t(L, "certTypes")}</h2>
+        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
+        <details className="add-panel">
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <ActionForm action={addCertTypeAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+              <label className="field">
+                <span>{t(L, "certKind")}</span>
+                <select name="kind" required>
+                  {["MED", "TRAINING", "PERMIT"].map((k) => <option key={k} value={k}>{tk(L, "ck", k)}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>{t(L, "certMonths")}</span><input type="number" name="months" min={0} max={240} defaultValue={12} /></label>
+            </div>
+            <label className="check"><input type="checkbox" name="forAll" value="1" /><span>{t(L, "certForAll")}</span></label>
+            <div className="form-actions">
+              <PanelCancel label={t(L, "cancel")} />
+              <button className="btn">{t(L, "add")}</button>
+            </div>
+          </ActionForm>
+        </details>
         <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}</p>
         <div className="scroll">
           <table>
@@ -341,30 +388,29 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
-        <details className="mt">
-          <summary>{t(L, "add")}</summary>
-          <ActionForm action={addCertTypeAction}>
-            <div className="grid2">
-              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
-              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
-              <label className="field">
-                <span>{t(L, "certKind")}</span>
-                <select name="kind" required>
-                  {["MED", "TRAINING", "PERMIT"].map((k) => <option key={k} value={k}>{tk(L, "ck", k)}</option>)}
-                </select>
-              </label>
-              <label className="field"><span>{t(L, "certMonths")}</span><input type="number" name="months" min={0} max={240} defaultValue={12} /></label>
-            </div>
-            <label className="check"><input type="checkbox" name="forAll" value="1" /><span>{t(L, "certForAll")}</span></label>
-            <button className="btn">{t(L, "add")}</button>
-          </ActionForm>
-        </details>
       </section>
       )}
 
       {tab === "profs" && (
       <section className="card" id="professions">
         <h2>{t(L, "professions")}</h2>
+        {/* Кнопка «Добавить» стоит наверху карточки, форма раскрывается сразу под заголовком. */}
+        <details className="add-panel">
+          <summary className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "add")}</summary>
+          <ActionForm action={addProfessionAction}>
+            <div className="grid2">
+              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
+              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
+            </div>
+            <span className="small muted">{t(L, "profCerts")}</span>
+            <CertChecks selected={[]} />
+            <label className="check"><input type="checkbox" name="paramedic" value="1" /><span>{t(L, "profParamedic")}</span></label>
+            <div className="form-actions">
+              <PanelCancel label={t(L, "cancel")} />
+              <button className="btn">{t(L, "add")}</button>
+            </div>
+          </ActionForm>
+        </details>
         {search}
         <ul className="list">
           {profRows.slice(from, to).map((p) => (
@@ -391,19 +437,6 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           ))}
         </ul>
         {pager}
-        <details className="mt">
-          <summary>{t(L, "add")}</summary>
-          <ActionForm action={addProfessionAction}>
-            <div className="grid2">
-              <label className="field"><span>{t(L, "name")}</span><input type="text" name="nameRu" required maxLength={200} /></label>
-              <label className="field"><span>{t(L, "nameKk")}</span><input type="text" name="nameKk" maxLength={200} /></label>
-            </div>
-            <span className="small muted">{t(L, "profCerts")}</span>
-            <CertChecks selected={[]} />
-            <label className="check"><input type="checkbox" name="paramedic" value="1" /><span>{t(L, "profParamedic")}</span></label>
-            <button className="btn">{t(L, "add")}</button>
-          </ActionForm>
-        </details>
       </section>
       )}
 

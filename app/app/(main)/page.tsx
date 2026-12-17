@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlarmClock, ArrowRight, Bell, Building2, CheckCircle2, ClipboardCheck, Clock, Download, HeartPulse, UserCheck, type LucideIcon } from "lucide-react";
 import { ItemList } from "@/components/ItemList";
 import { AlertBanners, NewsDigest } from "@/components/News";
@@ -29,6 +30,8 @@ const byUrgency = (a: Item, b: Item) =>
  */
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; p?: string; marked?: string; org?: string }> }) {
   const u = await requireUser();
+  // «Задачи» строятся из нарушений. Кому раздел закрыт (пожарная служба), стартовая — первый открытый раздел.
+  if (!(await sectionAllowed(u, "items"))) redirect((await sectionAllowed(u, "hotworks")) ? "/hotworks" : "/profile");
   const L = u.lang;
   const sp = await searchParams;
   const items = await listItems(u);

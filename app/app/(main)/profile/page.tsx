@@ -36,6 +36,9 @@ export default async function ProfilePage() {
           <button className="btn ghost small"><LogOut size={16} aria-hidden />{t(L, "signOut")}</button>
         </form>
       </PageHeader>
+      {u.requestedRole && (
+        <p className="msg banner-link" style={{ gridColumn: "1 / -1" }}>{t(L, "rolePending").replace("{role}", tk(L, "role", u.requestedRole))}</p>
+      )}
       <section className="card">
         <div className="profile-head">
           <span className="avatar lg" aria-hidden>{initials(u.name)}</span>

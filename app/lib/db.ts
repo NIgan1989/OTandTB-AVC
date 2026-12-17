@@ -397,6 +397,7 @@ CREATE TABLE IF NOT EXISTS item_clause (
   doc_edition TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS item_clause_item ON item_clause(item_id);
+ALTER TABLE org ADD COLUMN IF NOT EXISTS project TEXT NOT NULL DEFAULT '';
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_id TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_mime TEXT;
 ALTER TABLE briefing ADD COLUMN IF NOT EXISTS video_url TEXT;
@@ -707,7 +708,7 @@ async function seed(q: Q) {
   await org("ТОО «AVC Group»", "GROUP_COMPANY", null);
   const fd = await org("ТОО «First Delivery»", "GROUP_COMPANY", null, "Спецтехника для субподрядчиков");
   const gidtek = await org("ТОО «ГидТек»", "SUBCONTRACTOR", avc);
-  await org("ИП «Гара»", "PARTNER", avc, "Развозка персонала");
+  const gara = await org("ИП «Гара»", "PARTNER", avc, "Развозка персонала");
 
   for (const c of CATEGORIES) await q("INSERT INTO category (name_ru, name_kk) VALUES (?,?)", c);
 
@@ -729,6 +730,7 @@ async function seed(q: Q) {
     await user("submaster", "Линейный руководитель подрядчика (пример)", "Мастер", "LINE", gidtek);
     await user("subtb", "ТБ подрядчика (пример)", "Ответственный по ТБ", "SUB_TB", gidtek);
     await user("mech", "Механик (пример)", "Механик", "MECHANIC", fd);
+    await user("fire", "Пожарная служба (пример)", "Специалист пожарной службы", "FIRE", gara);
   }
 }
 
@@ -747,7 +749,7 @@ async function promoteAdmins(q: Q) {
   );
 }
 
-const DEMO_LOGINS = ["tb", "ruk", "master", "pto", "sub", "submaster", "subtb", "mech"];
+const DEMO_LOGINS = ["tb", "ruk", "master", "pto", "sub", "submaster", "subtb", "mech", "fire"];
 
 /**
  * Убирает примеры учётных записей и сотрудников «(пример)» из уже работающей базы.

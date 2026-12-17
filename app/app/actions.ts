@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { after } from "next/server";
 import crypto from "node:crypto";
 import { headers } from "next/headers";
-import { appUrl, botUsername, broadcastNews, deliver, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
+import { appUrl, botUsername, broadcastNews, deliver, notifyHotwork, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
 import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,7 +20,7 @@ import {
   canReportOn, canReview, canSubmitFix, responsibleCompanyId, rolesForOrgKind,
   canCancelHotwork, canCollectActSign, canMakeAct, canSubmitHotworkFor, HOTWORK_KINDS, type HotworkKind,
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
-  ORG_KINDS, ROLES, type BriefingType, type OrgKind, type Role,
+  ORG_KINDS, ROLES, ITEM_SCOPES, type ItemScope, type BriefingType, type OrgKind, type Role,
   canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
   canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit, canWritePermitFor,
   canWritePermit, canEditPermit, canReturnPermit, canAddAnnex, annexMissing, minCrew, needsAnnex, permitIssueBlockers, permitPaused,
@@ -164,7 +164,8 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   if (!registerAllowed(ip)) return { error: t(lang, "tooMany") };
   if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [email])).length) return { error: t(lang, "emailTaken") };
   const granted: Role = isAdmin ? "ADMIN" : BASE_ROLE;
-  const requested = role === granted ? null : role;
+  // Любую роль, кроме администратора по списку, подтверждает инженер ТБ; до этого видно только профиль.
+  const requested = isAdmin ? null : role;
   const [created] = await q<{ id: number }>(
     `INSERT INTO users (login, password_hash, name, position, phone, role, requested_role, org_id, group_wide, lang, active, pending, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,1,0,?) RETURNING id`,
@@ -742,7 +743,20 @@ export async function addOrgAction(_: FormState, fd: FormData): Promise<FormStat
     parentId = parent.id;
   }
   if (!canCreateOrg(u, kind, parentId)) return err(u, "noAccess");
-  await q("INSERT INTO org (name, kind, parent_id, note) VALUES (?,?,?,?)", [name, kind, parentId, str(fd, "note", 300)]);
+  await q("INSERT INTO org (name, kind, parent_id, note, project) VALUES (?,?,?,?,?)",
+    [name, kind, parentId, str(fd, "note", 300), str(fd, "project", 200)]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/** Проект организации меняется прямо в таблице справочника. */
+export async function setOrgProjectAction(id: number, project: string): Promise<FormState> {
+  const u = await requireUser();
+  const o = await getOrg(Number(id));
+  if (!o) return err(u, "required");
+  const allowed = o.kind === "GROUP_COMPANY" ? u.role === "ADMIN" || (canManageLists(u) && u.groupWide) : canCreateOrg(u, o.kind, o.parentId);
+  if (!allowed) return err(u, "noAccess");
+  await q("UPDATE org SET project = ? WHERE id = ?", [String(project ?? "").trim().slice(0, 200), o.id]);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "saved") };
 }
@@ -918,10 +932,12 @@ export async function addHotworkAction(_: FormState, fd: FormData): Promise<Form
   if (!canSubmitHotworkFor(u, org)) return err(u, "noAccess");
   const companyId = org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
   if (!companyId) return err(u, "required");
-  await q(
-    "INSERT INTO hotwork (work_date, kind, org_id, company_id, place, time_from, responsible, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+  const [{ id }] = await q<{ id: number }>(
+    "INSERT INTO hotwork (work_date, kind, org_id, company_id, place, time_from, responsible, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
     [workDate, kind, org.id, companyId, place, timeFrom, responsible, u.id, nowKz()]
   );
+  const hot = { id, workDate, kind, orgId: org.id, orgName: org.name, companyId, place, timeFrom, responsible, createdBy: u.id, createdByName: u.name };
+  after(() => notifyHotwork(hot, "NEW").catch((e) => console.warn("[notify hotwork]", e)));
   revalidatePath("/", "layout");
   // Показываем сводку на дату заявки, чтобы подавший сразу увидел свою строку.
   redirect(`/hotworks?date=${workDate}`);
@@ -933,6 +949,7 @@ export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<F
   const h = await getHotwork(u, Number(fd.get("id")));
   if (!h || !canCancelHotwork(u, h)) return err(u, "noAccess");
   await q("UPDATE hotwork SET cancelled = 1 WHERE id = ?", [h.id]);
+  after(() => notifyHotwork(h, "CANCEL").catch((e) => console.warn("[notify hotwork]", e)));
   revalidatePath("/", "layout");
   return null;
 }
@@ -2099,6 +2116,18 @@ export async function setAccessAction(_: FormState, fd: FormData): Promise<FormS
       } else if (v === "role") {
         await query("DELETE FROM access_rule WHERE kind = ? AND subject_id = ? AND section = ?", [kind, id, s]);
       }
+    }
+    // Видимость нарушений: номер варианта из ITEM_SCOPES в поле allowed.
+    const sc = str(fd, "items_scope");
+    const idx = ITEM_SCOPES.indexOf(sc as ItemScope);
+    if (idx >= 0) {
+      await query(
+        `INSERT INTO access_rule (kind, subject_id, section, allowed, scope_company_id, set_by, set_at) VALUES (?,?,'items_scope',?,?,?,?)
+         ON CONFLICT (kind, subject_id, section) DO UPDATE SET allowed = excluded.allowed, set_by = excluded.set_by, set_at = excluded.set_at`,
+        [kind, id, idx, scope, u.id, nowKz()]
+      );
+    } else if (sc === "role") {
+      await query("DELETE FROM access_rule WHERE kind = ? AND subject_id = ? AND section = 'items_scope'", [kind, id]);
     }
   });
   revalidatePath("/", "layout");
