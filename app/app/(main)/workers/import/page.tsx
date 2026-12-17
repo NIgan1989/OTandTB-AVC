@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { ExcelSample } from "@/components/ExcelSample";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { listCertTypes, listOrgs } from "@/lib/data";
+import { listCertTypes, listOrgs, listProfessions } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { canManageWorkers } from "@/lib/rules";
 
@@ -14,6 +14,7 @@ export default async function ImportWorkersPage() {
   const orgs = (await listOrgs()).filter((o) => canManageWorkers(u, o));
   if (orgs.length === 0) notFound();
   const types = await listCertTypes();
+  const crane = (await listProfessions()).find((p) => p.nameRu.startsWith("Машинист"));
   const L = u.lang;
   // Колонки шаблона с пояснением: что обязательно и как писать.
   const cols: [string, string, boolean][] = [
@@ -58,7 +59,7 @@ export default async function ImportWorkersPage() {
       </ol>
 
       <section className="card">
-        <ExcelSample lang={L} docCol={types[0] ? `${types[0].nameRu} до` : undefined} download={false} />
+        <ExcelSample lang={L} docCol={types[0] ? `${types[0].nameRu} до` : undefined} prof={crane?.nameRu} download={false} />
       </section>
 
       <ActionForm action={importWorkersAction}>

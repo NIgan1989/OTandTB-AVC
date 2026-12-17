@@ -4,12 +4,13 @@ import { t, type Lang } from "@/lib/i18n";
 /**
  * Наглядный пример файла для загрузки сотрудников: мини-таблица в стиле Excel
  * (буквы колонок, номера строк, шапка в первой строке) и кнопка скачать шаблон.
+ * Профессию передаём из справочника (prof), иначе загрузка её не узнает.
  * На телефоне таблица прокручивается вбок, первая колонка (ФИО) закреплена.
  */
-export function ExcelSample({ lang: L, docCol, compact = false, download = true }: { lang: Lang; docCol?: string; compact?: boolean; download?: boolean }) {
+export function ExcelSample({ lang: L, docCol, prof = "", compact = false, download = true }: { lang: Lang; docCol?: string; prof?: string; compact?: boolean; download?: boolean }) {
   const head = [`${t(L, "impColName")} *`, t(L, "impColIin"), t(L, "impColPos"), t(L, "impColPhone"), t(L, "impColProf"), t(L, "impColOrg")];
   const rows = [
-    ["Иванов Иван Иванович", "900101300123", "Машинист автокрана", "+7 700 123 45 67", "Машинист крана", "ТОО «ГидТек»"],
+    ["Иванов Иван Иванович", "900101300123", "Машинист автокрана", "+7 700 123 45 67", prof, "ТОО «ГидТек»"],
     ["Сапарова Алия Маратовна", "880512400456", "Электромонтёр", "", "", ""],
     ["Ким Сергей Олегович", "", "", "", "", ""],
   ];
