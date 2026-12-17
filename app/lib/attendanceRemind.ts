@@ -2,7 +2,7 @@ import { listOrgs, telegramUsers, type TgUser } from "./data";
 import { dayInfo, lastMarking, quickLabel, weekday, workerTotals } from "./attendance";
 import { getSetting, q, setSetting, todayKz } from "./db";
 import { fmtDate, t } from "./i18n";
-import { attendanceMarkers as markersFor, type Actor } from "./rules";
+import { attendanceMarkers as markersFor, tracksAttendance, type Actor } from "./rules";
 import { appUrl, deliver } from "./telegram";
 
 // Утреннее напоминание отметить выход на работу. Получают те, кто вносит данные за организацию:
@@ -19,7 +19,7 @@ export async function remindAttendance(force = false): Promise<{ orgs: number; s
 
   const totals = await workerTotals();
   const marked = new Set((await dayInfo(today)).map((i) => i.orgId));
-  const orgs = (await listOrgs()).filter((o) => (totals.get(o.id) ?? 0) > 0 && !marked.has(o.id));
+  const orgs = (await listOrgs()).filter((o) => tracksAttendance(o) && (totals.get(o.id) ?? 0) > 0 && !marked.has(o.id));
   if (orgs.length === 0) return { orgs: 0, sent: 0 };
 
   // Кто может вносить данные: все действующие руководители и специалисты, а не только подключившие уведомления,

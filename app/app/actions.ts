@@ -21,7 +21,7 @@ import {
   canCancelHotwork, canCollectActSign, canMakeAct, canSubmitHotworkFor, HOTWORK_KINDS, type HotworkKind,
   canConductBriefing, canEditBriefing, canManagePpe, BRIEFING_NEEDS_REASON, BRIEFING_TYPES,
   ORG_KINDS, ROLES, ITEM_SCOPES, type ItemScope, type BriefingType, type OrgKind, type Role,
-  canManageWorkers, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
+  canManageWorkers, canMarkAttendance, certValidUntil, isIin, parseCsv, parseDate, canManageDocs,
   canAddPermitMember, canAddPermitShift, canCancelPermit, canSignPermitStep, canWorkOnPermit, canWritePermitFor,
   canWritePermit, canEditPermit, canReturnPermit, canAddAnnex, annexMissing, minCrew, needsAnnex, permitIssueBlockers, permitPaused,
   permitRoleConflict, requiredApprovers, AGREE_STEPS, ANNEX_KINDS, APPROVERS, CONTROL_HOURS, WORK_TYPES,
@@ -2036,7 +2036,7 @@ export async function cancelPermitAction(_: FormState, fd: FormData): Promise<Fo
 export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   const org = await getOrg(Number(fd.get("orgId")));
-  if (!org || !canManageWorkers(u, org)) return err(u, "noAccess");
+  if (!org || !canMarkAttendance(u, org)) return err(u, "noAccess");
   const day = str(fd, "day", 10);
   const today = todayKz();
   if (!isDay(day) || day > today) return err(u, "calBadDay");
@@ -2051,7 +2051,7 @@ export async function saveAttendanceAction(_: FormState, fd: FormData): Promise<
 export async function quickAttendanceAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   const org = await getOrg(Number(fd.get("orgId")));
-  if (!org || !canManageWorkers(u, org)) return err(u, "noAccess");
+  if (!org || !canMarkAttendance(u, org)) return err(u, "noAccess");
   const r = await repeatLastMarking(u.id, org.id, todayKz());
   revalidatePath("/", "layout");
   if (r === "none") return err(u, "calNothingToRepeat");
