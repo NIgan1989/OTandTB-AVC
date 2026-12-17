@@ -114,10 +114,7 @@ export default async function PpeMovePage({ params }: { params: Promise<{ id: st
           </Modal>
         </nav>
         {system && <p className="hint" style={{ margin: "12px 0 0" }}>{t(L, "ppeMoveLocked")}</p>}
-      </section>
-
-      <section className="card">
-        <div className="kv-list">
+        <div className="kv-list hero-kv">
           {row(t(L, "kind"), tk(L, "mk", m.kind))}
           {row(t(L, "ppeItem"), p.active ? <Link href={`/ppe/${m.ppeId}`} className="row-link">{m.ppeName}</Link> : m.ppeName)}
           {row(t(L, "ppeQty"), `${m.qty} ${m.unit}`)}

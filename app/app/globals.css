@@ -1617,3 +1617,5 @@ body:has(dialog.modal[open]) { overflow: hidden; }
 @media (max-width: 899px) {
   .qa-btn.danger .qa-ico { background: color-mix(in srgb, var(--red) 12%, transparent); }
 }
+/* Список полей внутри той же карточки, под кнопками */
+.kv-list.hero-kv { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
