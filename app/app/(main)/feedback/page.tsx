@@ -7,7 +7,7 @@ import { Empty, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { listFeedback } from "@/lib/data";
 import { fmtDate, t, tk } from "@/lib/i18n";
-import { canUseFeedback, type FeedbackStatus } from "@/lib/rules";
+import { canSeeAllFeedback, canUseFeedback, type FeedbackStatus } from "@/lib/rules";
 
 const TONE: Record<FeedbackStatus, string> = { NEW: "blue", IN_WORK: "orange", DONE: "green", DECLINED: "" };
 
@@ -15,13 +15,15 @@ export default async function FeedbackPage() {
   const u = await requireUser();
   if (!canUseFeedback(u)) notFound();
   const L = u.lang;
-  const list = await listFeedback();
+  // Каждый видит только свои замечания и ответы на них; владелец платформы видит все.
+  const all = canSeeAllFeedback(u);
+  const list = (await listFeedback()).filter((f) => all || f.userId === u.id);
   return (
     <>
       <PageHeader title={t(L, "navFeedback")} hint={t(L, "fbSub")} />
       <div className="grid-main">
         <section className="card">
-          <h2>{t(L, "fbList")}</h2>
+          <h2>{t(L, all ? "fbList" : "fbMine")}</h2>
           {list.length === 0 ? (
             <Empty icon={MessageSquareText} title={t(L, "fbNone")} text={t(L, "fbNoneText")} compact />
           ) : (

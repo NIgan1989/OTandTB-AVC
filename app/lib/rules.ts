@@ -650,6 +650,14 @@ export const FEEDBACK_STATUSES: FeedbackStatus[] = ["NEW", "IN_WORK", "DONE", "D
 /** Замечания по работе платформы может оставить и прочитать любой пользователь (решение владельца 2026-12-11). */
 export const canUseFeedback = (_a: Actor) => true;
 
+/**
+ * Кто видит все замечания с ответами (просьба Дулата 2026-12-17): только он сам и встроенная учётная запись admin.
+ * Остальные видят только свои замечания. Список меняется переменной FEEDBACK_OWNERS (почты через запятую).
+ */
+export const FEEDBACK_OWNERS = (process.env.FEEDBACK_OWNERS || "dulat.abdugalimov@avc.kz,admin")
+  .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+export const canSeeAllFeedback = (u: { login: string }) => FEEDBACK_OWNERS.includes(u.login.trim().toLowerCase());
+
 // ---------- База инструкций заказчика ----------
 
 /** Читают базу все пользователи платформы; пополняют и правят инженеры ТБ компаний группы и администратор. */

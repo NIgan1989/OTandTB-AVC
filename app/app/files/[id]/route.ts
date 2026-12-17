@@ -2,7 +2,7 @@ import { getUser } from "@/lib/auth";
 import { getBriefing, getItem, getPermit, getWorker } from "@/lib/data";
 import { q } from "@/lib/db";
 import { readUpload } from "@/lib/storage";
-import { canUseFeedback } from "@/lib/rules";
+import { canSeeAllFeedback, canUseFeedback } from "@/lib/rules";
 
 // Файлы отдаются только тем, кто вправе видеть саму запись: фото по нарушению, видео по инструктажу, схема к наряду-допуску.
 // Документы базы инструкций видят все вошедшие пользователи.
@@ -49,9 +49,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
   if (!mime && canUseFeedback(u)) {
-    // Скриншоты к замечаниям по проекту видят все, кто работает с замечаниями.
-    const [shot] = await q<{ mime: string }>("SELECT mime FROM feedback_file WHERE id = ?", [id]);
-    if (shot) mime = shot.mime;
+    // Скриншот к замечанию видит его автор и владелец платформы.
+    const [shot] = await q<{ mime: string; user_id: number }>(
+      "SELECT ff.mime, f.user_id FROM feedback_file ff JOIN feedback f ON f.id = ff.feedback_id WHERE ff.id = ?",
+      [id]
+    );
+    if (shot && (shot.user_id === u.id || canSeeAllFeedback(u))) mime = shot.mime;
   }
   if (!mime) return new Response(null, { status: 404 });
   const data = await readUpload(id);
