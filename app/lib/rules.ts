@@ -684,3 +684,17 @@ export const canManageDocs = (a: Actor) => canManageLists(a);
 /** Срок пересмотра документа прошёл. */
 export const isReviewDue = (d: { reviewOn: string | null; archived: boolean }, today: string) =>
   !d.archived && !!d.reviewOn && d.reviewOn < today;
+
+// ---------- СИЗ: списание и передача ----------
+
+/** Причины списания, которые выбирает пользователь. RECOUNT и DELETE ставит сама система. */
+export const PPE_WRITEOFF_REASONS = ["WEAR", "EXPIRED", "DEFECT", "DISPOSAL", "LOST", "OTHER"] as const;
+export type PpeWriteoffReason = (typeof PPE_WRITEOFF_REASONS)[number] | "RECOUNT" | "DELETE";
+
+export type LendState = "OPEN" | "OVERDUE" | "RETURNED";
+
+/** Состояние передачи субподрядчику: всё вернули, срок прошёл или ещё на руках. */
+export function lendState(m: { qty: number; returned: number; dateTo: string | null }, today: string): LendState {
+  if (m.returned >= m.qty) return "RETURNED";
+  return m.dateTo && m.dateTo < today ? "OVERDUE" : "OPEN";
+}

@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { loadPpe, pageOf, PpeTabs } from "./shared";
 
 /** СИЗ, вкладка «Склад»: показатели и остатки постранично. */
-export default async function PpeStockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string; p?: string }> }) {
+export default async function PpeStockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string; p?: string; deleted?: string }> }) {
   const { L, ppe, issues, many } = await loadPpe();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
@@ -32,6 +32,7 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title={t(L, "ppeTitle")} hint={t(L, "ppeSub")} />
       <PpeTabs active="stock" L={L} ppe={ppe} issues={issues.length} />
+      {sp.deleted === "1" && <p className="msg ok" role="status">{t(L, "ppeDeleted")}</p>}
 
       <div className="stats tight">
         <Stat icon={Boxes} label={t(L, "ppeStatItems")} value={ppe.length} />
@@ -60,10 +61,12 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
               <ul className="stock-list phone-only">
                 {rows.slice(from, to).map((p) => (
                   <li key={p.id}>
-                    <div className="sl-name">
+                    <Link href={`/ppe/${p.id}`} className="sl-name sl-link">
                       <b>{p.name}</b>
-                      <span className="small muted">{many ? `${p.orgName} · ` : ""}{t(L, "ppeGiven")}: {p.issued}</span>
-                    </div>
+                      <span className="small muted">
+                        {many ? `${p.orgName} · ` : ""}{t(L, "ppeGiven")}: {p.issued}{p.lent > 0 ? ` · ${t(L, "ppeAtSubs")}: ${p.lent}` : ""}
+                      </span>
+                    </Link>
                     <div className="sl-qty">
                       <b>{p.stock}</b> {p.unit}
                       {p.low && <div><span className="pill red">{t(L, "ppeLow")}</span></div>}
@@ -82,6 +85,8 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
                       {many && <th>{t(L, "org")}</th>}
                       <th className="num">{t(L, "ppeReceived")}</th>
                       <th className="num">{t(L, "ppeGiven")}</th>
+                      <th className="num">{t(L, "ppeAtSubs")}</th>
+                      <th className="num">{t(L, "ppeWrittenOffCol")}</th>
                       <th className="num">{t(L, "ppeLeft")}</th>
                       <th></th>
                     </tr>
@@ -89,10 +94,12 @@ export default async function PpeStockPage({ searchParams }: { searchParams: Pro
                   <tbody>
                     {rows.slice(from, to).map((p) => (
                       <tr key={p.id}>
-                        <td>{p.name}</td>
+                        <td><Link href={`/ppe/${p.id}`} className="row-link">{p.name}</Link></td>
                         {many && <td>{p.orgName}</td>}
                         <td className="num">{p.received}</td>
                         <td className="num">{p.issued}</td>
+                        <td className="num">{p.lent || "—"}</td>
+                        <td className="num">{p.writtenOff || "—"}</td>
                         <td className="num">
                           <b>{p.stock}</b> {p.unit} {p.low && <span className="pill red">{t(L, "ppeLow")}</span>}
                         </td>
