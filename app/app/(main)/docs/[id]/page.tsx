@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Modal } from "@/components/Modal";
 import { notFound } from "next/navigation";
 import { ExternalLink, History, Pencil, Search, Sparkles } from "lucide-react";
 import { rereadDocAction, setDocBodyAction } from "@/app/actions";
@@ -160,8 +161,7 @@ export default async function DocPage({
               <p className="hint">{t(L, manage ? "clausesNoText" : "clausesEmptyReader")}</p>
             )}
             {manage && (
-              <details className="mt" open={allClauses.length === 0}>
-                <summary>{t(L, "clausesEdit")}</summary>
+              <Modal id="m-clauses" title={t(L, "clausesEdit")} closeLabel={t(L, "close")} triggerClass="btn ghost small mt" trigger={<>{t(L, "clausesEdit")}</>}>
                 <ActionForm action={setDocBodyAction}>
                   <input type="hidden" name="id" value={d.id} />
                   <label className="field">
@@ -177,7 +177,7 @@ export default async function DocPage({
                     <button className="btn ghost small mt">{t(L, "clausesReread")}</button>
                   </ActionForm>
                 )}
-              </details>
+              </Modal>
             )}
           </section>
 

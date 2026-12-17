@@ -1608,3 +1608,11 @@ body:has(dialog.modal[open]) { overflow: hidden; }
 .card:has(> .add-btn) { position: relative; }
 .card > .add-btn { position: absolute; top: 14px; right: 16px; }
 @media (min-width: 900px) { .card > .add-btn { top: 18px; right: 20px; } }
+/* Кнопки, открывающие окна вместо раскрывающихся блоков. */
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.modal-body form > .btn:last-child, .modal-body form > div:last-child > .btn:only-child { display: flex; width: auto; margin: 10px 0 0 auto; }
+.step-btn { display: flex; width: 100%; margin-top: 10px; justify-content: center; }
+.role-btn { margin-top: 6px; min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.prof-row { display: flex; align-items: center; gap: 12px; }
+.prof-row .prof-name { flex: 1; min-width: 0; }
+td .modal, .prof-row .modal { text-align: left; white-space: normal; }

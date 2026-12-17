@@ -58,7 +58,7 @@ const PHONE = { width: 390, height: 844 }, DESK = { width: 1440, height: 900 };
   await shot(sub, "gone-phone");
   await sub.locator(".wk-row").first().click(); await sub.waitForURL(/workers\/\d+/);
   await sub.locator(".qa-btn", { hasText: "Изменить" }).click(); await sub.waitForURL(/workers\/\d+\/edit/);
-  await sub.locator("summary", { hasText: "Удалить из базы" }).click();
+  await sub.locator("button", { hasText: "Удалить из базы" }).click();
   await shot(sub, "delete-phone", true);
   await sub.click("text=Да, удалить"); await sub.waitForURL(/deleted=/);
   console.log("deleted:", await sub.locator(".msg.ok").first().innerText());
