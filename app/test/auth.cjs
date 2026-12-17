@@ -47,9 +47,11 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
   await reg.waitForSelector(".msg.err:has-text('не совпадают')");
   await reg.fill('input[name="password2"]', "secret123");
   await reg.locator("button.btn.wide").click();
-  // Регистрация сразу открывает систему с правами сотрудника; запрошенная роль ждёт ТБ.
-  await reg.waitForURL(BASE + "/");
+  // До проверки инженером ТБ виден только профиль с запрошенной ролью; разделы закрыты.
+  await reg.waitForURL(BASE + "/profile");
   await reg.waitForSelector(".banner-link:has-text('ТБ подрядчика')");
+  assert.equal((await reg.goto(BASE + "/items")).status(), 404);
+  assert.equal((await reg.goto(BASE + "/calendar")).status(), 404);
   await reg.screenshot({ path: path.join(SHOTS, "2-home.png"), fullPage: true });
   assert.equal((await reg.goto(BASE + "/lists")).status(), 404);
 
@@ -61,7 +63,7 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
   // Инженер ТБ регистрируется, администратор выдаёт ему роль.
   const tbp = await page({ width: 1280, height: 900 });
   await register(tbp, { name: "Сейтов Арман", position: "Инженер ТБ", org: "ТОО «AVC Production»", role: "Инженер ТБ", email: "arman@example.kz", password: "secret123" });
-  await tbp.waitForURL(BASE + "/");
+  await tbp.waitForURL(BASE + "/profile");
   assert.equal((await tbp.goto(BASE + "/lists")).status(), 404);
   await adm.goto(BASE + "/");
   await adm.waitForSelector(".banner-link:has-text('2')");
@@ -77,6 +79,8 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots/auth";
   assert.match(await petrReq.textContent(), /ТБ подрядчика/);
   await petrReq.locator("button", { hasText: "Выдать роль" }).click();
   await tbp.waitForSelector(".signups", { state: "detached" });
+  // После выдачи роли разделы открываются
+  assert.equal((await reg.goto(BASE + "/items")).status(), 200);
   await reg.goto(BASE + "/profile");
   assert.match(await reg.locator(".profile-head").textContent(), /ТБ подрядчика/);
 

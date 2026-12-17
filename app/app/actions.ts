@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { after } from "next/server";
 import crypto from "node:crypto";
 import { headers } from "next/headers";
-import { appUrl, botUsername, broadcastNews, deliver, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
+import { appUrl, botUsername, broadcastNews, deliver, notifyHotwork, notifyItem, sendMessage, setWebhook, telegramEnabled } from "@/lib/telegram";
 import type { NotifyEvent } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -164,7 +164,8 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   if (!registerAllowed(ip)) return { error: t(lang, "tooMany") };
   if ((await q("SELECT 1 AS x FROM users WHERE login = ?", [email])).length) return { error: t(lang, "emailTaken") };
   const granted: Role = isAdmin ? "ADMIN" : BASE_ROLE;
-  const requested = role === granted ? null : role;
+  // Любую роль, кроме администратора по списку, подтверждает инженер ТБ; до этого видно только профиль.
+  const requested = isAdmin ? null : role;
   const [created] = await q<{ id: number }>(
     `INSERT INTO users (login, password_hash, name, position, phone, role, requested_role, org_id, group_wide, lang, active, pending, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,1,0,?) RETURNING id`,
@@ -931,10 +932,12 @@ export async function addHotworkAction(_: FormState, fd: FormData): Promise<Form
   if (!canSubmitHotworkFor(u, org)) return err(u, "noAccess");
   const companyId = org.kind === "GROUP_COMPANY" ? org.id : org.parentId;
   if (!companyId) return err(u, "required");
-  await q(
-    "INSERT INTO hotwork (work_date, kind, org_id, company_id, place, time_from, responsible, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+  const [{ id }] = await q<{ id: number }>(
+    "INSERT INTO hotwork (work_date, kind, org_id, company_id, place, time_from, responsible, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
     [workDate, kind, org.id, companyId, place, timeFrom, responsible, u.id, nowKz()]
   );
+  const hot = { id, workDate, kind, orgId: org.id, orgName: org.name, companyId, place, timeFrom, responsible, createdBy: u.id, createdByName: u.name };
+  after(() => notifyHotwork(hot, "NEW").catch((e) => console.warn("[notify hotwork]", e)));
   revalidatePath("/", "layout");
   // Показываем сводку на дату заявки, чтобы подавший сразу увидел свою строку.
   redirect(`/hotworks?date=${workDate}`);
@@ -946,6 +949,7 @@ export async function cancelHotworkAction(_: FormState, fd: FormData): Promise<F
   const h = await getHotwork(u, Number(fd.get("id")));
   if (!h || !canCancelHotwork(u, h)) return err(u, "noAccess");
   await q("UPDATE hotwork SET cancelled = 1 WHERE id = ?", [h.id]);
+  after(() => notifyHotwork(h, "CANCEL").catch((e) => console.warn("[notify hotwork]", e)));
   revalidatePath("/", "layout");
   return null;
 }

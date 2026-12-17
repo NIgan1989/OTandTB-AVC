@@ -9,9 +9,10 @@ import { requireUser } from "@/lib/auth";
 import { listOrgs, listUsers } from "@/lib/data";
 import { t, tk, type Key, type Lang } from "@/lib/i18n";
 import { pageOf, urlWith } from "@/lib/paging";
-import { canManageLists, canReviewSignup, ROLES, rolesForOrgKind, type OrgKind, type Role } from "@/lib/rules";
+import { canManageLists, canReviewSignup, isPlantService, ROLES, rolesForOrgKind, type OrgKind, type Role } from "@/lib/rules";
 
 const SECTION_LABEL: Record<Section, Key> = {
+  news: "navNews", items: "navItems", calendar: "navCalendar", docs: "navDocs",
   workers: "navWorkers", briefings: "navBriefings", ppe: "navPpe", hotworks: "navHot", permits: "navPermits", reports: "navReports",
 };
 
@@ -143,9 +144,9 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
               </thead>
               <tbody>
                 {ROLES.filter((r) => r !== "ADMIN").flatMap((role) =>
-                  (role === "LINE" || role === "MECHANIC" || role === "STAFF" ? (["GROUP_COMPANY", "SUBCONTRACTOR"] as OrgKind[]) : [role.startsWith("SUB_") ? "SUBCONTRACTOR" : "GROUP_COMPANY"] as OrgKind[]).map((kind) => (
+                  (role === "LINE" || role === "MECHANIC" || role === "STAFF" ? (["GROUP_COMPANY", "SUBCONTRACTOR"] as OrgKind[]) : [role.startsWith("SUB_") ? "SUBCONTRACTOR" : isPlantService({ role }) ? "PARTNER" : "GROUP_COMPANY"] as OrgKind[]).map((kind) => (
                     <tr key={role + kind}>
-                      <td>{tk(L, "role", role)}<small className="muted"> · {t(L, kind === "GROUP_COMPANY" ? "accOurCompany" : "accSubs")}</small></td>
+                      <td>{tk(L, "role", role)}<small className="muted"> · {kind === "PARTNER" ? t(L, "accPlant") : t(L, kind === "GROUP_COMPANY" ? "accOurCompany" : "accSubs")}</small></td>
                       {SECTIONS.map((s) => (
                         <td key={s} className="c">
                           {roleDefault({ role, orgKind: kind }, s) ? <Check size={16} className="ok" aria-label={t(L, "accOn")} /> : capable({ role }, s) ? <span className="muted" aria-label={t(L, "accOff")}>—</span> : <span className="muted small">{t(L, "accNA")}</span>}

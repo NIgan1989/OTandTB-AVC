@@ -5,11 +5,13 @@ import { notFound } from "next/navigation";
 import { addHotworkAction, cancelHotworkAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PrintButton } from "@/components/PrintButton";
+import { PushToggle } from "@/components/PushToggle";
+import { vapidPublicKey } from "@/lib/push";
 import { requireUser } from "@/lib/auth";
 import { listHotworks, listOrgs } from "@/lib/data";
 import { todayKz } from "@/lib/db";
 import { fmtDate, t, tk } from "@/lib/i18n";
-import { canCancelHotwork, canSubmitHotwork, canSubmitHotworkFor, HOTWORK_KINDS } from "@/lib/rules";
+import { canCancelHotwork, canSubmitHotwork, isPlantService, canSubmitHotworkFor, HOTWORK_KINDS } from "@/lib/rules";
 
 function addDays(date: string, n: number): string {
   const d = new Date(date + "T00:00:00Z");
@@ -25,7 +27,7 @@ function weekday(date: string, lang: string): string {
 // Заявки на огневые и газоопасные работы и сводка на день в форме, принятой в компании.
 export default async function HotworksPage({ searchParams }: { searchParams: Promise<{ date?: string; tab?: string }> }) {
   const u = await requireUser();
-  if (!canSubmitHotwork(u)) notFound();
+  if (!canSubmitHotwork(u) && !isPlantService(u)) notFound();
   const L = u.lang;
   const today = todayKz();
   const tomorrow = nextDay(today);
@@ -55,6 +57,8 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
         )}
       </PageHeader>
 
+      {/* Службы завода получают заявки пушем: предлагаем включить уведомления прямо здесь */}
+      {tab === "day" && isPlantService(u) && <PushToggle publicKey={await vapidPublicKey()} lang={L} variant="banner" />}
       {tab === "day" && (<>
       {/* Лента дней как в ClassPass: сегодня и 6 дней вперёд, другая дата — через календарь */}
       <nav className="day-strip noprint" aria-label={t(L, "date")}>

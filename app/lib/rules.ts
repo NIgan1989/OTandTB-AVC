@@ -9,6 +9,12 @@ export type Role =
   | "SUB_MANAGER"
   | "SUB_TB"
   | "MECHANIC"
+  /** Пожарная служба (ТОО «Өрт сөндіруші»): видит заявки на огневые и газоопасные работы всего завода. */
+  | "FIRE"
+  /** Газоспасательная служба: заявки на газоопасные работы. */
+  | "GAS_RESCUE"
+  /** Заводской инженер ТБ (заказчика): смотрит нарушения и заявки по всему заводу. */
+  | "PLANT_TB"
   | "STAFF";
 
 export type OrgKind = "GROUP_COMPANY" | "SUBCONTRACTOR" | "PARTNER";
@@ -22,7 +28,7 @@ export type Status =
   | "RETURNED"
   | "CLOSED";
 
-export const ROLES: Role[] = ["ADMIN", "TB", "MANAGER", "LINE", "SUB_MANAGER", "SUB_TB", "MECHANIC", "STAFF"];
+export const ROLES: Role[] = ["ADMIN", "TB", "MANAGER", "LINE", "SUB_MANAGER", "SUB_TB", "MECHANIC", "FIRE", "GAS_RESCUE", "PLANT_TB", "STAFF"];
 export const ORG_KINDS: OrgKind[] = ["GROUP_COMPANY", "SUBCONTRACTOR", "PARTNER"];
 export const STATUSES: Status[] = ["REPORTED", "ISSUED", "IN_WORK", "ON_REVIEW", "RETURNED", "CLOSED", "REJECTED"];
 
@@ -51,6 +57,10 @@ export interface OrgRef {
   parentId: number | null;
 }
 
+/** Службы завода (не подрядчики): обслуживают весь завод, видят заявки всех организаций, сами заявок не подают. */
+export const PLANT_SERVICE_ROLES: Role[] = ["FIRE", "GAS_RESCUE", "PLANT_TB"];
+export const isPlantService = (a: Pick<Actor, "role">) => PLANT_SERVICE_ROLES.includes(a.role);
+
 const RESPONDER_ROLES: Role[] = ["SUB_MANAGER", "SUB_TB", "MANAGER", "LINE", "MECHANIC"];
 const SUPERVISOR_ROLES: Role[] = ["TB", "MANAGER", "LINE"];
 
@@ -68,6 +78,8 @@ export function isResponder(a: Actor, it: ItemRef): boolean {
 
 export function canSeeItem(a: Actor, it: ItemRef): boolean {
   if (a.role === "ADMIN") return true;
+  // Заводской ТБ смотрит нарушения по всему заводу (только просмотр).
+  if (a.role === "PLANT_TB") return true;
   if (it.reporterId === a.id) return true;
   if (a.orgKind === "GROUP_COMPANY" && SUPERVISOR_ROLES.includes(a.role)) {
     if (a.groupWide || it.companyId === a.orgId || it.targetOrgId === a.orgId) return true;
@@ -150,9 +162,10 @@ export const BASE_ROLE: Role = "STAFF";
 
 /** Роли, допустимые для организации данного вида. */
 export function rolesForOrgKind(kind: OrgKind): Role[] {
-  return kind === "GROUP_COMPANY"
-    ? ["ADMIN", "TB", "MANAGER", "LINE", "MECHANIC", "STAFF"]
-    : ["SUB_MANAGER", "SUB_TB", "LINE", "MECHANIC", "STAFF"];
+  if (kind === "GROUP_COMPANY") return ["ADMIN", "TB", "MANAGER", "LINE", "MECHANIC", "STAFF"];
+  if (kind === "SUBCONTRACTOR") return ["SUB_MANAGER", "SUB_TB", "LINE", "MECHANIC", "STAFF"];
+  // Службы завода заводятся партнёрами: пожарная, газоспасательная, заводской ТБ.
+  return ["SUB_MANAGER", "SUB_TB", "LINE", "MECHANIC", ...PLANT_SERVICE_ROLES, "STAFF"];
 }
 
 export const canExport = (a: Actor) =>
@@ -230,7 +243,7 @@ export interface HotworkRef {
 }
 
 /** Заявку подают руководители и специалисты; рядовой работник заявок не подаёт. */
-export const canSubmitHotwork = (a: Actor) => a.role !== "STAFF";
+export const canSubmitHotwork = (a: Actor) => a.role !== "STAFF" && !isPlantService(a);
 
 /** На какую организацию пользователь может подать заявку: на свою, а компания группы ещё и на своих субподрядчиков. */
 export function canSubmitHotworkFor(a: Actor, org: OrgRef): boolean {
@@ -241,7 +254,7 @@ export function canSubmitHotworkFor(a: Actor, org: OrgRef): boolean {
 }
 
 export function canSeeHotwork(a: Actor, h: HotworkRef): boolean {
-  if (a.role === "ADMIN" || h.createdBy === a.id) return true;
+  if (a.role === "ADMIN" || isPlantService(a) || h.createdBy === a.id) return true;
   if (a.role === "STAFF") return false;
   if (h.orgId === a.orgId) return true;
   return a.orgKind === "GROUP_COMPANY" && (a.groupWide || h.companyId === a.orgId);
@@ -386,7 +399,7 @@ export interface PermitRef {
 }
 
 /** Наряд оформляют руководители, ТБ и линейные руководители; рядовой работник и механик наряд не выдают. */
-export const canWritePermit = (a: Actor) => a.role !== "STAFF" && a.role !== "MECHANIC";
+export const canWritePermit = (a: Actor) => a.role !== "STAFF" && a.role !== "MECHANIC" && !isPlantService(a);
 
 /** На какую организацию можно оформить наряд: на свою, а компания группы ещё и на своих субподрядчиков. */
 export function canWritePermitFor(a: Actor, org: OrgRef): boolean {
@@ -677,7 +690,8 @@ export type FeedbackStatus = "NEW" | "IN_WORK" | "DONE" | "DECLINED";
 export const FEEDBACK_STATUSES: FeedbackStatus[] = ["NEW", "IN_WORK", "DONE", "DECLINED"];
 
 /** Замечания по работе платформы может оставить и прочитать любой пользователь (решение владельца 2026-12-11). */
-export const canUseFeedback = (_a: Actor) => true;
+/** Замечания по платформе пишут все, кроме служб завода: у них только разделы, открытые ТБ. */
+export const canUseFeedback = (a: Actor) => !isPlantService(a);
 
 /**
  * Кто видит все замечания с ответами (просьба Дулата 2026-12-17): только он сам и встроенная учётная запись admin.
