@@ -1258,8 +1258,10 @@ export async function updateWorkerAction(_: FormState, fd: FormData): Promise<Fo
     await setProfessions(query, w.id, profs);
     // Документы, обязательные лично сотруднику: поле есть только на экране правки.
     if (fd.get("withCerts") === "1") {
-      await query("DELETE FROM worker_req WHERE worker_id = ?", [w.id]);
-      for (const c of extra) await query("INSERT INTO worker_req (worker_id, cert_type_id) VALUES (?,?)", [w.id, c]);
+      // Заменяем только то, что видно на экране (действующие виды, не обязательные всем): назначения
+      // по отключённым видам сохраняются и вернутся вместе с видом.
+      await query("DELETE FROM worker_req WHERE worker_id = ? AND cert_type_id IN (SELECT id FROM cert_type WHERE active = 1 AND for_all = 0)", [w.id]);
+      for (const c of extra) await query("INSERT INTO worker_req (worker_id, cert_type_id) VALUES (?,?) ON CONFLICT DO NOTHING", [w.id, c]);
     }
     return false;
   });
@@ -1485,8 +1487,9 @@ export async function updateCertTypeAction(_: FormState, fd: FormData): Promise<
     await query("UPDATE cert_type SET months = ?, for_all = ? WHERE id = ?", [months, fd.get("forAll") === "1" ? 1 : 0, id]);
     // Каким профессиям нужен документ: задаётся здесь же, чтобы не ходить во вкладку «Профессии».
     if (profs) {
-      await query("DELETE FROM profession_cert WHERE cert_type_id = ?", [id]);
-      for (const p of profs) await query("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?)", [p, id]);
+      // Отключённые профессии в окне не показаны, поэтому их назначения не трогаем.
+      await query("DELETE FROM profession_cert WHERE cert_type_id = ? AND profession_id IN (SELECT id FROM profession WHERE active = 1)", [id]);
+      for (const p of profs) await query("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?) ON CONFLICT DO NOTHING", [p, id]);
     }
   });
   revalidatePath("/", "layout");
