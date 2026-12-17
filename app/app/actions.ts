@@ -584,6 +584,8 @@ export async function updatePpeAction(_: FormState, fd: FormData): Promise<FormS
   if (!Number.isInteger(min) || min < 0 || min > 100000) return err(u, "ppeBadQty");
   await q("UPDATE ppe SET name = ?, unit = ?, min_qty = ? WHERE id = ?", [name, unit, min, p.id]);
   revalidatePath("/", "layout");
+  const to = backTo(fd);
+  if (to) redirect(to);
   return { ok: t(u.lang, "saved") };
 }
 
@@ -608,6 +610,8 @@ export async function recountPpeAction(_: FormState, fd: FormData): Promise<Form
   });
   if (result) return err(u, result);
   revalidatePath("/", "layout");
+  const to = backTo(fd, "saved=recount");
+  if (to) redirect(to);
   return { ok: t(u.lang, "saved") };
 }
 
@@ -1035,6 +1039,16 @@ export async function createWorkerAction(_: FormState, fd: FormData): Promise<Fo
   redirect(`/workers/${id}`);
 }
 
+/**
+ * Отдельный экран правки после сохранения возвращает на карточку, откуда его открыли.
+ * Принимается только путь внутри приложения, поэтому поле нельзя использовать для перехода на чужой сайт.
+ */
+function backTo(fd: FormData, mark = "saved=1"): string | null {
+  const b = String(fd.get("back") ?? "");
+  if (!/^\/[A-Za-z0-9]/.test(b) || b.includes("\\") || b.length > 300) return null;
+  return b + (b.includes("?") ? "&" : "?") + mark;
+}
+
 export async function updateWorkerAction(_: FormState, fd: FormData): Promise<FormState> {
   const u = await requireUser();
   if (!(await sectionAllowed(u, "workers"))) return err(u, "noAccess");
@@ -1057,6 +1071,8 @@ export async function updateWorkerAction(_: FormState, fd: FormData): Promise<Fo
   });
   if (clash) return err(u, "wkExists");
   revalidatePath("/", "layout");
+  const to = backTo(fd);
+  if (to) redirect(to);
   return { ok: t(u.lang, "saved") };
 }
 
@@ -1109,6 +1125,8 @@ export async function addCertAction(_: FormState, fd: FormData): Promise<FormSta
     [w.id, type.id, str(fd, "number", 100), issued, until, stored?.id ?? null, stored?.mime ?? null, u.id, nowKz()]
   );
   revalidatePath("/", "layout");
+  const to = backTo(fd, "saved=doc");
+  if (to) redirect(to);
   return { ok: t(u.lang, "saved") };
 }
 
@@ -1523,6 +1541,8 @@ export async function updateDocAction(_: FormState, fd: FormData): Promise<FormS
   // Новая редакция: пункты собираются заново из нового файла.
   if (src.kind !== "none") await refreshDocText(d.id, fd, src.kind === "file" ? src : null);
   revalidatePath("/", "layout");
+  const to = backTo(fd, src.kind === "none" ? "saved=1" : "saved=edition");
+  if (to) redirect(to);
   return { ok: t(u.lang, src.kind === "none" ? "saved" : "docNewEditionSaved") };
 }
 

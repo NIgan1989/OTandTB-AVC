@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlarmClock, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Stethoscope, Trash2, Users, UserX, type LucideIcon } from "lucide-react";
+import { AlarmClock, ChevronRight, FileSpreadsheet, HeartPulse, Plus, SearchX, ShieldAlert, Stethoscope, Trash2, Users, UserX, type LucideIcon } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
-import { CardHead, Empty, PageHeader, Pager, pagerLabels, Stat, TabBody } from "@/components/ui";
+import { CardHead, Empty, PageHeader, Pager, pagerLabels, TabBody } from "@/components/ui";
+import { initials } from "@/components/QuickActions";
 import { pageOf } from "@/lib/paging";
 import { CertPill, nameOf } from "@/components/Workers";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +17,8 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
   if (orgs.length === 0) notFound();
   const L = u.lang;
   const sp = await searchParams;
-  const f = sp.f ?? "all";
+  // «cover» — прежний адрес таблицы парамедиков по организациям; теперь она во вкладке «Парамедики».
+  const f = sp.f === "cover" ? "para" : sp.f ?? "all";
   const orgId = Number(sp.org) || 0;
   const query = (sp.q ?? "").trim().toLowerCase();
   const everyone = await listWorkers(u, { includeInactive: true });
@@ -36,7 +38,7 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
   };
   const list = (f === "gone" ? gone : inOrg.filter(test(f)))
     .filter((w) => !query || `${w.fullName} ${w.iin} ${w.position}`.toLowerCase().includes(query));
-  const cov = f === "cover";
+  const cov = f === "para" && (cover.length > 1 || noPara.length > 0);
   const { page, pages, from, to } = pageOf(sp.p, list.length);
   const qs = (p: Record<string, string | number | undefined>) => {
     const s = new URLSearchParams();
@@ -47,8 +49,8 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
   };
   const tabs: [string, string, LucideIcon][] = [
     ["all", t(L, "all"), Users],
-    ["bad", t(L, "wkProblems"), ShieldAlert],
-    ["soon", t(L, "wkSoonTab"), AlarmClock],
+    ["bad", t(L, "wkBadShort"), ShieldAlert],
+    ["soon", t(L, "wkSoonShort"), AlarmClock],
     ["para", t(L, "wkParamedics"), Stethoscope],
   ];
   const tabCount = (v: string) => (v === "gone" ? gone.length : inOrg.filter(test(v)).length);
@@ -68,38 +70,43 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         <Link href="/workers/new" className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "wkAdd")}</Link>
       </PageHeader>
 
-      {/* На телефоне показатели повторяют вкладки ниже, поэтому там остаются только вкладки. */}
-      <div className="stats dup">
-        <Stat icon={Users} label={t(L, "wkTotal")} value={inOrg.length} href={qs({ f: "all" })} />
-        <Stat icon={ShieldAlert} tone="red" label={t(L, "wkProblems")} value={inOrg.filter(test("bad")).length} href={qs({ f: "bad" })} />
-        <Stat icon={AlarmClock} tone="orange" label={t(L, "wkSoonTab")} value={inOrg.filter(test("soon")).length} href={qs({ f: "soon" })} />
-        <Stat
-          icon={HeartPulse}
-          tone={noPara.length ? "red" : "green"}
-          label={t(L, "wkParamedics")}
-          value={inOrg.filter((w) => w.paramedicOk).length}
-          note={noPara.length ? `${t(L, "wkParaNeed")}: ${noPara.length}` : undefined}
-          href={qs({ f: "cover", q: undefined })}
-        />
-      </div>
-
       <div className="tabs ico" role="tablist">
         {tabs.map(([v, label, icon]) => {
           const n = tabCount(v);
           return (
             <Link key={v} href={qs({ f: v })} className={f === v ? "on" : ""} aria-current={f === v ? "page" : undefined} title={label}>
-              <TabBody icon={icon} label={label} count={n} red={v === "bad" && n > 0 && f !== v} />
+              <TabBody icon={icon} label={label} count={n} red={(v === "bad" && n > 0 && f !== v) || (v === "para" && noPara.length > 0 && f !== v)} />
             </Link>
           );
         })}
         <Link href={qs({ f: "gone" })} className={f === "gone" ? "on" : ""} aria-current={f === "gone" ? "page" : undefined} title={t(L, "wkGoneTab")}>
           <TabBody icon={UserX} label={t(L, "wkGoneTab")} count={gone.length} />
         </Link>
-        <Link href={qs({ f: "cover", q: undefined })} className={cov ? "on" : ""} aria-current={cov ? "page" : undefined} title={t(L, "wkParaTitle")}>
-          <TabBody icon={HeartPulse} label={t(L, "wkParaTitle")} count={noPara.length} red={noPara.length > 0 && !cov} />
-        </Link>
       </div>
-      {!cov && (<>
+      <>
+      {cov && (
+      <section className={`card ${noPara.length ? "alert" : ""}`} id="paramedics">
+        <CardHead title={t(L, "wkParaTitle")} />
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "wkParaHint")}</p>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>{t(L, "org")}</th><th className="num">{t(L, "wkTotal")}</th><th className="num">{t(L, "wkParamedics")}</th></tr>
+            </thead>
+            <tbody>
+              {cover.map((c) => (
+                <tr key={c.orgId}>
+                  <td><Link className="link" href={qs({ org: c.orgId, f: "para" })}>{c.orgName}</Link></td>
+                  <td className="num">{c.workers}</td>
+                  <td className="num">{c.paramedics > 0 ? <b>{c.paramedics}</b> : <span className="pill red">{t(L, "wkParaMissing")}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      )}
+
       <div className="toolbar">
         {orgs.length > 1 && (
           <FilterSelect
@@ -137,23 +144,26 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
               return (
                 <li key={w.id}>
                   <Link href={`/workers/${w.id}`} className="item wk-row">
+                    <span className={`avatar ${!w.active ? "grey" : w.state === "EXPIRED" || w.state === "MISSING" ? "red" : w.state === "SOON" ? "orange" : "green"}`} aria-hidden>{initials(w.fullName)}</span>
                     <div className="wk-main">
                       <b>{w.fullName}</b>
                       <div className="small muted">
                         {[...new Set([w.position, orgs.length > 1 ? w.orgName : "", ...w.professionIds.map(profName)].filter(Boolean))].join(" · ")}
                       </div>
-                      {(["MISSING", "EXPIRED", "SOON"] as const).map((st) => {
-                        const names = problems.filter(([, x]) => x === st).map(([id]) => typeName(id));
-                        return names.length ? (
-                          <div key={st} className={`wk-prob ${st === "SOON" ? "soon" : ""}`}>
-                            <b>{t(L, `cs_${st}` as never)}:</b> {names.join(", ")}
-                          </div>
-                        ) : null;
-                      })}
+                      {problems.length > 0 && (
+                        <div className={`wk-prob ${problems.every(([, x]) => x === "SOON") ? "soon" : ""}`}>
+                          {(["MISSING", "EXPIRED", "SOON"] as const)
+                            .map((st) => [st, problems.filter(([, x]) => x === st).map(([id]) => typeName(id))] as const)
+                            .filter(([, names]) => names.length)
+                            .map(([st, names]) => `${t(L, `cs_${st}` as never)}: ${names.join(", ")}`)
+                            .join(" · ")}
+                        </div>
+                      )}
                     </div>
                     <div className="wk-side">
-                      {w.paramedic && <span className={`pill ${w.paramedicOk ? "blue" : "red"}`}><HeartPulse size={13} aria-hidden />{t(L, "profParamedic")}</span>}
-                      {w.active ? <CertPill state={w.state} lang={L} /> : <span className="pill">{t(L, "wkInactive")}</span>}
+                      {w.paramedic && <span className={`pill ${w.paramedicOk ? "blue" : "red"}`} title={t(L, "profParamedic")}><HeartPulse size={13} aria-hidden /><span className="phone-hide">{t(L, "profParamedic")}</span></span>}
+                      {!w.active && <span className="pill">{t(L, "wkInactive")}</span>}
+                      <ChevronRight size={18} className="muted" aria-hidden />
                     </div>
                   </Link>
                 </li>
@@ -163,30 +173,8 @@ export default async function WorkersPage({ searchParams }: { searchParams: Prom
         )}
         <Pager page={page} pages={pages} total={list.length} labels={pagerLabels(L)} href={(n) => qs({ p: n })} />
       </section>
-      </>)}
+      </>
 
-      {cov && (
-      <section className={`card ${noPara.length ? "alert" : ""}`} id="paramedics">
-        <CardHead title={t(L, "wkParaTitle")} />
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "wkParaHint")}</p>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr><th>{t(L, "org")}</th><th className="num">{t(L, "wkTotal")}</th><th className="num">{t(L, "wkParamedics")}</th></tr>
-            </thead>
-            <tbody>
-              {cover.map((c) => (
-                <tr key={c.orgId}>
-                  <td><Link className="link" href={qs({ org: c.orgId, f: "para" })}>{c.orgName}</Link></td>
-                  <td className="num">{c.workers}</td>
-                  <td className="num">{c.paramedics > 0 ? <b>{c.paramedics}</b> : <span className="pill red">{t(L, "wkParaMissing")}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      )}
     </>
   );
 }
