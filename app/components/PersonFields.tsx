@@ -40,8 +40,11 @@ export function PersonFields({
   const fill = (value: string) => {
     const el = posRef.current;
     if (!el) return;
-    const p = people.find((x) => norm(x.name) === norm(value));
-    const next = p ? (withOrg ? [p.org, p.position].filter(Boolean).join(", ") : p.position) : "";
+    // Однофамильцы с разными должностями: не угадываем, должность вводят вручную.
+    const variants = new Set(
+      people.filter((x) => norm(x.name) === norm(value)).map((p) => (withOrg ? [p.org, p.position].filter(Boolean).join(", ") : p.position))
+    );
+    const next = variants.size === 1 ? [...variants][0] : "";
     const untouched = el.value.trim() === "" || el.value === auto.current;
     if (!untouched) return;
     if (next) {
