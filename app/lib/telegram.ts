@@ -183,7 +183,7 @@ export async function broadcastNews(n: { id: number; kind: "NEWS" | "ALERT"; tit
     users.map((u) => {
       const lines = [NEWS_HEAD[n.kind][u.lang], "", `<b>${esc(n.title)}</b>`];
       if (body) lines.push(esc(body));
-      if (base) lines.push("", `${base}/news#n${n.id}`);
+      if (base) lines.push("", `${base}/news?id=${n.id}#n${n.id}`);
       return sendMessage(u.chatId, lines.join("\n"));
     })
   );

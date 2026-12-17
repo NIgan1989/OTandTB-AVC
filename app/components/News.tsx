@@ -67,7 +67,7 @@ export function AlertBanners({ list, lang: L }: { list: News[]; lang: Lang }) {
       {list.map((n) => (
         <div key={n.id} className="card news-alert" role="status">
           <span className="news-ico" aria-hidden><Megaphone size={20} strokeWidth={2} /></span>
-          <Link href={`/news#n${n.id}`} className="news-alert-text">
+          <Link href={`/news?id=${n.id}#n${n.id}`} className="news-alert-text">
             <b>{n.title}</b>
             {n.body && <span className="clamp2">{n.body}</span>}
             <span className="small muted">{n.authorName} · {fmtDate(n.createdAt)}</span>
@@ -94,7 +94,7 @@ export function NewsDigest({ list, total, lang: L }: { list: News[]; total: numb
       <ul className="news-rows">
         {list.map((n) => (
           <li key={n.id}>
-            <Link href={`/news#n${n.id}`}>
+            <Link href={`/news?id=${n.id}#n${n.id}`}>
               <span className="news-dot" aria-hidden />
               <span className="news-row-text">
                 <b>{n.title}</b>

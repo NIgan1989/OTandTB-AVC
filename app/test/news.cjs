@@ -78,8 +78,31 @@ const PHONE = { width: 390, height: 844 };
   await ruk.screenshot({ path: path.join(SHOTS, "feed-desktop.png") });
   assert.equal(await ruk.locator(".news-menu").count(), 0, "снять может только автор и администратор");
 
+  // Ссылка на старую публикацию открывает ту страницу ленты, где она есть.
+  for (let i = 1; i <= 10; i++) {
+    await tb.goto(BASE + "/news/new");
+    await tb.fill('input[name="title"]', `Новость ${i}`);
+    await tb.locator(".btn.submit").click({ force: true });
+    await tb.waitForURL(BASE + "/news");
+  }
+  const master = await session("master");
+  const alertHref = await master.locator(".news-alert a").first().getAttribute("href");
+  await master.goto(BASE + alertHref);
+  await master.waitForSelector(".news:target >> text=зимних СИЗ");
+  assert.match(await master.textContent(".pager"), /2 из 2/);
+
+  // Вкладка «Новые» не тает сама при чтении: отмечают кнопкой.
+  await ruk.goto(BASE + "/news?tab=unread");
+  const before = await ruk.locator(".news").count();
+  await ruk.waitForTimeout(3500);
+  assert.equal(await ruk.locator(".news").count(), before);
+  await ruk.click(".news-readall button");
+  await ruk.waitForSelector(".news-readall button", { state: "detached" }).catch(() => {});
+  await ruk.waitForFunction((n) => document.querySelectorAll(".news").length < n, before);
+
   // Автор снимает публикацию.
   await tb.goto(BASE + "/news");
+  await tb.goto(BASE + "/news?p=2");
   const first = tb.locator(".news").first();
   await first.locator(".news-menu summary").click();
   await first.locator(".news-pop button").click();
