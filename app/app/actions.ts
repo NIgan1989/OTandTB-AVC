@@ -1276,7 +1276,7 @@ export async function createDocAction(_: FormState, fd: FormData): Promise<FormS
     const text = await fileText(Buffer.from(await f.arrayBuffer()), mime);
     const saved = await saveDocFile(f, mime);
     const id = await insert(extractDocMeta(text, f.name), saved, null);
-    if (text.trim()) await setDocText(q, id, text);
+    if (text.trim()) await setDocText(id, text);
     else await q("UPDATE doc SET text_state = 'none' WHERE id = ?", [id]);
     ids.push(id);
   }
@@ -1344,7 +1344,7 @@ async function refreshDocText(docId: number, fd: FormData, file: { id: string; m
   const pasted = String(fd.get("body") ?? "").slice(0, MAX_BODY);
   const text = pasted.trim() ? pasted : await readDocText(file?.id ?? null, file?.mime ?? null);
   if (text.trim()) {
-    await setDocText(q, docId, text);
+    await setDocText(docId, text);
   } else {
     await q("DELETE FROM doc_clause WHERE doc_id = ?", [docId]);
     await q("UPDATE doc SET body = '', text_state = 'none' WHERE id = ?", [docId]);
@@ -1358,7 +1358,7 @@ export async function setDocBodyAction(_: FormState, fd: FormData): Promise<Form
   const d = await getDoc(Number(fd.get("id")));
   if (!d) return err(u, "noAccess");
   const text = String(fd.get("body") ?? "").slice(0, MAX_BODY);
-  const n = text.trim() ? await setDocText(q, d.id, text) : 0;
+  const n = text.trim() ? await setDocText(d.id, text) : 0;
   if (!text.trim()) {
     await q("DELETE FROM doc_clause WHERE doc_id = ?", [d.id]);
     await q("UPDATE doc SET body = '', text_state = 'none' WHERE id = ?", [d.id]);
@@ -1376,7 +1376,7 @@ export async function rereadDocAction(_: FormState, fd: FormData): Promise<FormS
   if (!d) return err(u, "noAccess");
   const text = await readDocText(d.fileId, d.fileMime);
   if (!text.trim()) return err(u, "clausesNone");
-  const n = await setDocText(q, d.id, text);
+  const n = await setDocText(d.id, text);
   revalidatePath("/", "layout");
   return n > 0 ? { ok: t(u.lang, "clausesSaved").replace("{n}", String(n)) } : err(u, "clausesNone");
 }

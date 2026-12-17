@@ -1,7 +1,7 @@
 // Пункты инструкций в базе данных: чтение из загруженных файлов, подбор к нарушению,
 // привязка к предписанию. Сам разбор текста лежит в clauses.ts.
 import { clauseRef, fileText, rankClauses, splitClauses } from "./clauses";
-import { q, type Q } from "./db";
+import { q, tx, type Q } from "./db";
 import { readUpload } from "./storage";
 
 export interface DocClause {
@@ -34,16 +34,25 @@ export interface ItemClause {
   current: boolean;
 }
 
-/** Записывает текст документа и заново собирает его пункты. */
-export async function setDocText(tq: Q, docId: number, text: string) {
+/**
+ * Записывает текст документа и заново собирает его пункты. Замена идёт в одной транзакции
+ * под блокировкой строки документа, поэтому два одновременных запроса не задвоят пункты,
+ * а подбор не увидит список наполовину. С `onlyUnread` документ, который уже успел
+ * прочитать другой запрос, не трогается.
+ */
+export async function setDocText(docId: number, text: string, onlyUnread = false): Promise<number> {
   const list = splitClauses(text);
-  await tq("DELETE FROM doc_clause WHERE doc_id = ?", [docId]);
-  for (let i = 0; i < list.length; i++) {
-    const c = list[i];
-    await tq("INSERT INTO doc_clause (doc_id, pos, num, text, heading) VALUES (?,?,?,?,?)", [docId, i, c.num, c.text, c.heading ? 1 : 0]);
-  }
-  await tq("UPDATE doc SET body = ?, text_state = ? WHERE id = ?", [text, list.length ? "ok" : "none", docId]);
-  return list.length;
+  return tx(async (tq) => {
+    const [row] = await tq<{ text_state: string }>("SELECT text_state FROM doc WHERE id = ? FOR UPDATE", [docId]);
+    if (!row || (onlyUnread && row.text_state !== "")) return 0;
+    await tq("DELETE FROM doc_clause WHERE doc_id = ?", [docId]);
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      await tq("INSERT INTO doc_clause (doc_id, pos, num, text, heading) VALUES (?,?,?,?,?)", [docId, i, c.num, c.text, c.heading ? 1 : 0]);
+    }
+    await tq("UPDATE doc SET body = ?, text_state = ? WHERE id = ?", [text, list.length ? "ok" : "none", docId]);
+    return list.length;
+  });
 }
 
 /** Текст из файла документа (PDF или Word). */
@@ -65,7 +74,7 @@ export async function ensureDocTexts(limit = 5, docId?: number) {
   for (const r of rows) {
     const text = await readDocText(r.file_id, r.file_mime);
     // Повторно не читаем, даже если текста нет: такой документ инженер дополнит вручную.
-    if (text.trim()) await setDocText(q, r.id, text);
+    if (text.trim()) await setDocText(r.id, text, true);
     else await q("UPDATE doc SET text_state = 'none' WHERE id = ? AND text_state = ''", [r.id]);
   }
 }

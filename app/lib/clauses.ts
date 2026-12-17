@@ -36,7 +36,7 @@ export function splitClauses(text: string): ParsedClause[] {
     if (!line) continue;
     const m = CLAUSE_START.exec(line);
     // «3.2» без точки после номера признаём пунктом, «5» без точки нет.
-    if (m && (m[1].includes(".") || m[2] === ".") && !/^\d{1,2}\.\d{1,2}\.\d{2,4}\b/.test(line)) {
+    if (m && (m[1].includes(".") || m[2] === ".") && !/^(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.(19|20)\d{2}(?!\d)/.test(line)) {
       flush();
       cur = { num: m[1], lines: [m[3]] };
     } else if (cur) {
@@ -171,11 +171,21 @@ export function docxText(data: Buffer): string {
     }
     abstract.set(a[1], lv);
   }
+  // Списки с одним шаблоном продолжают общую нумерацию, как в Word, а «начать заново»
+  // Word записывает как startOverride у конкретного списка (numId).
   const numToAbs = new Map<string, string>();
+  const overrides = new Map<string, Map<number, number>>();
   for (const n of numbering.matchAll(/<w:num\b[^>]*w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g)) {
     const a = /<w:abstractNumId w:val="(\d+)"/.exec(n[2])?.[1];
     if (a) numToAbs.set(n[1], a);
+    const ov = new Map<number, number>();
+    for (const o of n[2].matchAll(/<w:lvlOverride\b[^>]*w:ilvl="(\d+)"[^>]*>([\s\S]*?)<\/w:lvlOverride>/g)) {
+      const st = /<w:startOverride w:val="(\d+)"/.exec(o[2])?.[1];
+      if (st) ov.set(Number(o[1]), Number(st));
+    }
+    if (ov.size) overrides.set(n[1], ov);
   }
+  const started = new Set<string>();
   const counters = new Map<string, number[]>();
 
   const out: string[] = [];
@@ -188,7 +198,17 @@ export function docxText(data: Buffer): string {
     const absId = numId ? numToAbs.get(numId) : undefined;
     const levels = absId ? abstract.get(absId) : undefined;
     if (numId && numId !== "0" && absId && levels && line) {
-      const c = counters.get(absId) ?? [];
+      let c = counters.get(absId) ?? [];
+      // Первый абзац списка с «начать заново»: счётчик этого уровня начинается с указанного числа.
+      if (!started.has(numId)) {
+        started.add(numId);
+        const ov = overrides.get(numId);
+        if (ov) {
+          c = c.slice(0, Math.min(...ov.keys()));
+          for (const [lvl, st] of ov) if (lvl < ilvl) c[lvl] = st;
+          if (ov.has(ilvl)) c[ilvl] = ov.get(ilvl)! - 1;
+        }
+      }
       for (let i = 0; i < ilvl; i++) if (c[i] === undefined) c[i] = (levels.get(i)?.start ?? 1);
       c[ilvl] = c[ilvl] === undefined ? (levels.get(ilvl)?.start ?? 1) : c[ilvl] + 1;
       c.length = ilvl + 1;
