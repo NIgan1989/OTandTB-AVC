@@ -1447,3 +1447,34 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 /* Строки списка сотрудников: инициалы слева */
 .wk-row .avatar { margin-top: 1px; }
 .wk-row .wk-side { flex-direction: row; align-items: center; }
+
+/* Справочники: «Добавить» кнопкой в правом верхнем углу карточки, форма раскрывается под заголовком */
+.card:has(> details.add-panel) { position: relative; }
+details.add-panel { margin: 0 0 14px; }
+details.add-panel > summary { position: absolute; top: 14px; right: 16px; list-style: none; cursor: pointer; }
+details.add-panel > summary::-webkit-details-marker { display: none; }
+details.add-panel > summary::before { content: none; display: none; }
+details.add-panel[open] > summary.btn.btn.btn { background: var(--surface); color: var(--ink); box-shadow: none; border-color: var(--field); filter: none; }
+details.add-panel[open] > summary svg { transform: rotate(45deg); }
+details.add-panel > summary svg { transition: transform .2s var(--ease); }
+details.add-panel[open] > form { margin-top: 22px; background: var(--hover-soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; }
+@media (min-width: 900px) { details.add-panel > summary { top: 18px; right: 20px; } }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 14px; }
+.filter-bar > .pills, .filter-bar > .hint { margin: 0; }
+/* Вкладки раздела и главная кнопка справа в одной строке */
+.tabs-row { display: flex; align-items: flex-start; gap: 12px; }
+.tabs-row > .tabs { flex: 1; min-width: 0; }
+.tabs-row > .btn { flex: none; }
+@media (max-width: 899px) { .tabs-row { display: block; } }
+
+/* Фильтры-переключатели (наряды): сегментированный переключатель, как в iOS */
+.pills.seg { gap: 2px; padding: 3px; background: var(--bg); border-radius: 12px; display: inline-flex; flex-wrap: wrap; }
+.pills.seg .pill { background: none; color: var(--muted); padding: 7px 12px; border-radius: 9px; }
+.pills.seg .pill.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(45, 46, 43, .15); }
+
+/* Кнопка отправки формы на компьютере: справа, по ширине текста, а не полосой во всю ширину */
+@media (min-width: 900px) {
+  .form-wrap .btn.wide.submit, form > .btn.wide.submit {
+    display: flex; width: auto; min-width: 220px; margin-left: auto; padding-left: 28px; padding-right: 28px;
+  }
+}

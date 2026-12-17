@@ -372,13 +372,13 @@ const SHOTS = process.env.SHOTS || "/tmp/ot-shots";
   assert.equal(fileRes.status(), 200);
   assert.equal(fileRes.headers()["content-type"], "application/pdf");
   // Новая редакция: прежний файл в истории
-  await tbDesk.goto(docUrl);
-  await tbDesk.click("details:has(input[name=edition]) > summary");
+  await tbDesk.goto(docUrl + "/edit");
   await tbDesk.fill('input[name="edition"]', "ред. 3");
   await tbDesk.fill('input[name="reviewOn"]', "2029-01-01");
   await tbDesk.setInputFiles('input[name="file"]', pdf);
-  await tbDesk.locator("details:has(input[name=edition]) button.btn").click();
-  await tbDesk.waitForSelector("text=Прежняя редакция перенесена в историю");
+  await tbDesk.locator(".form-actions .btn.submit").click();
+  await tbDesk.waitForURL(/\/docs\/\d+(\?|$)/);
+  await tbDesk.waitForSelector(".toast:has-text('Прежняя редакция перенесена в историю')");
   await tbDesk.reload();
   assert.match(await tbDesk.textContent(".timeline"), /Редакция 2/);
   assert.doesNotMatch(await tbDesk.textContent("main"), /Пора пересмотреть/);

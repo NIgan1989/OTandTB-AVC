@@ -1,6 +1,6 @@
-import { PageHeader, SubTabs } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import Link from "next/link";
-import { CalendarDays, Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { notFound } from "next/navigation";
 import { addHotworkAction, cancelHotworkAction } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -34,13 +34,17 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader className="noprint" title={t(L, "navHot")} hint={t(L, "hotSub")} />
-      <div className="noprint">
-        <SubTabs active={tab} label={t(L, "hotTitle")} tabs={[
-          { key: "day", href: date === today ? "/hotworks" : `/hotworks?date=${date}`, label: t(L, "hotTabDay"), count: list.length, icon: CalendarDays },
-          ...(orgs.length > 0 ? [{ key: "new", href: `/hotworks?tab=new&date=${formDate}`, label: t(L, "hotNew"), icon: Plus }] : []),
-        ]} />
-      </div>
+      {tab === "new" && (
+        <Link href={date === today ? "/hotworks" : `/hotworks?date=${date}`} className="link back-m noprint" style={{ marginBottom: 10 }}>
+          <ArrowLeft size={15} aria-hidden />{t(L, "hotTabDay")}
+        </Link>
+      )}
+      {/* «Подать заявку» — действие, а не вкладка: главная кнопка в шапке (на телефоне центральная кнопка панели). */}
+      <PageHeader className="noprint" title={tab === "new" ? t(L, "hotNew") : t(L, "navHot")} hint={tab === "new" ? undefined : t(L, "hotSub")}>
+        {tab === "day" && orgs.length > 0 && (
+          <Link href={`/hotworks?tab=new&date=${formDate}`} className="btn small"><Plus size={16} strokeWidth={2.4} aria-hidden />{t(L, "hotNew")}</Link>
+        )}
+      </PageHeader>
 
       {tab === "day" && (<>
       <section className="card noprint">
@@ -103,7 +107,6 @@ export default async function HotworksPage({ searchParams }: { searchParams: Pro
 
       {tab === "new" && (
         <section className="card noprint">
-          <h2>{t(L, "hotNew")}</h2>
           <ActionForm action={addHotworkAction}>
             <div className="field">
               <span>{t(L, "hotKind")}</span>
