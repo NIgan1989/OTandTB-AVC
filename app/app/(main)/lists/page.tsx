@@ -11,10 +11,11 @@ import { attendanceEditDays, attendanceRemindOn, certSoonDays, repeatMonths } fr
 import { escalateAfterDays, telegramEnabled } from "@/lib/telegram";
 import { Modal, ModalCancel, OpenModal } from "@/components/Modal";
 import { AutoSelect } from "@/components/AutoSelect";
+import { WorkerPicker } from "@/components/WorkerPicker";
 import { InlineProject } from "@/components/InlineProject";
 import { ActionForm } from "@/components/ActionForm";
 import { requireUser } from "@/lib/auth";
-import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listSignups, listUsers } from "@/lib/data";
+import { listCategories, listCertTypes, listDocSections, listOrgs, listProfessions, listSignups, listUsers, listWorkers } from "@/lib/data";
 import { OrgRolePicker } from "@/components/OrgRolePicker";
 import { signupOrgs } from "@/lib/signup";
 import { nameOf as docName } from "@/components/Workers";
@@ -63,6 +64,9 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const certTypes = await listCertTypes(true);
   const profs = await listProfessions(true);
   const docSections = await listDocSections(true);
+  // Сотрудники для назначения документа лично: ФИО с организацией, чтобы однофамильцы различались.
+  const workers = tab === "certs" ? await listWorkers(u) : [];
+  const workerLabel = (w: { fullName: string; orgName: string }) => `${w.fullName} · ${w.orgName}`;
   const CertChecks = ({ selected }: { selected: number[] }) => (
     <div className="chips" style={{ marginBottom: 12 }}>
       {certTypes.filter((c) => c.active).map((c) => (
@@ -389,10 +393,12 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
             </div>
           </ActionForm>
         </Modal>
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}. {t(L, "certPersonalHint")}</p>
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>{t(L, "certTypesHint")}</p>
+        <datalist id="wk-all">{workers.map((w) => <option key={w.id} value={workerLabel(w)} data-id={w.id} />)}</datalist>
         <ul className="dir-list">
           {certTypes.map((c) => {
             const forProfs = profs.filter((p) => p.active && p.certTypeIds.includes(c.id));
+            const personal = workers.filter((w) => w.extraCertIds.includes(c.id));
             return (
               <li key={c.id} className={c.active ? "" : "off"}>
                 <span className={`dir-ico ${c.kind === "MED" ? "red" : c.kind === "TRAINING" ? "blue" : ""}`} aria-hidden>
@@ -404,8 +410,12 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                 </div>
                 <div className="dir-tags" data-label={t(L, "certWho")}>
                   {c.forAll ? <span className="pill green">{t(L, "certWhoAll")}</span>
-                    : forProfs.length ? forProfs.map((p) => <span key={p.id} className="pill">{docName(L, p)}</span>)
-                    : <span className="small muted">{t(L, "certWhoNone")}</span>}
+                    : <>
+                        {forProfs.map((p) => <span key={p.id} className="pill">{docName(L, p)}</span>)}
+                        {personal.slice(0, 3).map((w) => <span key={w.id} className="pill blue">{w.fullName}</span>)}
+                        {personal.length > 3 && <span className="pill blue">+{personal.length - 3}</span>}
+                        {forProfs.length + personal.length === 0 && <span className="small muted">{t(L, "certWhoNone")}</span>}
+                      </>}
                 </div>
                 <div className="row-actions tight">
                   <Modal id={`m-cert-${c.id}`} title={docName(L, c)} closeLabel={t(L, "close")} triggerClass="icon-btn sm" trigger={<Pencil size={16} aria-label={t(L, "edit")} />}>
@@ -424,7 +434,13 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                             </label>
                           ))}
                         </div>
-                        <p className="hint">{t(L, "certPersonalHint")}</p>
+                      </div>
+                      <div className="field">
+                        <span>{t(L, "certWhoWorkers")}</span>
+                        <input type="hidden" name="withWorkers" value="1" />
+                        <WorkerPicker listId="wk-all" name="workers" placeholder={t(L, "certWorkerFind")} removeLabel={t(L, "ppeDelete")}
+                          selected={personal.map((w) => ({ id: w.id, label: workerLabel(w) }))} />
+                        <p className="hint">{t(L, "certWorkersHint")}</p>
                       </div>
                       <div className="form-actions modal-foot">
                         <ModalCancel label={t(L, "cancel")} />

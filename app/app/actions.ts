@@ -12,7 +12,7 @@ import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
 import { markNewsRead } from "@/lib/data";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getPermitTemplate, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listWorkerRefs, listDocSections, PERMIT_TEXT_FIELDS, telegramUsers } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getPermitTemplate, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listWorkerRefs, listWorkers, listDocSections, PERMIT_TEXT_FIELDS, telegramUsers } from "@/lib/data";
 import { ADMIN_EMAILS, attendanceEditDays, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
@@ -1483,6 +1483,8 @@ export async function updateCertTypeAction(_: FormState, fd: FormData): Promise<
   if (!Number.isInteger(months) || months < 0 || months > 240) return err(u, "wkBadMonths");
   const id = Number(fd.get("id"));
   const profs = fd.get("withProfs") === "1" ? await professionIdsFrom(fd) : null;
+  const mine = fd.get("withWorkers") === "1" ? (await listWorkers(u)).map((w) => w.id) : null;
+  const picked = [...new Set(fd.getAll("workers").map(Number))].filter((w) => mine?.includes(w));
   await tx(async (query) => {
     await query("UPDATE cert_type SET months = ?, for_all = ? WHERE id = ?", [months, fd.get("forAll") === "1" ? 1 : 0, id]);
     // Каким профессиям нужен документ: задаётся здесь же, чтобы не ходить во вкладку «Профессии».
@@ -1490,6 +1492,11 @@ export async function updateCertTypeAction(_: FormState, fd: FormData): Promise<
       // Отключённые профессии в окне не показаны, поэтому их назначения не трогаем.
       await query("DELETE FROM profession_cert WHERE cert_type_id = ? AND profession_id IN (SELECT id FROM profession WHERE active = 1)", [id]);
       for (const p of profs) await query("INSERT INTO profession_cert (profession_id, cert_type_id) VALUES (?,?) ON CONFLICT DO NOTHING", [p, id]);
+    }
+    // Конкретные сотрудники по ФИО: меняем назначения только у тех, кого пользователь вправе вести.
+    if (mine) {
+      await query("DELETE FROM worker_req WHERE cert_type_id = ? AND worker_id = ANY(?::int[])", [id, mine]);
+      for (const w of picked) await query("INSERT INTO worker_req (worker_id, cert_type_id) VALUES (?,?) ON CONFLICT DO NOTHING", [w, id]);
     }
   });
   revalidatePath("/", "layout");
