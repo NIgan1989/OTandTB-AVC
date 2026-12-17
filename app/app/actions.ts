@@ -742,7 +742,20 @@ export async function addOrgAction(_: FormState, fd: FormData): Promise<FormStat
     parentId = parent.id;
   }
   if (!canCreateOrg(u, kind, parentId)) return err(u, "noAccess");
-  await q("INSERT INTO org (name, kind, parent_id, note) VALUES (?,?,?,?)", [name, kind, parentId, str(fd, "note", 300)]);
+  await q("INSERT INTO org (name, kind, parent_id, note, project) VALUES (?,?,?,?,?)",
+    [name, kind, parentId, str(fd, "note", 300), str(fd, "project", 200)]);
+  revalidatePath("/", "layout");
+  return { ok: t(u.lang, "saved") };
+}
+
+/** Проект организации меняется прямо в таблице справочника. */
+export async function setOrgProjectAction(id: number, project: string): Promise<FormState> {
+  const u = await requireUser();
+  const o = await getOrg(Number(id));
+  if (!o) return err(u, "required");
+  const allowed = o.kind === "GROUP_COMPANY" ? u.role === "ADMIN" || (canManageLists(u) && u.groupWide) : canCreateOrg(u, o.kind, o.parentId);
+  if (!allowed) return err(u, "noAccess");
+  await q("UPDATE org SET project = ? WHERE id = ?", [String(project ?? "").trim().slice(0, 200), o.id]);
   revalidatePath("/", "layout");
   return { ok: t(u.lang, "saved") };
 }

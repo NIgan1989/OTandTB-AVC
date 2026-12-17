@@ -1478,9 +1478,8 @@ details.add-panel[open] > form { margin-top: 22px; background: var(--hover-soft)
     display: flex; width: auto; min-width: 220px; margin-left: auto; padding-left: 28px; padding-right: 28px;
   }
 }
-/* Открытая панель: кнопка вверху = «Отмена», «Добавить» остаётся только у формы */
-details.add-panel > summary .ap-close, details.add-panel[open] > summary .ap-add { display: none; }
-details.add-panel[open] > summary .ap-close { display: inline; }
+/* Открытая панель: верхняя кнопка прячется, «Отмена» и «Добавить» стоят рядом внизу формы */
+details.add-panel[open] > summary { display: none; }
 /* ---------- Заявки: лента дней и карточки сводки (бланк — только печать) ---------- */
 .print-only { display: none; }
 @media print { .print-only { display: block; } }
@@ -1519,3 +1518,13 @@ details.add-panel[open] > summary .ap-close { display: inline; }
 }
 .day-strip { background: none; border: 0; box-shadow: none; }
 .hw-cancel svg { width: 16px; height: 16px; flex: none; }
+/* Подзаголовок внутри одной карточки формы: разделяет блоки линией */
+.form-sep { margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+/* Редактирование ячейки прямо в таблице (проект организации) */
+.cell-edit { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.cell-edit svg { color: var(--muted); opacity: 0; transition: opacity .15s; flex: none; }
+.cell-edit:hover { background: var(--hover); }
+.cell-edit:hover svg, .cell-edit:focus-visible svg, .cell-edit.empty svg { opacity: 1; }
+.cell-edit.empty { color: var(--muted); font-weight: 500; }
+.cell-input { width: 100%; min-width: 160px; padding: 6px 10px; }
+@media (hover: none) { .cell-edit svg { opacity: 1; } }

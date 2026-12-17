@@ -13,6 +13,8 @@ export interface Org {
   kind: OrgKind;
   parentId: number | null;
   note: string;
+  /** Проект, на котором работает организация (свободный текст, подсказки из уже введённых). */
+  project: string;
   active: boolean;
 }
 
@@ -73,6 +75,7 @@ export async function listOrgs(includeInactive = false): Promise<Org[]> {
     kind: r.kind as OrgKind,
     parentId: (r.parent_id as number | null) ?? null,
     note: r.note as string,
+    project: (r.project as string | null) ?? "",
     active: !!r.active,
   }));
 }

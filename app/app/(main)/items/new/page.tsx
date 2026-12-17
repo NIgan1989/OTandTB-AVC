@@ -58,15 +58,15 @@ export default async function NewItemPage() {
             <span>{t(L, "description")}</span>
             <textarea name="description" rows={3} required />
           </label>
+          {mayIssue && (
+            <>
+              {/* Инженер ТБ фиксирует нарушение — предписание выдаётся сразу, в той же карточке */}
+              <h2 className="form-sep">{t(L, "prescriptionTitle")}</h2>
+              <input type="hidden" name="issueNow" value="1" />
+              <IssueFields lang={L} today={todayKz()} />
+            </>
+          )}
         </section>
-        {mayIssue && (
-          <section className="card">
-            {/* Инженер ТБ фиксирует нарушение — предписание выдаётся сразу, без лишнего шага */}
-            <h2>{t(L, "prescriptionTitle")}</h2>
-            <input type="hidden" name="issueNow" value="1" />
-            <IssueFields lang={L} today={todayKz()} />
-          </section>
-        )}
         <div>
           <button className="btn wide submit">{t(L, mayIssue ? "issue" : "send")}</button>
         </div>
