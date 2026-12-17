@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 export interface PickedWorker { id: number; label: string }
@@ -16,6 +16,21 @@ export function WorkerPicker({
 }) {
   const [picked, setPicked] = useState(selected);
   const [text, setText] = useState("");
+  // Сохранённый список изменился (после сохранения) — показываем его.
+  const savedKey = selected.map((w) => w.id).join(",");
+  const [key, setKey] = useState(savedKey);
+  if (key !== savedKey) { setKey(savedKey); setPicked(selected); }
+  // «Отмена» сбрасывает форму: возвращаем сохранённый выбор, иначе отменённые правки уйдут при следующем сохранении.
+  const box = useRef<HTMLDivElement>(null);
+  const saved = useRef(selected);
+  useEffect(() => { saved.current = selected; });
+  useEffect(() => {
+    const form = box.current?.closest("form");
+    if (!form) return;
+    const onReset = () => { setPicked(saved.current); setText(""); };
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const onText = (v: string) => {
     const opt = Array.from(document.querySelectorAll<HTMLOptionElement>(`#${listId} option`)).find((o) => o.value === v);
     const id = Number(opt?.dataset.id);
@@ -24,7 +39,7 @@ export function WorkerPicker({
     setText("");
   };
   return (
-    <div className="wk-pick">
+    <div className="wk-pick" ref={box}>
       <input type="search" list={listId} value={text} placeholder={placeholder} autoComplete="off" onChange={(e) => onText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
       {picked.length > 0 && (

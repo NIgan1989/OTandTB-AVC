@@ -66,7 +66,12 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const docSections = await listDocSections(true);
   // Сотрудники для назначения документа лично: ФИО с организацией, чтобы однофамильцы различались.
   const workers = tab === "certs" ? await listWorkers(u) : [];
-  const workerLabel = (w: { fullName: string; orgName: string }) => `${w.fullName} · ${w.orgName}`;
+  // Тёзок в одной организации различаем по последним цифрам ИИН (или по номеру записи), иначе подсказка выбирает не того.
+  const wkBase = (w: { fullName: string; orgName: string }) => `${w.fullName} · ${w.orgName}`;
+  const wkSeen = new Map<string, number>();
+  for (const w of workers) wkSeen.set(wkBase(w), (wkSeen.get(wkBase(w)) ?? 0) + 1);
+  const workerLabel = (w: { id: number; fullName: string; orgName: string; iin: string }) =>
+    (wkSeen.get(wkBase(w)) ?? 0) > 1 ? `${wkBase(w)} · ${w.iin ? `ИИН …${w.iin.slice(-4)}` : `№ ${w.id}`}` : wkBase(w);
   const CertChecks = ({ selected }: { selected: number[] }) => (
     <div className="chips" style={{ marginBottom: 12 }}>
       {certTypes.filter((c) => c.active).map((c) => (
