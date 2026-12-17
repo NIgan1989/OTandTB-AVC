@@ -44,10 +44,13 @@ const waitFor = async (fn, ms = 8000) => {
   const fire = await session("fire", "/hotworks");
   const nav = await fire.textContent(".side-nav");
   assert.match(nav, /Заявки/);
-  for (const hidden of ["Задачи", "Нарушения", "Календарь", "Сотрудники", "Наряды", "База инструкций", "Новости"]) assert.doesNotMatch(nav, new RegExp(hidden));
+  assert.match(nav, /Новости/);
+  assert.match(nav, /Календарь/);
+  for (const hidden of ["Задачи", "Нарушения", "Сотрудники", "Наряды", "База инструкций", "Замечания"]) assert.doesNotMatch(nav, new RegExp(hidden));
+  for (const url of ["/news", "/calendar"]) assert.equal((await fire.goto(BASE + url)).status(), 200, url);
   assert.equal(await fire.locator(".side-new").count(), 0);
   assert.equal(await fire.locator("text=Подать заявку").count(), 0);
-  for (const url of ["/feedback", "/items", "/items/new", "/calendar", "/docs", "/news", "/workers", "/permits", "/briefings", "/ppe"]) {
+  for (const url of ["/feedback", "/items", "/items/new", "/docs", "/workers", "/permits", "/briefings", "/ppe"]) {
     assert.equal((await fire.goto(BASE + url)).status(), 404, url);
   }
   await fire.goto(BASE + "/");

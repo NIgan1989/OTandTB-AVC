@@ -37,10 +37,10 @@ export function capable(a: Pick<Actor, "role">, s: Section): boolean {
 
 /** Открыт ли раздел роли без отдельных настроек. Отчёты по умолчанию у администратора и инженера ТБ компании группы. */
 export function roleDefault(a: Pick<Actor, "role" | "orgKind">, s: Section): boolean {
-  // Службы завода: пожарной и газоспасательной — только заявки, заводскому ТБ — ещё нарушения, новости и календарь.
+  // Службы завода: пожарной и газоспасательной — заявки, новости и календарь, заводскому ТБ — ещё нарушения, новости и календарь.
   // Остальное ТБ может открыть в «Доступе к разделам».
   if (a.role === "PLANT_TB") return ["news", "items", "calendar", "hotworks"].includes(s);
-  if (isPlantService(a)) return s === "hotworks";
+  if (isPlantService(a)) return ["news", "calendar", "hotworks"].includes(s);
   if (s === "reports") return a.role === "ADMIN" || (a.role === "TB" && a.orgKind === "GROUP_COMPANY");
   return capable(a, s);
 }
