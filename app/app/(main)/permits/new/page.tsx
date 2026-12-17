@@ -8,7 +8,7 @@ import { FormSteps } from "@/components/FormSteps";
 import { PersonFields } from "@/components/PersonFields";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getPermit, getPermitParts, listOrgs, listPeopleNames, listPermits } from "@/lib/data";
+import { getPermit, getPermitParts, getPermitTemplate, listOrgs, listPeopleNames, listPermits, listPermitTemplates } from "@/lib/data";
 import { t, tk } from "@/lib/i18n";
 import { ABVR_MEASURES, ABVR_RISKS, REPAIR_EXTRA_DEFAULT, REPAIR_MEASURES } from "@/lib/permitTemplate";
 import {
@@ -17,7 +17,7 @@ import {
 
 // Оформление наряда-допуска по Правилам ПР-III-ЗУ-01.09-05 в четыре шага: участники, работы и мероприятия,
 // анализ безопасного выполнения работ (АБВР), схема. Тот же экран исправляет наряд до его выдачи.
-export default async function NewPermitPage({ searchParams }: { searchParams: Promise<{ from?: string; edit?: string }> }) {
+export default async function NewPermitPage({ searchParams }: { searchParams: Promise<{ from?: string; edit?: string; tpl?: string; src?: string }> }) {
   const u = await requireUser();
   if (!canWritePermit(u)) notFound();
   const L = u.lang;
@@ -32,7 +32,13 @@ export default async function NewPermitPage({ searchParams }: { searchParams: Pr
   const orgs = (await listOrgs()).filter((o) => o.active && canWritePermitFor(u, o));
   if (orgs.length === 0) notFound();
   const earlier = edit ? [] : (await listPermits(u)).filter((p) => p.status !== "CANCELLED").slice(0, 30);
-  const src = edit ?? (sp.from ? await getPermit(u, Number(sp.from)) : null);
+  const templates = edit ? [] : await listPermitTemplates(u);
+  // Источник заполнения: шаблон (tpl) или прошлый наряд (from); общий выбор приходит как src=t12 / src=p34.
+  const fromId = sp.src?.startsWith("p") ? sp.src.slice(1) : sp.from;
+  const tplId = sp.src?.startsWith("t") ? sp.src.slice(1) : sp.tpl;
+  const tpl = !edit && tplId ? await getPermitTemplate(u, Number(tplId)) : null;
+  const src = edit ?? tpl ?? (fromId ? await getPermit(u, Number(fromId)) : null);
+  const picked = tpl ? `t${tpl.id}` : src && !edit ? `p${src.id}` : "";
   const people = await listPeopleNames();
   const d = src?.data ?? {};
   const x = src && !src.legacy ? src.extra : null;
@@ -166,6 +172,25 @@ export default async function NewPermitPage({ searchParams }: { searchParams: Pr
       {edit?.schemeId && <p className="hint">{t(L, "permSchemeKept")}</p>}
       <FileDrop name="scheme" accept="image/jpeg,image/png,image/webp,application/pdf" label={t(L, "filePick")} hint={t(L, "fileDrag")} />
       <p className="hint mt">{t(L, edit ? "permEditHint" : "permCreateHint")}</p>
+      <div className="tpl-save mt">
+        {tpl && <input type="hidden" name="tplId" value={tpl.id} />}
+        <label className="check">
+          <input type="checkbox" name="saveTemplate" />
+          <span>{t(L, tpl && tpl.ownerId === u.id ? "permTplSaveOrUpdate" : "permTplSave")}</span>
+        </label>
+        <div className="tpl-save-body">
+          {tpl && tpl.ownerId === u.id && (
+            <div className="chips">
+              <label className="chip"><input type="radio" name="templateMode" value="update" defaultChecked /><span>{t(L, "permTplUpdate")}</span></label>
+              <label className="chip"><input type="radio" name="templateMode" value="new" /><span>{t(L, "permTplNew")}</span></label>
+            </div>
+          )}
+          <label className="field">
+            <span>{t(L, "permTplName")}</span>
+            <input type="text" name="templateName" maxLength={120} defaultValue={tpl?.name ?? ""} placeholder={t(L, "permTplNameHint")} />
+          </label>
+        </div>
+      </div>
     </section>
   );
 
@@ -174,18 +199,30 @@ export default async function NewPermitPage({ searchParams }: { searchParams: Pr
       <p className="back"><Link href={edit ? `/permits/${edit.id}` : "/permits"}>{edit ? `${t(L, "permNumber")} ${edit.number}` : t(L, "permTitle")}</Link></p>
       <PageHeader title={edit ? t(L, "permEdit") : t(L, "permNew")} hint={t(L, "permRulesRef")} />
 
-      {!edit && earlier.length > 0 && (
+      {!edit && (earlier.length > 0 || templates.length > 0) && (
         <section className="card">
+          <h2>{t(L, "permFillFrom")}</h2>
           <form method="get" className="row">
-            <select name="from" defaultValue={src?.id ?? ""} style={{ flex: 1, minWidth: 200 }} aria-label={t(L, "permCopy")}>
-              <option value="">{t(L, "permCopy")}…</option>
-              {earlier.map((p) => (
-                <option key={p.id} value={p.id}>{p.number} · {(p.data.place ?? "").slice(0, 60)}</option>
-              ))}
+            <select name="src" defaultValue={picked} style={{ flex: 1, minWidth: 200 }} aria-label={t(L, "permFillFrom")}>
+              <option value="">{t(L, "permFillPick")}…</option>
+              {templates.length > 0 && (
+                <optgroup label={t(L, "permTplTitle")}>
+                  {templates.map((x) => (
+                    <option key={x.id} value={`t${x.id}`}>{x.name}{x.ownerId !== u.id ? ` · ${x.ownerName}` : ""}</option>
+                  ))}
+                </optgroup>
+              )}
+              {earlier.length > 0 && (
+                <optgroup label={t(L, "permEarlier")}>
+                  {earlier.map((p) => (
+                    <option key={p.id} value={`p${p.id}`}>{p.number} · {(p.data.place ?? "").slice(0, 60)}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
-            <button className="btn ghost">{t(L, "permCopy")}</button>
+            <button className="btn ghost">{t(L, "permFillBtn")}</button>
           </form>
-          <p className="hint">{t(L, "permCopyHint")}</p>
+          <p className="hint">{tpl ? t(L, "permTplUsing").replace("{name}", tpl.name) : t(L, "permCopyHint")}</p>
         </section>
       )}
 

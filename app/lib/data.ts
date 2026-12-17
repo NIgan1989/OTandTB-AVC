@@ -587,6 +587,7 @@ export interface Permit {
   createdAt: string;
   openedAt: string | null;
   closedAt: string | null;
+  people: string[];
 }
 
 export interface PermitSign {
@@ -692,6 +693,7 @@ function toPermit(r: Row): Permit {
     createdAt: r.created_at as string,
     openedAt: nul(r.opened_at),
     closedAt: nul(r.closed_at),
+    people: [r.issuer_name, r.admitter_name, r.manager_name, r.producer_name].map(String),
   };
 }
 
@@ -711,6 +713,61 @@ export async function getPermit(a: Actor, id: number): Promise<Permit | null> {
   if (!r) return null;
   const p = toPermit(r);
   return canSeePermit(a, p) ? p : null;
+}
+
+// ---------- Шаблоны нарядов ----------
+
+/** Шаблон наряда: участники, виды работ, мероприятия и АБВР без подписей и схемы. */
+export interface PermitTemplate {
+  id: number;
+  name: string;
+  ownerId: number;
+  ownerName: string;
+  orgId: number;
+  orgName: string;
+  companyId: number;
+  producerName: string;
+  producerInfo: string;
+  admitterName: string;
+  admitterPosition: string;
+  managerName: string;
+  managerPosition: string;
+  issuerName: string;
+  issuerPosition: string;
+  data: Partial<Record<PermitTextField, string>>;
+  extra: PermitExtra;
+  legacy: boolean;
+  updatedAt: string;
+}
+
+const TEMPLATE_SQL = `
+  SELECT t.*, o.name AS org_name, o.parent_id AS org_parent, u.name AS owner_name
+  FROM permit_template t JOIN org o ON o.id = t.org_id JOIN users u ON u.id = t.owner_id`;
+
+function toTemplate(r: Row): PermitTemplate {
+  return {
+    id: r.id as number, name: r.name as string, ownerId: r.owner_id as number, ownerName: r.owner_name as string,
+    orgId: r.org_id as number, orgName: r.org_name as string, companyId: (r.org_parent as number | null) ?? (r.org_id as number),
+    producerName: r.producer_name as string, producerInfo: r.producer_info as string,
+    admitterName: r.admitter_name as string, admitterPosition: r.admitter_position as string,
+    managerName: r.manager_name as string, managerPosition: r.manager_position as string,
+    issuerName: r.issuer_name as string, issuerPosition: r.issuer_position as string,
+    data: parseData(r.data), ...parseExtra(r.data), updatedAt: r.updated_at as string,
+  };
+}
+
+/** Свои шаблоны пользователя; инженер ТБ и администратор видят и шаблоны коллег в своей зоне. */
+export async function listPermitTemplates(a: Actor): Promise<PermitTemplate[]> {
+  const rows = await q(`${TEMPLATE_SQL} ORDER BY t.updated_at DESC, t.id DESC`);
+  return rows.map(toTemplate).filter((t) => canSeePermit(a, { orgId: t.orgId, companyId: t.companyId, createdBy: t.ownerId, status: "DRAFT" }));
+}
+
+export async function getPermitTemplate(a: Actor, id: number): Promise<PermitTemplate | null> {
+  if (!Number.isInteger(id)) return null;
+  const [r] = await q(`${TEMPLATE_SQL} WHERE t.id = ?`, [id]);
+  if (!r) return null;
+  const t = toTemplate(r);
+  return canSeePermit(a, { orgId: t.orgId, companyId: t.companyId, createdBy: t.ownerId, status: "DRAFT" }) ? t : null;
 }
 
 export async function getPermitParts(permitId: number) {

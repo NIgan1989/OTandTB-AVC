@@ -1261,3 +1261,13 @@ div.cal-org { grid-template-columns: minmax(0, 1fr) auto; }
 .xs.compact { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
 .xs.compact .xs-notes { display: none; }
 .xs.compact .xs-actions { margin-top: 12px; }
+
+/* Сохранение наряда как шаблона: поля появляются, когда отмечена галочка. */
+.tpl-save { border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding-top: 14px; }
+.tpl-save .check { margin-bottom: 0; }
+.tpl-save-body { display: none; gap: 12px; flex-direction: column; margin-top: 10px; }
+.tpl-save:has(input[name="saveTemplate"]:checked) .tpl-save-body { display: flex; }
+.tpl-row .tpl-actions { display: flex; gap: 8px; align-items: center; padding: 0 12px 12px 62px; }
+.tpl-row .tpl-actions form { margin: 0; }
+@media (max-width: 640px) { .tpl-row .tpl-actions { padding-left: 12px; } .tpl-row .tpl-actions .btn:first-child { flex: 1; } }
+.tpl-row .icon-only { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }

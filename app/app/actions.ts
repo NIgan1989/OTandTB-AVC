@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import {
   endSession, getUser, loginAllowed, registerAllowed, revokeSessions, loginFailed, loginSucceeded, requireUser, startSession, type SessionUser,
 } from "@/lib/auth";
-import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
+import { getAct, getBriefing, getDoc, getHotwork, getItem, getOrg, getPermit, getPermitParts, getPermitTemplate, getWorker, abvrDone, listCertTypes, listOrgs, listProfessions, listPpe, listDocSections, PERMIT_TEXT_FIELDS } from "@/lib/data";
 import { ADMIN_EMAILS, nowKz, q, setSetting, todayKz, tx, type Q } from "@/lib/db";
 import { t, tk, type Key } from "@/lib/i18n";
 import {
@@ -1485,6 +1485,9 @@ export async function createPermitAction(_: FormState, fd: FormData): Promise<Fo
   const companyId = responsibleCompanyId(u, org);
   if (!companyId) return err(u, "noAccess");
   const now = nowKz();
+  if (fd.get("saveTemplate") === "on") {
+    await storePermitTemplate(u, fd, org.id, people, data);
+  }
   if (old) {
     // Наряд могли выдать или допустить, пока его исправляли: проверяем это под блокировкой строки и ничего не меняем.
     const done = await tx(async (query) => {
@@ -1519,6 +1522,60 @@ export async function createPermitAction(_: FormState, fd: FormData): Promise<Fo
     return row.id;
   });
   redirect(`/permits/${id}`);
+}
+
+type PermitPeople = {
+  producerName: string; producerInfo: string; admitterName: string; admitterPosition: string;
+  managerName: string; managerPosition: string; issuerName: string; issuerPosition: string;
+};
+
+/** Сохраняет форму наряда как шаблон: новый или поверх своего, выбранного при оформлении. */
+async function storePermitTemplate(u: SessionUser, fd: FormData, orgId: number, people: PermitPeople, data: Record<string, unknown>) {
+  const place = String(data.place ?? "").split("\n")[0].slice(0, 80);
+  const name = str(fd, "templateName", 120) || place || t(u.lang, "permTplDefault");
+  const now = nowKz();
+  const vals = [orgId, people.producerName, people.producerInfo, people.admitterName, people.admitterPosition,
+    people.managerName, people.managerPosition, people.issuerName, people.issuerPosition, JSON.stringify(data)];
+  const tplId = Number(fd.get("tplId") || 0);
+  const own = tplId ? await getPermitTemplate(u, tplId) : null;
+  if (own && own.ownerId === u.id && fd.get("templateMode") !== "new") {
+    await q(
+      `UPDATE permit_template SET name = ?, org_id = ?, producer_name = ?, producer_info = ?, admitter_name = ?, admitter_position = ?,
+         manager_name = ?, manager_position = ?, issuer_name = ?, issuer_position = ?, data = ?, updated_at = ? WHERE id = ?`,
+      [name, ...vals, now, own.id]
+    );
+    return;
+  }
+  await q(
+    `INSERT INTO permit_template (name, org_id, producer_name, producer_info, admitter_name, admitter_position,
+       manager_name, manager_position, issuer_name, issuer_position, data, owner_id, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [name, ...vals, u.id, now, now]
+  );
+}
+
+/** Сохраняет готовый наряд как шаблон, чтобы следующий оформить, поправив только нужные пункты. */
+export async function savePermitAsTemplateAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits")) || !canWritePermit(u)) return err(u, "noAccess");
+  const p = await getPermit(u, Number(fd.get("id")));
+  if (!p || p.legacy) return err(u, "noAccess");
+  const data: Record<string, unknown> = { ...p.data, ...p.extra };
+  delete data.returned;
+  await storePermitTemplate(u, fd, p.orgId, p, data);
+  revalidatePath("/permits");
+  return { ok: t(u.lang, "permTplSaved") };
+}
+
+/** Удалить шаблон может его автор или администратор. */
+export async function deletePermitTemplateAction(_: FormState, fd: FormData): Promise<FormState> {
+  const u = await requireUser();
+  if (!(await sectionAllowed(u, "permits"))) return err(u, "noAccess");
+  const tpl = await getPermitTemplate(u, Number(fd.get("id")));
+  if (!tpl || (tpl.ownerId !== u.id && u.role !== "ADMIN")) return err(u, "noAccess");
+  await q("DELETE FROM permit_template WHERE id = ?", [tpl.id]);
+  revalidatePath("/permits");
+  return { ok: t(u.lang, "permTplDeleted") };
 }
 
 async function permitForWork(u: SessionUser, fd: FormData) {

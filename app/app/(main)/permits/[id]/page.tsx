@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Circle, FileText, FlaskConical, ListChecks, Paperclip, PauseCircle, Pencil, Undo2 } from "lucide-react";
+import { CheckCircle2, Circle, FileText, FlaskConical, LayoutTemplate, ListChecks, Paperclip, PauseCircle, Pencil, Undo2 } from "lucide-react";
 import {
-  addPermitAnnexAction, addPermitMemberAction, addPermitShiftAction, cancelPermitAction, returnPermitAction,
+  addPermitAnnexAction, addPermitMemberAction, addPermitShiftAction, cancelPermitAction, returnPermitAction, savePermitAsTemplateAction,
   signPermitAction, uploadPermitSchemeAction,
 } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
@@ -614,6 +614,23 @@ export default async function PermitPage({ params, searchParams }: { params: Pro
                   <button className="btn danger small">{t(L, "permCancel")}</button>
                 </ActionForm>
               )}
+            </section>
+          )}
+
+          {!p.legacy && canWritePermit(u) && (
+            <section className="card">
+              <details>
+                <summary><LayoutTemplate size={16} aria-hidden /> {t(L, "permTplAsTemplate")}</summary>
+                <p className="hint">{t(L, "permTplAsHint")}</p>
+                <ActionForm action={savePermitAsTemplateAction}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <label className="field">
+                    <span>{t(L, "permTplName")}</span>
+                    <input type="text" name="templateName" maxLength={120} defaultValue={(p.data.place ?? "").split("\n")[0].slice(0, 80)} placeholder={t(L, "permTplNameHint")} />
+                  </label>
+                  <button className="btn ghost wide">{t(L, "permTplAsTemplate")}</button>
+                </ActionForm>
+              </details>
             </section>
           )}
         </>
